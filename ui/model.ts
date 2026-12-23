@@ -88,7 +88,7 @@ export function record(journal: Journal, agents: Agent[], now: number): { journa
     if (hero.entries.some((entry) => entry.id === id)) continue
     const mood = moodOf(agent.state)
     const previous = hero.entries.at(-1)
-    const quest = agent.task?.title ?? agent.title
+    const quest = agent.task?.title ?? agent.title ?? (agent as Partial<Hero>).workspace ?? null
     // Orca restamps a state that goes on; only a new mood or quest is worth a line.
     if (previous && previous.mood === mood && previous.quest === quest) continue
     // A quest counts when an adventure seen here ends, not for an agent that was already done.
@@ -110,3 +110,20 @@ export function record(journal: Journal, agents: Agent[], now: number): { journa
   }
   return { journal: next, changed }
 }
+
+export const ACTIVITIES = ['read', 'forge', 'run', 'search', 'other'] as const
+export type Activity = (typeof ACTIVITIES)[number]
+
+/** Only the category of a tool is kept. Agents name their tools differently, so match by word. */
+export function activityOf(tool: string): Activity {
+  const name = tool.toLowerCase()
+  if (/search|grep|glob|find|fetch|web|browse/.test(name)) return 'search'
+  if (/edit|write|patch|replace|create/.test(name)) return 'forge'
+  if (/read|view|cat|list|^ls$/.test(name)) return 'read'
+  if (/bash|shell|exec|command|terminal|run/.test(name)) return 'run'
+  return 'other'
+}
+
+export type Hero = Agent & { key: string; workspaceId: string; workspace: string; activity: Activity | null }
+
+export type TavernState = { heroes: Hero[]; journal: Journal; truncated: boolean }

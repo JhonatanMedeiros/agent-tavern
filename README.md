@@ -2,20 +2,25 @@
 
 An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adventurers in a guild tavern.
 
-- Each agent in the focused workspace is a hero: on a quest, asking for your help, or resting.
-- A diary per hero, and a level that grows with each finished quest.
+- Every agent Orca detects, in every workspace, is a hero: on a quest, asking for your help, or resting.
+- Heroes of agents running in an Orca terminal show what they are doing (reading, forging, exploring).
+- A diary per hero, written even while the tavern is closed, and a level that grows with each quest.
+- Go to a hero's terminal (or workspace, for native chats); the status bar counter jumps to one that needs you.
+- Optional notification when an agent needs you (off by default).
 - Right sidebar panel, or a full tab: create a **New Agent Tavern** file (`.tavern`).
 - English and Portuguese, following Orca's language.
 
 ## Privacy and access
 
-It runs sandboxed, with no worker process and no network. It asks to read agent status and
-workspaces, and to store its diary (task titles included) in its own plugin storage.
+The plugin has a worker, which Orca treats as **full access**: it is not sandboxed. Its code uses
+only Orca's plugin API, with no network, processes or file access. It reads agents and workspaces,
+focuses terminals when you ask, and stores its diary (task titles included) in its own storage.
+From tool calls it keeps only the category of the tool, never its input or output.
 
 ## Limits
 
-- Only the focused workspace is shown.
-- The diary records what an open tavern sees; nothing is recorded while it is closed.
+- At most 40 active workspaces and 12 heroes on stage (all of them appear in the list).
+- Agents running outside Orca are not seen.
 
 ## Develop
 

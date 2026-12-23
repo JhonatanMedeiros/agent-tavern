@@ -1,19 +1,18 @@
 import { strings } from './i18n.ts'
 import {
-  type Agent,
+  type Hero,
   type Journal,
+  type TavernState,
   type Mood,
   XP_PER_LEVEL,
   cast,
   hash,
-  keyOf,
   level,
   moodOf,
   record
 } from './model.ts'
 
-const JOURNAL_KEY = 'journal'
-const POLL_MS = 10_000
+const MAX_SPRITES = 12
 const WANDER_MS = 4_000
 const WALK_MS = 2_400
 
@@ -24,12 +23,23 @@ const SPOTS: Record<Mood, [number, number][]> = {
   rest: [[76, 84], [22, 66], [72, 66], [40, 50], [62, 90], [82, 70]]
 }
 
-const demoAgents = (): Agent[] => {
+const demoHeroes = (): Hero[] => {
   const now = Date.now()
+  const hero = (n: number, title: string, agent: string, state: Hero['state'], activity: Hero['activity']): Hero => ({
+    key: `demo-${n}`,
+    terminalId: null,
+    workspaceId: 'demo',
+    workspace: 'demo',
+    title,
+    agent,
+    state,
+    activity,
+    stateStartedAt: now
+  })
   return [
-    { terminalId: 'demo-1', title: 'Fix the login', agent: 'claude', state: 'working', stateStartedAt: now },
-    { terminalId: 'demo-2', title: 'Review migrations', agent: 'codex', state: 'waiting', stateStartedAt: now },
-    { terminalId: 'demo-3', title: 'Update the README', agent: 'claude', state: 'done', stateStartedAt: now }
+    hero(1, 'Fix the login', 'claude', 'working', 'forge'),
+    hero(2, 'Review migrations', 'codex', 'waiting', null),
+    hero(3, 'Update the README', 'antigravity', 'done', null)
   ]
 }
 
@@ -56,12 +66,15 @@ export async function mount(root: HTMLElement) {
   const diaryTitle = el('b', 'diary-title')
   const diary = el('div', 'diary')
   const demoButton = el('button', 'demo')
-  side.append(el('b', '', `⚔ ${t.guild}`), notice, cards, diaryTitle, diary, demoButton)
+  const goButton = el('button', 'demo', t.go)
+  goButton.hidden = true
+  side.append(el('b', '', `⚔ ${t.guild}`), notice, cards, goButton, diaryTitle, diary, demoButton)
   app.append(stage, side)
   root.append(app)
 
   const views = new Map<string, View>()
-  let agents: Agent[] = []
+  let agents: Hero[] = []
+  let truncated = false
   let journal: Journal = {}
   let demo = false
   let failed = false
@@ -108,15 +121,17 @@ export async function mount(root: HTMLElement) {
   }
 
   function render() {
-    const keyed = agents.flatMap((agent) => {
-      const key = keyOf(agent)
-      return key ? [{ key, agent }] : []
-    })
+    // Those who need you come first, then the busy ones.
+    const rank = { help: 0, adventure: 1, rest: 2 }
+    const keyed = agents
+      .map((agent) => ({ key: agent.key, agent }))
+      .sort((a, b) => rank[moodOf(a.agent.state)] - rank[moodOf(b.agent.state)])
+    const onStage = new Set(keyed.slice(0, MAX_SPRITES).map((h) => h.key))
     const heroes = cast(keyed.map((h) => h.key))
     if (!selected || !heroes.has(selected)) selected = keyed[0]?.key ?? null
 
     for (const [key, v] of views) {
-      if (!heroes.has(key)) {
+      if (!onStage.has(key)) {
         v.sprite.remove()
         views.delete(key)
       }
@@ -129,14 +144,16 @@ export async function mount(root: HTMLElement) {
       const hero = heroes.get(key)!
       const mood = moodOf(agent.state)
       const src = `../assets/${hero.heroClass}.webp`
+      if (onStage.has(key)) {
       const v = view(key)
       if (v.img.getAttribute('src') !== src) v.img.src = src
       v.sprite.setAttribute('aria-label', `${hero.name}: ${t.mood[mood]}`)
       v.sprite.classList.toggle('selected', key === selected)
-      v.bubble.textContent = t.bubble[mood]
+      v.bubble.textContent = agent.activity ? t.activity[agent.activity] : t.bubble[mood]
       v.bubble.classList.toggle('alert', mood === 'help')
       v.tag.textContent = hero.name
       move(v, key, mood, slots[mood]++)
+      }
 
       const progress = level(journal[key]?.quests ?? 0)
       const card = el('button', key === selected ? 'card selected' : 'card')
@@ -161,6 +178,7 @@ export async function mount(root: HTMLElement) {
         head,
         el('span', 'dim', `${t.classes[hero.heroClass]} · ${agent.agent ?? '?'} · ${t.level} ${progress.level}`),
         el('span', 'quest', agent.task?.title ?? agent.title ?? t.unnamed),
+        el('span', 'dim quest', agent.activity ? `${agent.workspace} · ${t.activity[agent.activity]}` : agent.workspace),
         bar
       )
       card.append(face, info)
@@ -168,7 +186,10 @@ export async function mount(root: HTMLElement) {
       if (focused === key) card.focus()
     }
 
-    notice.textContent = failed ? t.error : keyed.length ? '' : t.empty
+    const chosen = keyed.find((h) => h.key === selected)?.agent
+    goButton.hidden = demo || !chosen
+    goButton.textContent = chosen?.terminalId ? t.go : t.goWorkspace
+    notice.textContent = failed ? t.error : !keyed.length ? t.empty : truncated ? t.truncated : ''
     notice.hidden = !notice.textContent
     demoButton.textContent = demo ? t.leaveDemo : t.demo
     demoButton.hidden = !demo && keyed.length > 0
@@ -188,47 +209,44 @@ export async function mount(root: HTMLElement) {
     }
   }
 
-  // Refreshes run one after another, so an older answer never overwrites a newer one.
-  let queue: Promise<void> = Promise.resolve()
-  async function load() {
+  function show(state: TavernState) {
     if (demo) return
+    agents = state.heroes
+    journal = state.journal
+    truncated = state.truncated
+    failed = false
+    render()
+  }
+
+  async function refresh() {
     try {
-      const { agents: list } = await orca.host.call('agents.list')
-      const stored = ((await orca.host.call('storage.get', { key: JOURNAL_KEY })).value ?? {}) as Journal
-      const next = record(stored, list, Date.now())
-      if (next.changed) await orca.host.call('storage.set', { key: JOURNAL_KEY, value: next.journal })
-      if (demo) return
-      agents = list
-      journal = next.journal
-      failed = false
+      show(await orca.plugin.request('tavern.state', {}))
     } catch (error) {
       console.error('agent-tavern refresh failed', error)
       failed = true
+      render()
     }
-    render()
   }
-  const refresh = () => (queue = queue.then(load))
+
+  goButton.onclick = async () => {
+    const key = selected
+    if (!key) return
+    const result = await orca.plugin.request('tavern.focus', { key }).catch(() => ({ focused: false }))
+    notice.textContent = result.focused ? '' : t.goFailed
+    notice.hidden = result.focused
+  }
 
   demoButton.onclick = () => {
     demo = !demo
     selected = null
-    if (demo) {
-      agents = demoAgents()
-      journal = record({}, agents, Date.now()).journal
-      failed = false
-      render()
-    } else {
-      agents = []
-      journal = {}
-      render()
-      void refresh()
-    }
+    agents = demo ? demoHeroes() : []
+    journal = demo ? record({}, agents, Date.now()).journal : {}
+    truncated = failed = false
+    render()
+    if (!demo) void refresh()
   }
 
-  orca.on('agent.status.changed', () => void refresh())
-  orca.on('workspace.changed', () => void refresh())
-  // A new or closed agent does not always raise an event, so look again now and then.
-  setInterval(() => void refresh(), POLL_MS)
+  orca.plugin.on('tavern.changed', show)
   setInterval(() => {
     step++
     if (agents.some((agent) => agent.state === 'working')) render()
