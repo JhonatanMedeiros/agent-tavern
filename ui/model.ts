@@ -1,0 +1,112 @@
+/** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
+export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
+
+export type Agent = {
+  terminalId: string | null
+  title: string | null
+  agent: string | null
+  state: AgentState
+  stateStartedAt: number
+  sessionId?: string | null
+  task?: { title: string } | null
+}
+
+export type Mood = 'adventure' | 'help' | 'rest'
+
+export type Entry = { id: string; at: number; mood: Mood; quest: string | null }
+
+export type Record_ = { entries: Entry[]; quests: number; seen: number }
+
+export type Journal = { [heroKey: string]: Record_ }
+
+export const CLASSES = ['mage', 'smith', 'ranger', 'knight', 'healer', 'rogue'] as const
+export type HeroClass = (typeof CLASSES)[number]
+
+const NAMES = ['Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris']
+
+export const XP_PER_QUEST = 20
+export const XP_PER_LEVEL = 100
+const MAX_ENTRIES = 30
+const MAX_HEROES = 100
+
+export function moodOf(state: AgentState): Mood {
+  if (state === 'working') return 'adventure'
+  return state === 'done' ? 'rest' : 'help'
+}
+
+/** A session outlives its terminal, so it names the hero when the agent reports one. */
+export function keyOf(agent: Agent): string | null {
+  return agent.sessionId || agent.terminalId
+}
+
+export function hash(text: string): number {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  }
+  return h >>> 0
+}
+
+/** Each key keeps its preferred class and name; a taken one moves to the next free. */
+export function cast(keys: string[]): Map<string, { name: string; heroClass: HeroClass }> {
+  const result = new Map<string, { name: string; heroClass: HeroClass }>()
+  const classes = new Set<number>()
+  const names = new Set<number>()
+  for (const key of [...keys].sort()) {
+    const pick = (size: number, taken: Set<number>): number => {
+      if (taken.size >= size) taken.clear()
+      let i = hash(key) % size
+      while (taken.has(i)) i = (i + 1) % size
+      taken.add(i)
+      return i
+    }
+    result.set(key, {
+      heroClass: CLASSES[pick(CLASSES.length, classes)]!,
+      name: NAMES[pick(NAMES.length, names)]!
+    })
+  }
+  return result
+}
+
+export function level(quests: number): { level: number; xp: number } {
+  const total = quests * XP_PER_QUEST
+  return { level: 1 + Math.floor(total / XP_PER_LEVEL), xp: total % XP_PER_LEVEL }
+}
+
+/**
+ * Adds each change of mood or quest to the journal. An entry is named by the state and when it
+ * began, so two open views writing the same journal cannot count a quest twice.
+ */
+export function record(journal: Journal, agents: Agent[], now: number): { journal: Journal; changed: boolean } {
+  const next: Journal = { ...journal }
+  let changed = false
+  for (const agent of agents) {
+    const key = keyOf(agent)
+    if (!key) continue
+    const hero = next[key] ?? { entries: [], quests: 0, seen: now }
+    const id = `${agent.state}:${agent.stateStartedAt}`
+    if (hero.entries.some((entry) => entry.id === id)) continue
+    const mood = moodOf(agent.state)
+    const previous = hero.entries.at(-1)
+    const quest = agent.task?.title ?? agent.title
+    // Orca restamps a state that goes on; only a new mood or quest is worth a line.
+    if (previous && previous.mood === mood && previous.quest === quest) continue
+    // A quest counts when an adventure seen here ends, not for an agent that was already done.
+    const finished = mood === 'rest' && previous !== undefined && previous.mood !== 'rest'
+    const entry = { id, at: agent.stateStartedAt, mood, quest }
+    next[key] = {
+      entries: [...hero.entries, entry].slice(-MAX_ENTRIES),
+      quests: hero.quests + (finished ? 1 : 0),
+      seen: now
+    }
+    changed = true
+  }
+  if (changed) {
+    const keys = Object.keys(next)
+    if (keys.length > MAX_HEROES) {
+      keys.sort((a, b) => next[a]!.seen - next[b]!.seen)
+      for (const key of keys.slice(0, keys.length - MAX_HEROES)) delete next[key]
+    }
+  }
+  return { journal: next, changed }
+}

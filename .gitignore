@@ -1,0 +1,4 @@
+node_modules/
+.orca/
+mockup/
+__pycache__/
