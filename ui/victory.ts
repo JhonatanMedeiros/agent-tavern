@@ -1,18 +1,25 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
-import { el } from './dom.ts'
+import { el, paint } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
-import { monsterArt } from './world.ts'
+import { type Hall, HALLS, NOBLE_LEVEL, TAVERN_LEVEL, guildLevel, hallArt, hallOf, monsterArt } from './world.ts'
 
 const SHOW_MS = 4_000
 const MAX_WAITING = 6
 
 export type Win = { loot: Loot; hero: Hero; level: number | null; skill: string | null }
 export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number }
-export type News = Win | Prize
+export type Move = { kind: 'hall'; hall: Hall }
+export type News = Win | Prize | Move
+
+/** The guild moving up to a better hall. */
+export function newHall(before: Journal, after: Journal): Move[] {
+  const hall = hallOf(guildLevel(after))
+  return HALLS.indexOf(hall) > HALLS.indexOf(hallOf(guildLevel(before))) ? [{ kind: 'hall', hall }] : []
+}
 
 /** Missions and achievements paid since the last state. */
 export function newPrizes(before: Guild, after: Guild): Prize[] {
@@ -59,25 +66,42 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
     busy = !!win
     root.hidden = !win
     if (!win) return
+    if ('kind' in win && win.kind === 'hall') {
+      const picture = el('img', 'new-hall')
+      // By day, when there is most to see.
+      picture.src = hallArt(win.hall === 'noble' ? NOBLE_LEVEL : TAVERN_LEVEL, 12)
+      picture.alt = ''
+      const text = el('span', 'spoils')
+      text.append(el('b', 'levelup', t.moved), el('b', '', t.halls[win.hall]))
+      root.replaceChildren(picture, text)
+      announce(win)
+      setTimeout(next, SHOW_MS * 1.5)
+      return
+    }
     if ('kind' in win) {
       const title =
         win.kind === 'mission'
           ? `📜 ${t.missions[win.id as 'wins']}`
-          : `🎖️ ${t.achievements[win.id as 'first'][0]}`
+          : t.achievements[win.id as 'first'][0]
       const prize = el('span', 'spoils')
-      prize.append(el('b', '', title), el('span', 'coins', `+${win.gold} 🪙`))
-      root.replaceChildren(prize)
+      prize.append(paint(el('b'), title), paint(el('span', 'coins'), `+${win.gold} 🪙`))
+      if (win.kind === 'achievement') {
+        const medal = el('img', 'medal')
+        medal.src = `../assets/medal-${win.id}.webp`
+        medal.alt = ''
+        root.replaceChildren(medal, prize)
+      } else root.replaceChildren(prize)
       announce(win)
       setTimeout(next, SHOW_MS)
       return
     }
     const monster = el('img', 'fallen')
-    monster.src = monsterArt(win.loot.region ?? 'forest', win.loot.monster)
+    monster.src = monsterArt(win.loot.region ?? 'forest', win.loot.monster, win.loot.boss)
     monster.alt = ''
     const text = el('span', 'spoils')
     text.append(
       el('b', '', `🏆 ${t.beat(win.hero.name, t.theFoe(win.loot.region, win.loot.monster, win.loot.boss))}`),
-      el('span', 'coins', `+${win.loot.gold} 🪙`)
+      paint(el('span', 'coins'), `+${win.loot.gold} 🪙`)
     )
     if (win.loot.item) text.append(el('span', '', t.found(t.items[win.loot.item])))
     if (win.level) text.append(el('b', 'levelup', t.levelUp(win.level)))

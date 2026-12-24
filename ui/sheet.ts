@@ -1,6 +1,6 @@
 /** One hero's name, class and past, and apart from them what concerns the whole guild: copies and starting over. */
 import type { Backup, BackupSlot } from '../src/store.ts'
-import { el } from './dom.ts'
+import { el, paint } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
@@ -94,7 +94,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
         button.type = 'button'
         twice(button, t.restore, t.restoreConfirm, () => actions.restore(backup.slot))
         const about = t.copyAbout(when, backup.heroes, backup.gold)
-        row.append(el('b', '', t.copies[backup.slot]), el('span', 'dim', about), button)
+        row.append(el('b', '', t.copies[backup.slot]), paint(el('span', 'dim'), about), button)
         return row
       })
       copies.replaceChildren(el('h3', '', t.copiesTitle), ...rows)

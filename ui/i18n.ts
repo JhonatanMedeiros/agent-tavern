@@ -29,6 +29,14 @@ function span(ms: number, now: string): string {
   return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`
 }
 
+// The lord of each region, met by a task long enough.
+const enBosses: Record<RegionId, string> = {
+  forest: 'Treant King', mine: 'Forge Titan', tower: 'Archlich', ruins: 'Bone Pharaoh', swamp: 'Hydra'
+}
+const ptBosses: Record<RegionId, string> = {
+  forest: 'o Rei Ent', mine: 'o Titã da Forja', tower: 'o Arquilich', ruins: 'o Faraó de Ossos', swamp: 'a Hidra'
+}
+
 const en = {
   guild: 'The Guild',
   tabs: { hall: '🍺 Guild', hero: '🧝 Hero', shop: '🛒 Shop', board: '📜 Board' },
@@ -38,6 +46,8 @@ const en = {
   offStage: (count: number) => `+${count} in the list`,
   /** How long something has lasted, in the largest unit that fits. */
   time: (ms: number) => span(ms, 'now'),
+  moved: '⭐ The guild has moved up!',
+  halls: { hut: 'The hut', tavern: 'Welcome to the tavern', noble: 'Welcome to the noble hall' },
   noTask: 'No task right now',
   goShort: 'Go',
   edit: 'Change name and class',
@@ -65,9 +75,9 @@ const en = {
   soundOn: 'Turn sounds on',
   soundOff: 'Turn sounds off',
   foe: (region: RegionId = 'forest', monster: MonsterId, boss?: boolean) =>
-    `${boss ? '👑 ' : ''}${enFoes[region][monster]}`,
+    boss ? `👑 ${enBosses[region]}` : enFoes[region][monster],
   theFoe: (region: RegionId = 'forest', monster: MonsterId, boss?: boolean) =>
-    `${boss ? '👑 ' : ''}${enFoes[region][monster]}`,
+    boss ? `👑 ${enBosses[region]}` : enFoes[region][monster],
   onlyFor: (heroClass: string) => `${heroClass} only`,
   dailyTitle: "Today's missions",
   achievementsTitle: 'Achievements',
@@ -106,8 +116,10 @@ const en = {
     `Beat the ${monster}: +${gold} gold${potion ? ' (potion used)' : ''}${item ? `, found ${item}` : ''}`,
   items: { sword: 'Iron sword', bow: 'Hunting bow', hammer: 'War hammer', staff: 'Old staff', boots: 'Leather boots',
     helmet: 'Iron helmet', armor: 'Leather armor', ring: 'Ruby ring', book: 'Grimoire', hp: 'Health potion',
-    archstaff: 'Archmage staff', anvil: 'Anvil breaker', windbow: 'Wind bow', oathblade: 'Oath blade', psalter: 'Holy psalter', signet: 'Shadow signet' },
-  slots: { head: 'Head', body: 'Body', weapon: 'Weapon', feet: 'Feet', ring: 'Ring', book: 'Book' },
+    archstaff: 'Archmage staff', anvil: 'Anvil breaker', windbow: 'Wind bow', oathblade: 'Oath blade', psalter: 'Holy psalter', signet: 'Shadow signet',
+    rabbit: 'Courier rabbit', cat: 'Tavern cat', owl: 'Wise owl', fox: 'Clever fox', wolf: 'Wolf pup', drake: 'Baby dragon' },
+  company: 'Follows its hero',
+  slots: { head: 'Head', body: 'Body', weapon: 'Weapon', feet: 'Feet', ring: 'Ring', book: 'Book', pet: 'Pet' },
   attack: 'attack', defense: 'defense', luck: 'luck', gold: 'gold',
   potion: 'Used on the next victory: +50% gold',
   backpack: 'Guild backpack',
@@ -115,7 +127,7 @@ const en = {
   bagHint: 'Click an item to give it to this hero.',
   takeOff: 'take off',
   shop: 'Tavern shop',
-  sections: { gear: 'Gear', relics: 'Relics', decor: 'Decorations' },
+  sections: { gear: 'Gear', relics: 'Relics', pets: 'Pets', decor: 'Decorations' },
   finished: (n: number) => `✓ ${n} unlocked — click to see`,
   decor: { rug: 'Red rug', plant: 'Potted fern', trophy: 'Golden trophy', suit: 'Suit of armor', aquarium: 'Aquarium', dog: 'Tavern dog' },
   inTavern: '✓ placed',
@@ -151,6 +163,8 @@ const pt: typeof en = {
   groups: { help: 'Precisam de você', adventure: 'Em aventura', rest: 'Descansando' },
   offStage: (count) => `+${count} na lista`,
   time: (ms) => span(ms, 'agora'),
+  moved: '⭐ A guilda subiu de vida!',
+  halls: { hut: 'A cabana', tavern: 'Bem-vindos à taverna', noble: 'Bem-vindos ao salão nobre' },
   noTask: 'Sem tarefa agora',
   goShort: 'Ir',
   edit: 'Mudar nome e classe',
@@ -177,9 +191,9 @@ const pt: typeof en = {
   learned: (skill) => `Nova habilidade: ${skill}`,
   soundOn: 'Ligar os sons',
   soundOff: 'Desligar os sons',
-  foe: (region = 'forest', monster, boss) => `${boss ? '👑 ' : ''}${ptFoes[region][monster].slice(2)}`,
+  foe: (region = 'forest', monster, boss) => boss ? `👑 ${ptBosses[region].slice(2)}` : ptFoes[region][monster].slice(2),
   theFoe: (region = 'forest', monster, boss) =>
-    boss ? ptFoes[region][monster].replace(' ', ' 👑 ') : ptFoes[region][monster],
+    boss ? ptBosses[region].replace(' ', ' 👑 ') : ptFoes[region][monster],
   onlyFor: (heroClass) => `só ${heroClass}`,
   dailyTitle: 'Missões de hoje',
   achievementsTitle: 'Conquistas',
@@ -219,8 +233,10 @@ const pt: typeof en = {
   items: { sword: 'Espada de ferro', bow: 'Arco de caça', hammer: 'Martelo de guerra', staff: 'Cajado antigo',
     boots: 'Botas de couro', helmet: 'Elmo de ferro', armor: 'Armadura de couro', ring: 'Anel de rubi', book: 'Grimório',
     hp: 'Poção de vida',
-    archstaff: 'Cajado do arquimago', anvil: 'Quebra-bigornas', windbow: 'Arco dos ventos', oathblade: 'Lâmina do juramento', psalter: 'Saltério sagrado', signet: 'Sinete das sombras' },
-  slots: { head: 'Cabeça', body: 'Corpo', weapon: 'Arma', feet: 'Pés', ring: 'Anel', book: 'Livro' },
+    archstaff: 'Cajado do arquimago', anvil: 'Quebra-bigornas', windbow: 'Arco dos ventos', oathblade: 'Lâmina do juramento', psalter: 'Saltério sagrado', signet: 'Sinete das sombras',
+    rabbit: 'Coelho mensageiro', cat: 'Gato da taverna', owl: 'Coruja sábia', fox: 'Raposa esperta', wolf: 'Filhote de lobo', drake: 'Dragãozinho' },
+  company: 'Segue seu herói',
+  slots: { head: 'Cabeça', body: 'Corpo', weapon: 'Arma', feet: 'Pés', ring: 'Anel', book: 'Livro', pet: 'Pet' },
   attack: 'ataque', defense: 'defesa', luck: 'sorte', gold: 'ouro',
   potion: 'Usada na próxima vitória: +50% de ouro',
   backpack: 'Mochila da guilda',
@@ -228,7 +244,7 @@ const pt: typeof en = {
   bagHint: 'Clique num item para dar a este herói.',
   takeOff: 'tirar',
   shop: 'Loja da taverna',
-  sections: { gear: 'Equipamentos', relics: 'Relíquias', decor: 'Decorações' },
+  sections: { gear: 'Equipamentos', relics: 'Relíquias', pets: 'Mascotes', decor: 'Decorações' },
   finished: (n) => `✓ ${n} concluídas — clique para ver`,
   decor: { rug: 'Tapete vermelho', plant: 'Samambaia', trophy: 'Troféu dourado', suit: 'Armadura de enfeite', aquarium: 'Aquário', dog: 'Cachorro da taverna' },
   inTavern: '✓ colocado',

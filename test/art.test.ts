@@ -3,13 +3,21 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { DECOR_IDS, ITEM_IDS, MONSTERS, furnish, newGuild } from '../ui/rpg.ts'
-import { REGIONS, monsterArt } from '../ui/world.ts'
+import { ACHIEVEMENTS } from '../ui/goals.ts'
+import { type Pose, ICONS, heroArt } from '../ui/dom.ts'
+import { CLASSES } from '../ui/model.ts'
+import { REGIONS, hallArt, monsterArt } from '../ui/world.ts'
 
 const root = join(import.meta.dirname, '..')
 
 test('every monster, item and decoration has its drawing', () => {
   const files = [
     ...REGIONS.flatMap((region) => Object.keys(MONSTERS).map((id) => monsterArt(region.id, id).slice(3))),
+    ...REGIONS.map((region) => monsterArt(region.id, 'slime', true).slice(3)),
+    ...CLASSES.flatMap((id) => ['help', 'sleep', 'attack'].map((pose) => heroArt(id, pose as Pose).slice(3))),
+    ...[1, 3, 8].flatMap((top) => [0, 12].map((hour) => hallArt(top, hour).slice(3))),
+    ...Object.values(ICONS).map((name) => `assets/icon-${name}.webp`),
+    ...ACHIEVEMENTS.map((one) => `assets/medal-${one.id}.webp`),
     ...ITEM_IDS.map((id) => `assets/item-${id}.webp`),
     ...DECOR_IDS.map((id) => `assets/decor-${id}.webp`)
   ]

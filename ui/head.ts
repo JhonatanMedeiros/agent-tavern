@@ -31,7 +31,7 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
   go.onclick = actions.go
   root.append(portrait, text, go)
 
-  function render(hero: Hero | undefined, quested: string, journal: Journal, demo: boolean, now: number) {
+  function render(hero: Hero | undefined, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number) {
     if (!hero) return
     const src = `../assets/${hero.heroClass}.webp`
     if (portrait.getAttribute('src') !== src) portrait.src = src
@@ -41,7 +41,7 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
     mood.className = `mood ${now_}`
     mood.textContent = `${t.mood[now_]} · ${t.time(now - hero.stateStartedAt)}`
     quest.textContent = quested
-    where.textContent = hero.workspace
+    where.textContent = place
     about.textContent = `${t.classes[hero.heroClass]} · ${hero.agent ?? '?'} · ${t.level} ${progress.level} · ${progress.xp}/${XP_PER_LEVEL} XP`
     fill.style.width = `${(progress.xp / XP_PER_LEVEL) * 100}%`
     go.textContent = hero.terminalId ? t.go : t.goWorkspace

@@ -209,3 +209,32 @@ if (source / 'relics.png').exists():
     grid('relics.png', [f'item-{name}' for name in 'archstaff anvil windbow oathblade psalter signet'.split()], 96)
 if (source / 'decor.png').exists():
     grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy suit aquarium dog'.split()], 260)
+
+
+def poses(hero, height=300):
+    """Three poses in a row. They share one scale and one floor, so a hero does not grow by sitting down."""
+    sheet = keyed(f'poses_{hero}.png')
+    figures = [lifted(sheet, body) for body in separate(sheet, 3)]
+    tallest = max(figure.height for figure in figures)
+    for name, figure in zip(('help', 'sleep', 'attack'), figures):
+        cell = Image.new('RGBA', (figure.width, tallest))
+        cell.paste(figure, (0, tallest - figure.height))
+        cell.resize((round(cell.width * height / tallest), height), Image.LANCZOS).save(target / f'pose-{hero}-{name}.webp', quality=88)
+
+
+for hero in classes:
+    if (source / f'poses_{hero}.png').exists():
+        poses(hero)
+if (source / 'bosses.png').exists():
+    grid('bosses.png', [f'boss-{region}' for region in ('forest', 'mine', 'tower', 'ruins', 'swamp')], 360)
+if (source / 'pets.png').exists():
+    grid('pets.png', [f'item-{name}' for name in 'owl cat fox drake rabbit wolf'.split()], 160)
+if (source / 'icons.png').exists():
+    names = 'coin mug helmet bag scroll cog book hammer swords telescope star moon'.split()
+    grid('icons.png', [f'icon-{name}' for name in names], 64, columns=4, rows=3)
+if (source / 'medals.png').exists():
+    names = 'first veteran legend boss dragon adept master company collector rich'.split()
+    grid('medals.png', [f'medal-{name}' for name in names], 128, columns=5, rows=2)
+for name in ('tavern_night', 'tavern_hut', 'tavern_noble', 'tavern_hut_night', 'tavern_noble_night'):
+    if (source / f'{name}.png').exists():
+        Image.open(source / f'{name}.png').convert('RGB').save(target / f'{name.replace("_", "-")}.webp', quality=88)

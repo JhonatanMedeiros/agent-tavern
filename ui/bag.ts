@@ -1,6 +1,6 @@
 /** What a hero wears and the guild's backpack, and apart from them the shop. */
 import type { strings } from './i18n.ts'
-import { el } from './dom.ts'
+import { el, paint } from './dom.ts'
 import { type HeroClass, level } from './model.ts'
 import { type DecorId, type Guild, type ItemId, type Slot, DECOR, DECOR_IDS, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
 
@@ -9,10 +9,12 @@ type Wearer = { key: string; name: string; xp: number; heroClass: HeroClass }
 export type GearActions = { equip(item: ItemId): void; unequip(slot: Slot): void; shop(): void }
 export type ShopActions = { buy(item: ItemId | DecorId): void }
 
-const SECTIONS = ['gear', 'relics', 'decor'] as const
+const SECTIONS = ['gear', 'relics', 'pets', 'decor'] as const
 type Section = (typeof SECTIONS)[number]
 
 const onlyOf = (id: ItemId) => (ITEMS[id] as { only?: HeroClass }).only
+
+const shelf = (id: ItemId): Section => (ITEMS[id].slot === 'pet' ? 'pets' : onlyOf(id) ? 'relics' : 'gear')
 
 function icon(t: Text, id: ItemId) {
   const img = el('img', onlyOf(id) ? 'relic' : '')
@@ -24,6 +26,7 @@ function icon(t: Text, id: ItemId) {
 function effect(t: Text, id: ItemId): string {
   const item = ITEMS[id] as { attack?: number; defense?: number; luck?: number; gold?: number; only?: HeroClass }
   if (id === 'hp') return t.potion
+  if (ITEMS[id].slot === 'pet') return t.company
   return [
     item.only && t.onlyFor(t.classes[item.only]),
     item.attack && `+${item.attack} ${t.attack}`,
@@ -139,11 +142,11 @@ export function shopView(t: Text, actions: ShopActions) {
     const wares = el('div', 'wares')
     const ware = (image: HTMLImageElement, name: string, about: string, cost: number, note: string, buy: (() => void) | null) => {
       const card = el('div', 'ware')
-      const price = el('button', 'price', buy ? `🪙 ${cost}` : t.inTavern)
+      const price = paint(el('button', 'price'), buy ? `🪙 ${cost}` : t.inTavern)
       const short = cost - guild.gold
       price.disabled = !buy || short > 0
       price.onclick = buy
-      card.append(image, el('b', '', name), el('span', 'dim', about), el('small', 'dim', buy && short > 0 ? t.short(short) : note), price)
+      card.append(image, el('b', '', name), el('span', 'dim', about), paint(el('small', 'dim'), buy && short > 0 ? t.short(short) : note), price)
       wares.append(card)
     }
     if (section === 'decor') {
@@ -155,7 +158,7 @@ export function shopView(t: Text, actions: ShopActions) {
       }
     } else {
       for (const id of ITEM_IDS) {
-        if (!!onlyOf(id) !== (section === 'relics')) continue
+        if (shelf(id) !== section) continue
         const have = guild.owned[id] ?? 0
         ware(icon(t, id), t.items[id], effect(t, id), ITEMS[id].price, have ? t.owned(have) : '', () => actions.buy(id))
       }

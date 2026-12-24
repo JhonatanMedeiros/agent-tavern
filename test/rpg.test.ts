@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Agent, record } from '../ui/model.ts'
+import { featsOf } from '../ui/goals.ts'
 import { MONSTERS, buy, equip, fight, monsterFor, newGuild, reward, spare, stats, unequip } from '../ui/rpg.ts'
 
 const agent = (state: Agent['state'], stateStartedAt: number): Agent => ({
@@ -58,4 +59,11 @@ test('lends one copy to one hero and takes it back when they leave', () => {
 test('keeps both fighters standing until the task ends', () => {
   assert.deepEqual(fight(0, { attack: 7, defense: 3 }), { monster: 100, hero: 100 })
   assert.deepEqual(fight(10 * 3_600_000, { attack: 7, defense: 3 }), { monster: 8, hero: 25 })
+})
+
+test('a companion follows one hero and leaves the fight and the collection alone', () => {
+  const guild = equip(buy({ ...newGuild(), gold: 500 }, 'cat')!, 'a', 'cat', ['a', 'b'])!
+  assert.equal(guild.equipped.a!.pet, 'cat')
+  assert.deepEqual(stats(guild, 'a', 1), stats(newGuild(), 'a', 1))
+  assert.equal(featsOf(guild, {}).items, 0)
 })

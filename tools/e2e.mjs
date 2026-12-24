@@ -1,7 +1,7 @@
 // Clicks through the real interface and worker in headless Chrome, with a pretend Orca behind them.
 // Run with `npm run e2e`; screenshots go to the folder it prints. Set CHROME if it is elsewhere.
 import { execFile } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -42,25 +42,39 @@ const server = createServer((request, response) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
 const url = `http://127.0.0.1:${server.address().port}/panel/index.html`
 
+// Each run has a profile of its own, or two at once would share one Chrome.
+let runs = 0
 const chrome = (size, ...args) =>
   promisify(execFile)(
     process.env.CHROME ?? 'google-chrome',
-    ['--headless', '--disable-gpu', '--hide-scrollbars', `--window-size=${size}`, '--virtual-time-budget=20000', ...args],
+    ['--headless', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${join(out, 'profiles', String(runs++))}`,
+      `--window-size=${size}`, '--virtual-time-budget=20000', ...args],
     { maxBuffer: 20e6 }
   )
 
-const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?run`)
-const report = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
-for (const tab of ['hall', 'map', 'hero', 'shop', 'board', 'settings']) {
-  await chrome('1100,900', `--screenshot=${join(out, `${tab}.png`)}`, `${url}?tab=${tab}&lang=pt`)
-  await chrome('900,1300', `--screenshot=${join(out, `narrow-${tab}.png`)}`, `${url}?tab=${tab}&narrow=340&lang=pt`)
-}
-await chrome('1100,1100', `--screenshot=${join(out, 'crowd.png')}`, `${url}?crowd&lang=pt`)
-await chrome('900,1300', `--screenshot=${join(out, 'narrow-crowd.png')}`, `${url}?crowd&narrow=340&lang=pt`)
-// Short budgets, so the banner and the steps are still there when the picture is taken.
-for (const scene of ['walk', 'victory', 'decor']) {
-  await chrome('1100,900', '--virtual-time-budget=2000', `--screenshot=${join(out, `${scene}.png`)}`, `${url}?scene=${scene}&lang=pt`)
-}
+let report = ''
+const shot = (size, name, query, ...args) => () => chrome(size, ...args, `--screenshot=${join(out, `${name}.png`)}`, `${url}?${query}&lang=pt`)
+const jobs = [
+  async () => {
+    const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?run`)
+    report = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
+  },
+  ...['hall', 'map', 'hero', 'shop', 'board', 'settings'].flatMap((tab) => [
+    shot('1100,900', tab, `tab=${tab}`),
+    shot('900,1300', `narrow-${tab}`, `tab=${tab}&narrow=340`)
+  ]),
+  shot('1100,1100', 'crowd', 'crowd'),
+  shot('900,1300', 'narrow-crowd', 'crowd&narrow=340'),
+  shot('1100,900', 'noble', 'level=8'),
+  shot('1100,900', 'noble-night', 'level=8&scene=night'),
+  // Short budgets, so the banner and the steps are still there when the picture is taken.
+  ...['walk', 'victory', 'decor', 'boss', 'night', 'moved'].map((scene) => shot('1100,900', scene, `scene=${scene}`, '--virtual-time-budget=2000'))
+]
+// A few at a time: quick, without taking over the machine.
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) await job()
+}))
+rmSync(join(out, 'profiles'), { recursive: true, force: true })
 server.close()
 console.log(report)
 console.log(`screenshots: ${out}`)

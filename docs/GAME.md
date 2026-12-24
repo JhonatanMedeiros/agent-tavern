@@ -41,7 +41,7 @@ fight ends when the task does.
 | Golem | 35 | 2 in 9 |
 | Dragon | 60 | 1 in 9 |
 
-A task of **20 minutes or more** faces a boss.
+A task of **20 minutes or more** faces a boss: the lord of its region.
 
 **Gold** = base × (100% + gold bonus + 50% if a potion is used) × effort, doubled for a boss.
 
@@ -91,8 +91,17 @@ Relics cost 2500 each and only one class can wear each:
 | Holy psalter | Healer | +8 defense, +20% gold |
 | Shadow signet | Rogue | +6 attack, +15 luck |
 
+Pets fill a slot of their own and follow the hero who has them. They do not affect fights or the
+Collector achievement: courier rabbit (400), tavern cat (500), wise owl (600), clever fox (800), wolf
+pup (1000), baby dragon (3000).
+
 Decorations are bought once, appear in the tavern and do not affect fights: potted fern (150), red
 rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog (1500).
+
+## The hall
+
+The highest hero level decides it: a hut at first, the tavern from level 3, a noble hall from level 8.
+It is night from 18:00 to 06:00.
 
 ## Map
 
@@ -123,7 +132,7 @@ different heroes.
 | Veteran guild | Win 25 fights | 100 |
 | Living legend | Win 100 fights | 300 |
 | Giant slayer | Beat a boss | 50 |
-| Dragon slayer | Beat a dragon | 50 |
+| Dragon slayer | Beat a dragon (a boss is not one) | 50 |
 | Adept | Take a hero to level 4 | 80 |
 | Master | Take a hero to level 8 | 200 |
 | Full company | Win with 4 heroes | 100 |

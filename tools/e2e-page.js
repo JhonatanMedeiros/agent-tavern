@@ -33,11 +33,19 @@ async function run() {
     })
   }
   const stored = {}
+  // Pictures of the hall as the guild grows; the level is that of a hero who left.
+  if (query.has('level')) {
+    stored.journal = { old: { entries: [], quests: 0, seen: now, xp: (Number(query.get('level')) - 1) * 100 } }
+  }
   // For a picture of the furnished hall; the worker reads it as progress from an older version.
   if (query.get('scene') === 'decor') {
     const decor = ['rug', 'plant', 'trophy', 'suit', 'aquarium', 'dog']
-    stored.guild = { gold: 100, owned: {}, equipped: {}, log: [], decor }
+    const pets = { 'a|claude|0': { pet: 'wolf' }, 'b|codex|0': { pet: 'owl' }, 'c|antigravity|0': { pet: 'drake' } }
+    stored.guild = { gold: 100, owned: { wolf: 1, owl: 1, drake: 1 }, equipped: pets, log: [], decor }
   }
+  // A task long enough to meet the lord of the region.
+  if (query.get('scene') === 'boss') world.a[0].stateStartedAt = now - 25 * 60_000
+  if (query.get('scene') === 'night') Date.prototype.getHours = () => 22
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -83,13 +91,24 @@ async function run() {
     node.click()
     await wait()
   }
+  const card = (type) => $$('.card').find((node) => node.textContent.includes(` · ${type}`))
+  const pick = (type) => click(card(type).querySelector('.pick'))
   const tab = (name) => click($(`[data-tab=${name}]`))
 
   if (!query.has('run')) {
     if (query.get('tab') === 'map') await click($('[data-place=map]'))
     else if (query.get('tab')) await tab(query.get('tab'))
+    if (query.get('scene') === 'boss') {
+      await pick('claude')
+      await tab('hero')
+    }
     // Two moments too short to catch by chance.
     if (query.get('scene') === 'walk') $$('.sprite').forEach((sprite) => sprite.classList.add('walk'))
+    if (query.get('scene') === 'moved') {
+      const next = await handlers['tavern.state']({})
+      for (const hero of Object.values(next.journal)) hero.xp = 700
+      listeners['tavern.changed'](structuredClone(next))
+    }
     if (query.get('scene') === 'victory') {
       world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
       listeners['agent.status.changed']()
@@ -105,8 +124,6 @@ async function run() {
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
   const seen = (selector) => $(selector)?.checkVisibility() ?? false
   const visible = () => ['.stage', '.map', '.battle', '.shop'].filter(seen)
-  const card = (type) => $$('.card').find((node) => node.textContent.includes(` · ${type}`))
-  const pick = (type) => click(card(type).querySelector('.pick'))
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
   const change = async () => {
@@ -134,7 +151,7 @@ async function run() {
     await pick('claude')
     listeners['agent.tool.after']({ terminalId: 't1', tool: 'Bash' })
     await wait()
-    check('shows what a terminal agent does', card('claude').textContent.includes('fighting bugs') && $('.sprite .bubble').textContent.length < 3)
+    check('shows what a terminal agent does', card('claude').textContent.includes('fighting bugs') && $('.sprite .bubble').textContent.length < 3 && $('.card .icon[src$="icon-swords.webp"]') !== null)
     check('says how long and where', card('codex').textContent.includes('10 min') && card('codex').textContent.includes('repo-b'))
 
     await click($('[data-place=map]'))
@@ -149,7 +166,7 @@ async function run() {
 
     await pick('claude')
     await tab('hero')
-    check('labels the empty slots', $$('.worn .slot small').length === 6 && $$('.worn .ghost').length === 6)
+    check('labels the empty slots', $$('.worn .slot small').length === 7 && $$('.worn .ghost').length === 7)
     await tab('shop')
     const before = gold()
     await click(price('Leather boots'))

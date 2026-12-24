@@ -1,5 +1,5 @@
 import type { strings } from './i18n.ts'
-import { el } from './dom.ts'
+import { type Pose, el, heroArt, paint, wear } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf, openQuest, workedSoFar, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import { type RegionId, monsterArt } from './world.ts'
@@ -54,25 +54,24 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     scene.hidden = skills.hidden = wins.hidden = !who
     scene.classList.toggle('fighting', fighting && agent.state === 'working')
     if (who && agent) {
-      const src = `../assets/${who.heroClass}.webp`
-      if (hero.img.getAttribute('src') !== src) hero.img.src = src
+      const pose: Pose = !fighting ? 'sleep' : agent.state === 'working' ? 'attack' : 'help'
+      wear(hero.img, heroArt(who.heroClass, pose))
       hero.name.textContent = who.name
     }
     if (fighting) {
       const monster = monsterFor(`${agent.key}:${quest.id}`)
-      const src = monsterArt(region, monster)
-      if (foe.img.getAttribute('src') !== src) foe.img.src = src
       const boss = workedSoFar(quest, Date.now()) >= BOSS_MS
+      wear(foe.img, monsterArt(region, monster, boss))
       foe.box.classList.toggle('boss', boss)
       foe.name.textContent = t.foe(region, monster, boss)
       const hp = fight(Date.now() - quest.startedAt, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
       foe.fill.style.width = `${hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
       const doing = agent.state !== 'working' ? t.bubble.help : agent.activity ? t.activity[agent.activity] : t.bubble.adventure
-      banner.textContent = doing
+      paint(banner, doing)
     } else {
       hero.fill.style.width = '100%'
-      banner.textContent = who ? t.noFight(who.name) : ''
+      paint(banner, who ? t.noFight(who.name) : '')
     }
     if (who && agent) {
       const heroLevel = level(xpOf(journal[agent.key])).level

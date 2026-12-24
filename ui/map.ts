@@ -1,5 +1,6 @@
 import { el, walker } from './dom.ts'
 import type { strings } from './i18n.ts'
+import type { Guild } from './rpg.ts'
 import { type Hero, type HeroClass, type Journal, moodOf } from './model.ts'
 import { type RegionId, REGIONS, TAVERN, guildLevel } from './world.ts'
 
@@ -36,7 +37,8 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
     agents: Hero[],
     cast: Map<string, { name: string; heroClass: HeroClass }>,
     places: Map<string, RegionId>,
-    journal: Journal
+    journal: Journal,
+    guild: Guild
   ) {
     const top = guildLevel(journal)
     const away = agents.filter((agent) => moodOf(agent.state) !== 'rest')
@@ -74,7 +76,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
         tokens.set(agent.key, token)
         root.append(button)
       }
-      token.body.dress(who.heroClass)
+      token.body.dress(who.heroClass, moodOf(agent.state) === 'help' ? 'help' : null, guild.equipped[agent.key]?.pet)
       const id = moodOf(agent.state) === 'rest' ? undefined : places.get(agent.workspaceId)
       const place = REGIONS.find((region) => region.id === id) ?? TAVERN
       const slot = crowd.get(id ?? 'tavern') ?? 0

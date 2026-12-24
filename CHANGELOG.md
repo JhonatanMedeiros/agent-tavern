@@ -2,6 +2,19 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.18.0
+
+- Heroes wave when they need you, sleep when they rest and swing their weapon in a fight, where they
+  now face the monster.
+- Every region has a lord of its own as its boss.
+- An agent that reports no task title shows its workspace in the list instead.
+- A banner when the guild moves up to a better hall.
+- Heroes in a full hall no longer stand on top of each other.
+- Pets: six companions that follow a hero.
+- The hall turns to night from 18:00 to 06:00, and grows with the guild: a hut, the tavern from hero
+  level 3 and a noble hall from level 8.
+- A medal for each achievement, and drawn icons instead of emoji for gold, pages and activities.
+
 ## 0.17.0
 
 - The list groups agents by what they need, with the task, the workspace, how long it has been and a

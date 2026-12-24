@@ -2,22 +2,21 @@ import type { Backup } from '../src/store.ts'
 import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
-import { el, walker } from './dom.ts'
+import { type Pose, el, paint, walker, wear } from './dom.ts'
 import { headView } from './head.ts'
 import { strings } from './i18n.ts'
 import { play } from './sound.ts'
-import { newPrizes, newWins, victoryView } from './victory.ts'
+import { newHall, newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { sheetView } from './sheet.ts'
-import { assign, guildLevel } from './world.ts'
+import { assign, guildLevel, hallArt } from './world.ts'
 import { type DecorId, type Guild, DECOR_IDS, buy, equip, furnish, isDecor, newGuild, reclass, unequip } from './rpg.ts'
-import { DECOR_SPOTS, SPOTS } from './spots.ts'
+import { DECOR_SPOTS, seat } from './spots.ts'
 import {
   type Hero,
   type Journal,
   type TavernState,
   type Mood,
-  hash,
   level,
   moodOf,
   record,
@@ -30,7 +29,8 @@ const WANDER_MS = 4_000
 const MOODS: Mood[] = ['help', 'adventure', 'rest']
 // More heroes at rest than this and they start folded away.
 const MAX_RESTING = 3
-const SIGNS: Record<Mood, string> = { adventure: '⚔', help: '!', rest: 'z' }
+const POSES: Record<Mood, Pose | null> = { help: 'help', adventure: null, rest: 'sleep' }
+const SIGNS: Record<Mood, string> = { adventure: '⚔', help: '!', rest: '🌙' }
 
 const demoHeroes = (): Hero[] => {
   const now = Date.now()
@@ -63,7 +63,6 @@ export async function mount(root: HTMLElement) {
   const app = el('div', 'app')
   const stage = el('div', 'stage')
   const background = el('img', 'bg')
-  background.src = '../assets/tavern.webp'
   background.alt = ''
   // Everything in the hall is placed on the picture, so a narrow panel can zoom into both at once.
   const world = el('div', 'world')
@@ -177,7 +176,7 @@ export async function mount(root: HTMLElement) {
   }
   const tabButton = (name: Tab, symbol: string, words: string) => {
     const button = el('button', 'tab')
-    button.append(el('span', 'symbol', symbol), el('span', 'words', words))
+    button.append(paint(el('span', 'symbol'), symbol), el('span', 'words', words))
     button.title = words
     button.setAttribute('aria-label', words)
     button.onclick = () => open(name)
@@ -297,10 +296,13 @@ export async function mount(root: HTMLElement) {
     render()
   }
 
-  const questOf = (agent: Hero, places: ReturnType<typeof assign>) =>
-    agent.task?.title ??
-    agent.title ??
-    (moodOf(agent.state) === 'rest' ? t.noTask : t.questIn(t.regions[places.get(agent.workspaceId)!]))
+  /** What a hero is on, and where. Many agents report no title; the workspace then says the most. */
+  function questOf(agent: Hero, places: ReturnType<typeof assign>): [quest: string, where: string] {
+    const title = agent.task?.title ?? agent.title
+    if (title) return [title, agent.workspace]
+    const resting = moodOf(agent.state) === 'rest'
+    return [agent.workspace, resting ? t.noTask : t.questIn(t.regions[places.get(agent.workspaceId)!])]
+  }
 
   /** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
   function arrange(parent: HTMLElement, nodes: HTMLElement[]) {
@@ -331,15 +333,6 @@ export async function mount(root: HTMLElement) {
     }
   }
 
-  function move(v: View, key: string, mood: Mood, slot: number) {
-    const spots = SPOTS[mood]
-    // Working heroes wander; the others stay where you can find them.
-    const [x, y] = spots[(slot + (mood === 'adventure' ? step : 0)) % spots.length]!
-    const jitter = slot >= spots.length ? (hash(key) % 7) - 3 : 0
-    v.body.go(x + jitter, y)
-    v.sprite.style.zIndex = String(y)
-  }
-
   function render() {
     const now = Date.now()
     const keyed = agents
@@ -356,9 +349,12 @@ export async function mount(root: HTMLElement) {
       }
     }
 
+    const top = guildLevel(journal)
+    // Nothing is known of the guild before the first answer, and the wrong hall would flash by.
+    if (loaded || demo) wear(background, hallArt(top, new Date(now).getHours()))
     decorate()
-    const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
-    const slots: Record<Mood, number> = { adventure: 0, help: 0, rest: 0 }
+    const places = assign(agents.map((agent) => agent.workspaceId), top)
+    const spots = seat(keyed.slice(0, MAX_SPRITES).map((h) => moodOf(h.agent.state)), step)
     for (const [key, v] of cardViews) {
       if (!heroes.has(key)) {
         v.card.remove()
@@ -370,21 +366,24 @@ export async function mount(root: HTMLElement) {
     const folded = restFolded ?? resting > MAX_RESTING
     const lines: HTMLElement[] = []
     const faces: HTMLElement[] = []
-    for (const { key, agent } of keyed) {
+    for (const [index, { key, agent }] of keyed.entries()) {
       const mood = moodOf(agent.state)
       const src = `../assets/${agent.heroClass}.webp`
       if (onStage.has(key)) {
         const v = view(key)
-        v.body.dress(agent.heroClass)
+        v.body.dress(agent.heroClass, POSES[mood], guild.equipped[key]?.pet)
         v.sprite.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
         v.sprite.classList.toggle('selected', key === selected)
         v.sprite.classList.toggle('help', mood === 'help')
+        v.sprite.classList.toggle('rest', mood === 'rest')
         // A sign, not a sentence: in a full hall sentences cover each other.
-        v.bubble.textContent = agent.activity ? t.activity[agent.activity].split(' ')[0]! : SIGNS[mood]
+        paint(v.bubble, agent.activity ? t.activity[agent.activity].split(' ')[0]! : SIGNS[mood])
         v.sprite.title = `${agent.name} · ${agent.activity ? t.activity[agent.activity] : t.mood[mood]}`
         v.bubble.classList.toggle('alert', mood === 'help')
         v.tag.textContent = agent.name
-        move(v, key, mood, slots[mood]++)
+        const [x, y] = spots[index]!
+        v.body.go(x, y)
+        v.sprite.style.zIndex = String(Math.round(y))
       }
 
       let c = cardViews.get(key)
@@ -392,12 +391,13 @@ export async function mount(root: HTMLElement) {
       const chosen = key === selected
       c.card.className = `card ${mood}${chosen ? ' selected' : ''}`
       c.pick.setAttribute('aria-pressed', String(chosen))
-      for (const img of [c.img, c.small]) if (img.getAttribute('src') !== src) img.src = src
+      for (const img of [c.img, c.small]) wear(img, src)
       c.name.textContent = agent.name
       c.mood.className = `mood ${mood}`
-      c.mood.textContent = `${agent.activity ? `${t.activity[agent.activity]} · ` : ''}${t.time(now - agent.stateStartedAt)}`
-      c.quest.textContent = questOf(agent, places)
-      c.where.textContent = `${agent.workspace} · ${agent.agent ?? '?'}`
+      paint(c.mood, `${agent.activity ? `${t.activity[agent.activity]} · ` : ''}${t.time(now - agent.stateStartedAt)}`)
+      const [quest, where] = questOf(agent, places)
+      c.quest.textContent = quest
+      c.where.textContent = `${where} · ${agent.agent ?? '?'}`
       c.pick.title = `${c.quest.textContent}\n${c.where.textContent}`
       c.goButton.hidden = demo
       c.goButton.title = agent.terminalId ? t.go : t.goWorkspace
@@ -437,7 +437,7 @@ export async function mount(root: HTMLElement) {
     for (const button of placeButtons) button.setAttribute('aria-pressed', String(button.dataset.place === place))
     strip.hidden = tab !== 'hero' || keyed.length < 2
     head.root.hidden = !chosen || (tab !== 'hall' && tab !== 'hero')
-    head.render(chosen, chosen ? questOf(chosen, places) : '', journal, demo, now)
+    head.render(chosen, chosen ? questOf(chosen, places) : ['', ''], journal, demo, now)
     sheet.form.hidden = !chosen || !editing
     for (const button of tabButtons) {
       const here = button.dataset.tab === tab
@@ -445,11 +445,11 @@ export async function mount(root: HTMLElement) {
       if (here) button.setAttribute('aria-current', 'page')
       else button.removeAttribute('aria-current')
     }
-    purse.textContent = `🪙 ${guild.gold}`
+    paint(purse, `🪙 ${guild.gold}`)
     soundButton.textContent = guild.sound ? `🔊 ${t.soundOff}` : `🔇 ${t.soundOn}`
     const who = selected ? heroes.get(selected) : undefined
     // Drawn even when hidden, so heroes are already on their way when the map opens.
-    map.render(agents, heroes, places, journal)
+    map.render(agents, heroes, places, journal, guild)
     if (tab === 'hero') {
       battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))
       const hero =
@@ -480,7 +480,7 @@ export async function mount(root: HTMLElement) {
     if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild)])
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newHall(journal, state.journal)])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')

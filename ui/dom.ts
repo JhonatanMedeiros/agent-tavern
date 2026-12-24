@@ -5,24 +5,60 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node
 }
 
+// Signs drawn in the game's own style. The texts keep the emoji, which is what a screen reader says.
+export const ICONS: Record<string, string> = {
+  '🪙': 'coin', '🍺': 'mug', '🧝': 'helmet', '🛒': 'bag', '📜': 'scroll', '⚙': 'cog',
+  '📖': 'book', '🔨': 'hammer', '⚔': 'swords', '🔭': 'telescope', '✨': 'star', '🌙': 'moon'
+}
+const SIGN = new RegExp(`(${Object.keys(ICONS).join('|')})\\uFE0F?`, 'u')
+const painted = new WeakMap<HTMLElement, string>()
+
+/** Writes a text with its signs as pictures. The same text again changes nothing. */
+export function paint<T extends HTMLElement>(node: T, text: string): T {
+  if (painted.get(node) === text) return node
+  painted.set(node, text)
+  node.replaceChildren(
+    ...text.split(SIGN).map((part, i) => {
+      if (i % 2 === 0) return part
+      const img = el('img', 'icon')
+      img.src = `../assets/icon-${ICONS[part]}.webp`
+      img.alt = part
+      return img
+    })
+  )
+  return node
+}
+
+export type Pose = 'help' | 'sleep' | 'attack'
+export const heroArt = (heroClass: string, pose: Pose | null = null) =>
+  pose ? `../assets/pose-${heroClass}-${pose}.webp` : `../assets/${heroClass}.webp`
+
+/** Changes a picture only when it is another one: setting the same again makes it load again. */
+export function wear(img: HTMLImageElement, src: string) {
+  if (img.getAttribute('src') !== src) img.src = src
+}
+
 const WALK_MS = 2_400
 
 /** The standing picture plus its walking strip; only one of the two shows at a time. */
 export function walker(host: HTMLElement) {
   const still = el('img', 'still')
   still.alt = ''
+  const pet = el('img', 'pet')
+  pet.alt = ''
+  pet.hidden = true
   const legs = el('span', 'legs')
   const strip = el('img')
   strip.alt = ''
   legs.append(strip)
-  host.append(still, legs)
+  host.append(still, legs, pet)
   let timer: number | undefined
   return {
-    dress(heroClass: string) {
-      const src = `../assets/${heroClass}.webp`
-      if (still.getAttribute('src') === src) return
-      still.src = src
-      strip.src = `../assets/walk-${heroClass}.webp`
+    dress(heroClass: string, pose: Pose | null = null, companion?: string) {
+      wear(still, heroArt(heroClass, pose))
+      wear(strip, `../assets/walk-${heroClass}.webp`)
+      pet.hidden = !companion
+      if (companion) wear(pet, `../assets/item-${companion}.webp`)
     },
     /** Moves to a new spot, walking there if it was already standing somewhere. */
     go(x: number, y: number) {

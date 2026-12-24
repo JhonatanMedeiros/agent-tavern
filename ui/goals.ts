@@ -1,6 +1,6 @@
 /** Daily missions and achievements. Pure rules; the worker settles them after each victory. */
 import { type Journal, MIN_TASK_MS, level, xpOf } from './model.ts'
-import type { Guild, Loot } from './rpg.ts'
+import { type Guild, type ItemId, type Loot, ITEMS } from './rpg.ts'
 
 export type Tally = { wins: number; bosses: number; dragons: number; earned: number }
 export type Daily = { day: string; wins: number; workedMs: number; heroes: string[]; claimed: string[] }
@@ -50,10 +50,12 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   const before = tally(guild, journal)
   // A quick reply pays gold and XP but moves no mission or achievement.
   const real = workedMs >= MIN_TASK_MS
+  // A boss is the lord of its region, whatever monster was drawn for the task.
+  const dragon = loot.monster === 'dragon' && !loot.boss
   const total = {
     wins: before.wins + (guild.tally && real ? 1 : 0),
     bosses: before.bosses + (loot.boss ? 1 : 0),
-    dragons: before.dragons + (loot.monster === 'dragon' && real ? 1 : 0),
+    dragons: before.dragons + (dragon && real ? 1 : 0),
     earned: before.earned + loot.gold
   }
   const day = today(guild, loot.at)
@@ -62,7 +64,7 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   const career = {
     gold: past.gold + loot.gold,
     bosses: past.bosses + (loot.boss ? 1 : 0),
-    dragons: past.dragons + (loot.monster === 'dragon' ? 1 : 0),
+    dragons: past.dragons + (dragon ? 1 : 0),
     workedMs: past.workedMs + workedMs
   }
   const careers = { ...guild.careers, [loot.hero]: career }
@@ -74,7 +76,7 @@ export function featsOf(guild: Guild, journal: Journal): Feats {
     tally: tally(guild, journal),
     top: Math.max(1, ...Object.values(journal).map((hero) => level(xpOf(hero)).level)),
     heroes: Object.values(journal).filter((hero) => hero.quests > 0).length,
-    items: Object.values(guild.owned).filter((copies) => copies! > 0).length
+    items: Object.entries(guild.owned).filter(([id, copies]) => copies! > 0 && ITEMS[id as ItemId]?.slot !== 'pet').length
   }
 }
 

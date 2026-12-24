@@ -48,3 +48,9 @@ test('does not count a quick reply towards missions or achievements', () => {
   assert.deepEqual([guild.tally!.wins, today(guild, 1).wins, today(guild, 1).heroes.length], [0, 0, 0])
   assert.ok(guild.tally!.earned > 0)
 })
+
+test('a boss is no dragon, whatever was drawn for the task', () => {
+  const loot = { at: 1, hero: 'a', monster: 'dragon' as const, gold: 1, item: null, potion: false }
+  const dragons = (boss: boolean) => count(newGuild(), {}, { ...loot, boss }, 60_000).tally!.dragons
+  assert.deepEqual([dragons(false), dragons(true)], [1, 0])
+})

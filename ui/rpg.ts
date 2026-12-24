@@ -4,7 +4,7 @@ import { type HeroClass, FULL_TASK_MS, MIN_TASK_MS, effort, hash } from './model
 import type { RegionId } from './world.ts'
 import { type Bonus, TIERS } from './skills.ts'
 
-export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book'] as const
+export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book', 'pet'] as const
 export type Slot = (typeof SLOTS)[number]
 
 type Item = {
@@ -34,7 +34,14 @@ export const ITEMS = {
   windbow: { slot: 'weapon', price: 2500, attack: 16, luck: 5, only: 'ranger' },
   oathblade: { slot: 'weapon', price: 2500, attack: 15, defense: 5, only: 'knight' },
   psalter: { slot: 'book', price: 2500, defense: 8, gold: 20, only: 'healer' },
-  signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue' }
+  signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue' },
+  // Companions: they follow whoever has them and do not change a fight.
+  rabbit: { slot: 'pet', price: 400 },
+  cat: { slot: 'pet', price: 500 },
+  owl: { slot: 'pet', price: 600 },
+  fox: { slot: 'pet', price: 800 },
+  wolf: { slot: 'pet', price: 1000 },
+  drake: { slot: 'pet', price: 3000 }
 } satisfies Record<string, Item>
 
 export type ItemId = keyof typeof ITEMS

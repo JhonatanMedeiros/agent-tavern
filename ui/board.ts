@@ -1,4 +1,4 @@
-import { el } from './dom.ts'
+import { el, paint } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS, featsOf, today } from './goals.ts'
 import type { strings } from './i18n.ts'
 import type { Journal } from './model.ts'
@@ -14,7 +14,7 @@ export function boardView(t: ReturnType<typeof strings>) {
     const fill = el('i')
     fill.style.width = `${done ? 100 : share * 100}%`
     bar.append(fill)
-    row.append(el('b', '', name), el('span', 'dim', note), bar)
+    row.append(el('b', '', name), paint(el('span', 'dim'), note), bar)
     return row
   }
 
@@ -45,7 +45,11 @@ export function boardView(t: ReturnType<typeof strings>) {
       const note = done
         ? `${how} · ✓ +${achievement.gold} 🪙`
         : `${how} · ${value}/${achievement.target} · ${achievement.gold} 🪙`
-      const row = progress(`${done ? '🎖️ ' : ''}${name}`, note, share, done)
+      const row = el('div', done ? 'feat won' : 'feat')
+      const medal = el('img')
+      medal.src = `../assets/medal-${achievement.id}.webp`
+      medal.alt = ''
+      row.append(medal, progress(name, note, share, done))
       return { row, done, share }
     })
     const list = el('div', 'box')
