@@ -1,0 +1,94 @@
+/** Heroes that last: one per agent in each workspace, whichever session is playing them. Pure rules. */
+import { type Agent, type HeroClass, type Journal, CLASSES, NAMES, cast, keyOf } from './model.ts'
+import type { Guild } from './rpg.ts'
+
+const MAX_SESSIONS = 300
+const MAX_ENTRIES = 30
+
+export type Look = { name: string; heroClass: HeroClass }
+export type Roster = { heroes: { [heroKey: string]: Look }; sessions: { [session: string]: string } }
+export const newRoster = (): Roster => ({ heroes: {}, sessions: {} })
+
+export type Placed = Agent & { workspaceId: string }
+export type Cast = Placed & Look & { key: string; session: string }
+
+/** The preferred value unless another hero has it, then the next one free. */
+function free<T>(all: readonly T[], preferred: T, used: T[]): T {
+  const taken = used.length % all.length
+  const recent = new Set(taken ? used.slice(-taken) : [])
+  const start = all.indexOf(preferred)
+  for (let i = 0; i < all.length; i++) {
+    const value = all[(start + i) % all.length]!
+    if (!recent.has(value)) return value
+  }
+  return preferred
+}
+
+/**
+ * Gives each agent its hero. Those at work come first, each with a hero of its own; a finished
+ * session whose hero is already on duty is left out rather than becoming a second character.
+ */
+export function enrol<T extends Placed>(roster: Roster, agents: T[]) {
+  const next: Roster = { heroes: { ...roster.heroes }, sessions: { ...roster.sessions } }
+  const present = agents.flatMap((agent) => {
+    const session = keyOf(agent)
+    return session ? [{ agent, session }] : []
+  })
+  const looks = cast(present.map((one) => one.session))
+  const onDuty = new Map<string, T & Look & { key: string; session: string }>()
+  const busy = (one: { agent: T }) => (one.agent.state === 'done' ? 1 : 0)
+  present.sort((a, b) => busy(a) - busy(b) || b.agent.stateStartedAt - a.agent.stateStartedAt)
+
+  for (const { agent, session } of present) {
+    const group = `${agent.workspaceId}|${agent.agent ?? 'agent'}|`
+    let key = next.sessions[session]
+    if (!key?.startsWith(group) || onDuty.has(key)) {
+      if (agent.state === 'done' && onDuty.has(`${group}0`)) continue
+      let n = 0
+      while (onDuty.has(`${group}${n}`)) n++
+      key = `${group}${n}`
+    }
+    if (!next.heroes[key]) {
+      const known = Object.values(next.heroes)
+      const look = looks.get(session)!
+      next.heroes[key] = {
+        name: free(NAMES, look.name, known.map((hero) => hero.name)),
+        heroClass: free(CLASSES, look.heroClass, known.map((hero) => hero.heroClass))
+      }
+    }
+    delete next.sessions[session]
+    next.sessions[session] = key
+    onDuty.set(key, { ...agent, ...next.heroes[key]!, key, session })
+  }
+
+  for (const old of Object.keys(next.sessions).slice(0, -MAX_SESSIONS)) delete next.sessions[old]
+  return { roster: next, heroes: [...onDuty.values()], changed: JSON.stringify(next) !== JSON.stringify(roster) }
+}
+
+/** Progress saved under a session, from before heroes lasted, moves to its hero. */
+export function adopt(journal: Journal, guild: Guild, heroes: { key: string; session: string }[]) {
+  const nextJournal = { ...journal }
+  let nextGuild = guild
+  let changed = false
+  for (const { key, session } of heroes) {
+    const old = nextJournal[session]
+    const gear = nextGuild.equipped[session]
+    if (!old && !gear) continue
+    changed = true
+    if (old) {
+      const kept = nextJournal[key]
+      nextJournal[key] = {
+        entries: [...(kept?.entries ?? []), ...old.entries].sort((a, b) => a.at - b.at).slice(-MAX_ENTRIES),
+        quests: (kept?.quests ?? 0) + old.quests,
+        seen: Math.max(kept?.seen ?? 0, old.seen)
+      }
+      delete nextJournal[session]
+    }
+    const equipped = { ...nextGuild.equipped }
+    if (gear) equipped[key] = { ...gear, ...equipped[key] }
+    delete equipped[session]
+    const log = nextGuild.log.map((loot) => (loot.hero === session ? { ...loot, hero: key } : loot))
+    nextGuild = { ...nextGuild, equipped, log }
+  }
+  return { journal: nextJournal, guild: nextGuild, changed }
+}

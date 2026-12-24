@@ -5,15 +5,16 @@ import {
   type Journal,
   type TavernState,
   activityOf,
-  keyOf,
   level,
   moodOf,
   record
 } from '../ui/model.ts'
+import { type Placed, type Roster, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { type Guild, SLOTS, buy, equip, isItem, newGuild, reward, unequip } from '../ui/rpg.ts'
 
 const JOURNAL_KEY = 'journal'
 const GUILD_KEY = 'guild'
+const ROSTER_KEY = 'roster'
 const POLL_MS = 10_000
 const ACTIVITY_MS = 30_000
 const MAX_WORKSPACES = 40
@@ -28,6 +29,7 @@ export default async function activate(orca: OrcaWorkerApi) {
   // Only the worker writes the guild, and changes it in memory first, so two writers never race.
   let guild = ((await orca.storage.get(GUILD_KEY)) ?? newGuild()) as Guild
   state.guild = guild
+  let roster = ((await orca.storage.get(ROSTER_KEY)) ?? newRoster()) as Roster
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
@@ -54,10 +56,10 @@ export default async function activate(orca: OrcaWorkerApi) {
     })
   }
 
-  async function collect(): Promise<{ heroes: Hero[]; truncated: boolean }> {
+  async function collect() {
     const { workspaces, truncated } = await orca.host.call('workspace.list', { includeStatus: true })
     const live = workspaces.filter((workspace) => workspace.status?.state !== 'inactive')
-    const heroes = new Map<string, Hero>()
+    const found: (Placed & { workspace: string })[] = []
     for (const workspace of live.slice(0, MAX_WORKSPACES)) {
       let agents
       try {
@@ -66,13 +68,12 @@ export default async function activate(orca: OrcaWorkerApi) {
         // A workspace removed meanwhile, or a remote host that is away: keep the others.
         continue
       }
-      const name = workspace.project ? `${workspace.project} · ${workspace.name}` : workspace.name
-      for (const agent of agents) {
-        const key = keyOf(agent)
-        if (key) heroes.set(key, { ...agent, key, workspaceId: workspace.id, workspace: name, activity: null })
-      }
+      // The home folder is listed as "~", which names nothing.
+      const parts = new Set([workspace.project, workspace.name].filter((part) => part && part !== '~'))
+      const name = [...parts].join(' · ') || 'home'
+      for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: name })
     }
-    return { heroes: [...heroes.values()], truncated: truncated || live.length > MAX_WORKSPACES }
+    return { found, truncated: truncated || live.length > MAX_WORKSPACES }
   }
 
   async function notify(previous: Hero[], next: Hero[]) {
@@ -85,14 +86,20 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
 
   async function load() {
-    const { heroes, truncated } = await collect()
+    const { found, truncated } = await collect()
     const stored = ((await orca.storage.get(JOURNAL_KEY)) ?? {}) as Journal
-    const next = record(stored, heroes, Date.now())
-    if (next.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
-    if (next.finished.length) {
+    const enrolled = enrol(roster, found)
+    roster = enrolled.roster
+    if (enrolled.changed) await orca.storage.set(ROSTER_KEY, roster)
+    const heroes: Hero[] = enrolled.heroes.map((hero) => ({ ...hero, activity: null }))
+    const adopted = adopt(stored, guild, heroes)
+    guild = adopted.guild
+    const next = record(adopted.journal, heroes, Date.now())
+    if (next.changed || adopted.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
+    if (next.finished.length || adopted.changed) {
       for (const quest of next.finished) {
         const heroLevel = level(next.journal[quest.key]?.quests ?? 0).level
-        guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel)
+        guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs)
       }
       await orca.storage.set(GUILD_KEY, guild)
     }

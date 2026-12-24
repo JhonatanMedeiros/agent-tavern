@@ -32,6 +32,8 @@ const DROPS: ItemId[] = ['hp', 'hp', 'hp', 'boots', 'sword', 'helmet']
 const DROP_PERCENT = 20
 const POTION_PERCENT = 50
 const MAX_LOG = 20
+// A victory pays in full after this much work, a quick reply a fifth, a long task up to triple.
+const FULL_PAY_MS = 5 * 60_000
 
 export type Gear = Partial<Record<Slot, ItemId>>
 export type Loot = { at: number; hero: string; monster: MonsterId; gold: number; item: ItemId | null; potion: boolean }
@@ -75,13 +77,14 @@ export function fight(elapsedMs: number, power: { attack: number; defense: numbe
   }
 }
 
-export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1): Guild {
+export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_PAY_MS): Guild {
   const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
   const potion = (guild.owned.hp ?? 0) > 0
   const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
-  const gold = Math.round((MONSTERS[monster] * percent) / 100)
-  const lucky = hash(`${seed}:drop`) % 100 < DROP_PERCENT + power.luck * 2
+  const effort = Math.min(3, Math.max(0.2, workedMs / FULL_PAY_MS))
+  const gold = Math.round((MONSTERS[monster] * percent * effort) / 100)
+  const lucky = hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, effort)
   const item = lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null
   const owned = { ...guild.owned }
   if (potion) owned.hp = owned.hp! - 1
@@ -106,8 +109,14 @@ export function equip(guild: Guild, hero: string, id: ItemId, present: string[])
   const { slot } = ITEMS[id]
   if (slot === 'potion' || !present.includes(hero) || spare(guild, id, present) < 1) return null
   // Gear of heroes who left goes back to the backpack.
-  const equipped = Object.fromEntries(Object.entries(guild.equipped).filter(([key]) => present.includes(key)))
-  equipped[hero] = { ...equipped[hero], [slot]: id }
+  const equipped = { ...guild.equipped, [hero]: { ...guild.equipped[hero], [slot]: id } }
+  // Heroes keep their gear while away, unless the only copy is wanted here.
+  const wearers = Object.keys(equipped).filter((key) => equipped[key]![slot] === id)
+  if (wearers.length > (guild.owned[id] ?? 0)) {
+    const away = wearers.find((key) => !present.includes(key))!
+    equipped[away] = { ...equipped[away] }
+    delete equipped[away][slot]
+  }
   return { ...guild, equipped }
 }
 

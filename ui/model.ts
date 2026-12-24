@@ -15,7 +15,7 @@ export type Agent = {
 
 export type Mood = 'adventure' | 'help' | 'rest'
 
-export type Entry = { id: string; at: number; mood: Mood; quest: string | null }
+export type Entry = { id: string; at: number; mood: Mood; quest: string | null; session?: string | null }
 
 export type Record_ = { entries: Entry[]; quests: number; seen: number }
 
@@ -24,7 +24,7 @@ export type Journal = { [heroKey: string]: Record_ }
 export const CLASSES = ['mage', 'smith', 'ranger', 'knight', 'healer', 'rogue'] as const
 export type HeroClass = (typeof CLASSES)[number]
 
-const NAMES = ['Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris']
+export const NAMES = ['Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris']
 
 export const XP_PER_QUEST = 20
 export const XP_PER_LEVEL = 100
@@ -81,11 +81,12 @@ export function level(quests: number): { level: number; xp: number } {
  */
 export function record(journal: Journal, agents: Agent[], now: number) {
   // Quests that ended in this pass, each with the name of the monster it fought.
-  const finished: { key: string; seed: string }[] = []
+  const finished: { key: string; seed: string; workedMs: number }[] = []
   const next: Journal = { ...journal }
   let changed = false
   for (const agent of agents) {
-    const key = keyOf(agent)
+    const session = keyOf(agent)
+    const key = (agent as Partial<Hero>).key ?? session
     if (!key) continue
     const hero = next[key] ?? { entries: [], quests: 0, seen: now }
     const id = `${agent.state}:${agent.stateStartedAt}`
@@ -96,9 +97,14 @@ export function record(journal: Journal, agents: Agent[], now: number) {
     // Orca restamps a state that goes on; only a new mood or quest is worth a line.
     if (previous && previous.mood === mood && previous.quest === quest) continue
     // A quest counts when an adventure seen here ends, not for an agent that was already done.
-    const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest'
-    if (won) finished.push({ key, seed: `${key}:${questStart(hero.entries)!.id}` })
-    const entry = { id, at: agent.stateStartedAt, mood, quest }
+    // Another session taking over the hero does not finish the one before.
+    const same = !previous?.session || previous.session === session
+    const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest' && same
+    if (won) {
+      const start = questStart(hero.entries)!
+      finished.push({ key, seed: `${key}:${start.id}`, workedMs: agent.stateStartedAt - start.at })
+    }
+    const entry = { id, at: agent.stateStartedAt, mood, quest, session }
     next[key] = {
       entries: [...hero.entries, entry].slice(-MAX_ENTRIES),
       quests: hero.quests + (won ? 1 : 0),
@@ -129,6 +135,14 @@ export function activityOf(tool: string): Activity {
   return 'other'
 }
 
-export type Hero = Agent & { key: string; workspaceId: string; workspace: string; activity: Activity | null }
+export type Hero = Agent & {
+  key: string
+  session: string
+  name: string
+  heroClass: HeroClass
+  workspaceId: string
+  workspace: string
+  activity: Activity | null
+}
 
 export type TavernState = { heroes: Hero[]; journal: Journal; guild: Guild; truncated: boolean }

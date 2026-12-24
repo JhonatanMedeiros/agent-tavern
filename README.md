@@ -4,8 +4,9 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 
 - Every agent Orca detects, in every workspace, is a hero: on a quest, asking for your help, or resting.
 - Heroes of agents running in an Orca terminal show what they are doing (reading, forging, exploring).
+- Heroes last: one per agent in each workspace, whichever session is playing, with its name, class, level and gear.
 - A diary per hero, written even while the tavern is closed, and a level that grows with each quest.
-- Battle tab: while an agent works, its hero fights a monster; finishing the task wins gold and sometimes an item.
+- Battle tab: while an agent works, its hero fights a monster; finishing the task wins gold (more for longer work) and sometimes an item.
 - Map tab: each workspace takes a region of the island, with its own arena. Ruins and swamp open at hero levels 5 and 10.
 - Skills: each class learns a new one at levels 2, 4 and 8, each with a bonus.
 - Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.

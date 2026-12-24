@@ -12,7 +12,6 @@ import {
   type TavernState,
   type Mood,
   XP_PER_LEVEL,
-  cast,
   hash,
   level,
   moodOf,
@@ -25,8 +24,12 @@ const WALK_MS = 2_400
 
 const demoHeroes = (): Hero[] => {
   const now = Date.now()
+  const looks = [['Lyra', 'ranger'], ['Borin', 'smith'], ['Theo', 'mage']] as const
   const hero = (n: number, title: string, agent: string, state: Hero['state'], activity: Hero['activity']): Hero => ({
     key: `demo-${n}`,
+    session: `demo-${n}`,
+    name: looks[n - 1]![0],
+    heroClass: looks[n - 1]![1],
     terminalId: null,
     workspaceId: 'demo',
     workspace: 'demo',
@@ -101,6 +104,8 @@ export async function mount(root: HTMLElement) {
   })
   nav.append(...tabButtons, purse)
   main.append(nav, stage, map.root, battle.root, bag.root)
+  // Until the first answer arrives only the hall shows.
+  map.root.hidden = battle.root.hidden = bag.root.hidden = goButton.hidden = diary.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -160,7 +165,7 @@ export async function mount(root: HTMLElement) {
       .map((agent) => ({ key: agent.key, agent }))
       .sort((a, b) => rank[moodOf(a.agent.state)] - rank[moodOf(b.agent.state)])
     const onStage = new Set(keyed.slice(0, MAX_SPRITES).map((h) => h.key))
-    const heroes = cast(keyed.map((h) => h.key))
+    const heroes = new Map(keyed.map((h) => [h.key, h.agent]))
     if (!selected || !heroes.has(selected)) selected = keyed[0]?.key ?? null
 
     for (const [key, v] of views) {
@@ -170,6 +175,7 @@ export async function mount(root: HTMLElement) {
       }
     }
 
+    const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
     const slots: Record<Mood, number> = { adventure: 0, help: 0, rest: 0 }
     const focused = document.activeElement?.getAttribute('data-key')
     cards.replaceChildren()
@@ -210,7 +216,7 @@ export async function mount(root: HTMLElement) {
       info.append(
         head,
         el('span', 'dim', `${t.classes[hero.heroClass]} · ${agent.agent ?? '?'} · ${t.level} ${progress.level}`),
-        el('span', 'quest', agent.task?.title ?? agent.title ?? t.unnamed),
+        el('span', 'quest', agent.task?.title ?? agent.title ?? t.questIn(t.regions[places.get(agent.workspaceId)!])),
         el('span', 'dim quest', agent.activity ? `${agent.workspace} · ${t.activity[agent.activity]}` : agent.workspace),
         bar
       )
@@ -231,7 +237,6 @@ export async function mount(root: HTMLElement) {
     for (const button of tabButtons) button.classList.toggle('selected', button.dataset.tab === tab)
     purse.textContent = `🪙 ${guild.gold}`
     const who = selected ? heroes.get(selected) : undefined
-    const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
     // Drawn even when hidden, so heroes are already on their way when the map opens.
     map.render(agents, heroes, places, journal)
     if (tab === 'battle') battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))

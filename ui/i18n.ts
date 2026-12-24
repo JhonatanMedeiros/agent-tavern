@@ -39,6 +39,7 @@ const en = {
     rest: (quest: string) => `Back at the tavern: ${quest}`
   },
   unnamed: 'an unnamed quest',
+  questIn: (region: string) => `Quest: ${region}`,
   classes: { mage: 'Mage', smith: 'Smith', ranger: 'Ranger', knight: 'Knight', healer: 'Healer', rogue: 'Rogue' },
   error: 'Orca did not answer',
   go: 'Go to terminal',
@@ -90,6 +91,7 @@ const pt: typeof en = {
     rest: (quest) => `Voltou à taverna: ${quest}`
   },
   unnamed: 'missão sem nome',
+  questIn: (region) => `Missão: ${region}`,
   classes: { mage: 'Mago', smith: 'Ferreiro', ranger: 'Batedor', knight: 'Cavaleiro', healer: 'Curandeiro', rogue: 'Ladino' },
   error: 'O Orca não respondeu',
   go: 'Ir para o terminal',
