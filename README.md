@@ -33,6 +33,7 @@ From tool calls it keeps only the category of the tool, never its input or outpu
 ```sh
 orca plugin dev watch .   # on Linux outside Orca's terminals the command is orca-ide
 npm test
+npm run e2e               # clicks through the panel in headless Chrome, with a pretend Orca
 orca plugin check .
 python3 tools/sprites.py  # rebuilds assets/ from the source art (needs Pillow)
 ```

@@ -110,6 +110,10 @@ export async function mount(root: HTMLElement) {
   root.append(app)
 
   const views = new Map<string, View>()
+  // Kept from one drawing to the next: a button replaced under the pointer loses its click.
+  const cardViews = new Map<string, ReturnType<typeof newCard>>()
+  // The hero Orca could not show; the message leaves with the selection.
+  let complaint: string | null = null
   let agents: Hero[] = []
   let truncated = false
   let journal: Journal = {}
@@ -136,6 +140,33 @@ export async function mount(root: HTMLElement) {
     v = { sprite, img, bubble, tag }
     views.set(key, v)
     return v
+  }
+
+  function newCard(key: string) {
+    const card = el('button', 'card')
+    card.dataset.key = key
+    card.onclick = () => {
+      selected = key
+      render()
+    }
+    const face = el('span', 'face')
+    const img = el('img')
+    img.alt = ''
+    face.append(img)
+    const info = el('span', 'info')
+    const head = el('span', 'head')
+    const name = el('b')
+    const mood = el('span')
+    head.append(name, mood)
+    const what = el('span', 'dim')
+    const quest = el('span', 'quest')
+    const where = el('span', 'dim quest')
+    const bar = el('span', 'bar')
+    const fill = el('i')
+    bar.append(fill)
+    info.append(head, what, quest, where, bar)
+    card.append(face, info)
+    return { card, img, name, mood, what, quest, where, fill }
   }
 
   function move(v: View, key: string, mood: Mood, slot: number) {
@@ -177,58 +208,46 @@ export async function mount(root: HTMLElement) {
 
     const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
     const slots: Record<Mood, number> = { adventure: 0, help: 0, rest: 0 }
-    const focused = document.activeElement?.getAttribute('data-key')
-    cards.replaceChildren()
-    for (const { key, agent } of keyed) {
-      const hero = heroes.get(key)!
+    for (const [key, v] of cardViews) {
+      if (!heroes.has(key)) {
+        v.card.remove()
+        cardViews.delete(key)
+      }
+    }
+    for (const [index, { key, agent }] of keyed.entries()) {
       const mood = moodOf(agent.state)
-      const src = `../assets/${hero.heroClass}.webp`
+      const src = `../assets/${agent.heroClass}.webp`
       if (onStage.has(key)) {
-      const v = view(key)
-      if (v.img.getAttribute('src') !== src) v.img.src = src
-      v.sprite.setAttribute('aria-label', `${hero.name}: ${t.mood[mood]}`)
-      v.sprite.classList.toggle('selected', key === selected)
-      v.bubble.textContent = agent.activity ? t.activity[agent.activity] : t.bubble[mood]
-      v.bubble.classList.toggle('alert', mood === 'help')
-      v.tag.textContent = hero.name
-      move(v, key, mood, slots[mood]++)
+        const v = view(key)
+        if (v.img.getAttribute('src') !== src) v.img.src = src
+        v.sprite.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
+        v.sprite.classList.toggle('selected', key === selected)
+        v.bubble.textContent = agent.activity ? t.activity[agent.activity] : t.bubble[mood]
+        v.bubble.classList.toggle('alert', mood === 'help')
+        v.tag.textContent = agent.name
+        move(v, key, mood, slots[mood]++)
       }
 
       const progress = level(journal[key]?.quests ?? 0)
-      const card = el('button', key === selected ? 'card selected' : 'card')
-      card.dataset.key = key
-      card.onclick = () => {
-        selected = key
-        render()
-      }
-      const face = el('span', 'face')
-      const faceImg = el('img')
-      faceImg.src = src
-      faceImg.alt = ''
-      face.append(faceImg)
-      const info = el('span', 'info')
-      const head = el('span', 'head')
-      head.append(el('b', '', hero.name), el('span', `mood ${mood}`, t.mood[mood]))
-      const bar = el('span', 'bar')
-      const fill = el('i')
-      fill.style.width = `${(progress.xp / XP_PER_LEVEL) * 100}%`
-      bar.append(fill)
-      info.append(
-        head,
-        el('span', 'dim', `${t.classes[hero.heroClass]} · ${agent.agent ?? '?'} · ${t.level} ${progress.level}`),
-        el('span', 'quest', agent.task?.title ?? agent.title ?? t.questIn(t.regions[places.get(agent.workspaceId)!])),
-        el('span', 'dim quest', agent.activity ? `${agent.workspace} · ${t.activity[agent.activity]}` : agent.workspace),
-        bar
-      )
-      card.append(face, info)
-      cards.append(card)
-      if (focused === key) card.focus()
+      let c = cardViews.get(key)
+      if (!c) cardViews.set(key, (c = newCard(key)))
+      c.card.className = key === selected ? 'card selected' : 'card'
+      if (c.img.getAttribute('src') !== src) c.img.src = src
+      c.name.textContent = agent.name
+      c.mood.className = `mood ${mood}`
+      c.mood.textContent = t.mood[mood]
+      c.what.textContent = `${t.classes[agent.heroClass]} · ${agent.agent ?? '?'} · ${t.level} ${progress.level}`
+      c.quest.textContent = agent.task?.title ?? agent.title ?? t.questIn(t.regions[places.get(agent.workspaceId)!])
+      c.where.textContent = agent.activity ? `${agent.workspace} · ${t.activity[agent.activity]}` : agent.workspace
+      c.fill.style.width = `${(progress.xp / XP_PER_LEVEL) * 100}%`
+      // Moved only when out of place, which keeps focus and clicks.
+      if (cards.children[index] !== c.card) cards.insertBefore(c.card, cards.children[index] ?? null)
     }
 
     const chosen = keyed.find((h) => h.key === selected)?.agent
     goButton.hidden = demo || !chosen
     goButton.textContent = chosen?.terminalId ? t.go : t.goWorkspace
-    notice.textContent = failed ? t.error : !keyed.length ? t.empty : truncated ? t.truncated : ''
+    notice.textContent = complaint && complaint === selected ? t.goFailed : failed ? t.error : !keyed.length ? t.empty : truncated ? t.truncated : ''
     notice.hidden = !notice.textContent
     demoButton.textContent = demo ? t.leaveDemo : t.demo
     demoButton.hidden = !demo && keyed.length > 0
@@ -295,8 +314,14 @@ export async function mount(root: HTMLElement) {
     const key = selected
     if (!key) return
     const result = await orca.plugin.request('tavern.focus', { key }).catch(() => ({ focused: false }))
-    notice.textContent = result.focused ? '' : t.goFailed
-    notice.hidden = result.focused
+    complaint = result.focused ? null : key
+    render()
+    if (complaint) {
+      setTimeout(() => {
+        complaint = null
+        render()
+      }, 6_000)
+    }
   }
 
   demoButton.onclick = () => {

@@ -67,9 +67,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
       let token = tokens.get(agent.key)
       if (!token) {
         token = el('button', 'token')
-        const img = el('img')
-        img.src = `../assets/${who.heroClass}.webp`
-        token.append(img)
+        token.append(el('img'))
         tokens.set(agent.key, token)
         root.append(token)
       }
@@ -79,7 +77,9 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
       crowd.set(id ?? 'tavern', slot + 1)
       token.title = `${who.name} · ${agent.workspace}`
       token.setAttribute('aria-label', token.title)
-      token.querySelector('img')!.src = `../assets/${who.heroClass}.webp`
+      const face = token.querySelector('img')!
+      const src = `../assets/${who.heroClass}.webp`
+      if (face.getAttribute('src') !== src) face.src = src
       // Side by side above the pin, alternating left and right.
       token.style.left = `${place.x + Math.ceil(slot / 2) * (slot % 2 ? 4 : -4)}%`
       token.style.top = `${place.y - 4}%`

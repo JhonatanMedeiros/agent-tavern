@@ -107,3 +107,13 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   text-shadow: 0 2px 0 #000; font-size: clamp(10px, 2.2cqw, 18px); opacity: 0; animation: rise 1.4s infinite; }
 @keyframes rise { 0%, 30% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160%); } }
 @media (prefers-reduced-motion: reduce) { .strike { animation: none; opacity: 1; } }
+
+/* A sidebar: smaller tabs and six gear slots in a row, and heroes on the map that can still be seen. */
+.token { min-height: 34px; }
+@media (max-width: 420px) {
+  .app { padding: 8px; }
+  nav { gap: 4px; }
+  .tab { padding: 3px 6px; font-size: 11px; }
+  .bag .slots { grid-template-columns: repeat(6, minmax(0, 40px)); gap: 4px; }
+  .bag .slot { width: 100%; height: auto; aspect-ratio: 1; }
+}

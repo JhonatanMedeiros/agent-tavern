@@ -75,6 +75,15 @@ export function level(quests: number): { level: number; xp: number } {
   return { level: 1 + Math.floor(total / XP_PER_LEVEL), xp: total % XP_PER_LEVEL }
 }
 
+/** Time spent working in the quest under way; waiting for an answer is not work. */
+function workedMs(entries: Entry[], end: number): number {
+  let total = 0
+  for (let i = entries.length - 1; i >= 0 && entries[i]!.mood !== 'rest'; i--) {
+    if (entries[i]!.mood === 'adventure') total += (entries[i + 1]?.at ?? end) - entries[i]!.at
+  }
+  return total
+}
+
 /**
  * Adds each change of mood or quest to the journal. An entry is named by the state and when it
  * began, so two open views writing the same journal cannot count a quest twice.
@@ -102,7 +111,7 @@ export function record(journal: Journal, agents: Agent[], now: number) {
     const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest' && same
     if (won) {
       const start = questStart(hero.entries)!
-      finished.push({ key, seed: `${key}:${start.id}`, workedMs: agent.stateStartedAt - start.at })
+      finished.push({ key, seed: `${key}:${start.id}`, workedMs: workedMs(hero.entries, agent.stateStartedAt) })
     }
     const entry = { id, at: agent.stateStartedAt, mood, quest, session }
     next[key] = {

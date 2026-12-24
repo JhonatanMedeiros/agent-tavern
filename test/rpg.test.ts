@@ -15,7 +15,7 @@ test('names one monster per quest, even across a call for help', () => {
   let journal = record({}, [agent('working', 1)], 1).journal
   journal = record(journal, [agent('waiting', 2)], 2).journal
   journal = record(journal, [agent('working', 3)], 3).journal
-  assert.deepEqual(record(journal, [agent('done', 4)], 4).finished, [{ key: 't1', seed: 't1:working:1', workedMs: 3 }])
+  assert.deepEqual(record(journal, [agent('done', 4)], 4).finished, [{ key: 't1', seed: 't1:working:1', workedMs: 2 }])
 })
 
 test('pays for a victory and drinks one potion', () => {
@@ -23,6 +23,13 @@ test('pays for a victory and drinks one potion', () => {
   assert.equal(guild.gold, 100 + Math.round(MONSTERS[monsterFor('seed')] * 1.5))
   assert.equal(guild.log[0]!.potion, true)
   assert.equal((guild.owned.hp ?? 0) - (guild.log[0]!.item === 'hp' ? 1 : 0), 0)
+})
+
+test('does not pay for time spent waiting', () => {
+  let journal = record({}, [agent('working', 0)], 0).journal
+  journal = record(journal, [agent('waiting', 100)], 100).journal
+  journal = record(journal, [agent('working', 5_000)], 5_000).journal
+  assert.equal(record(journal, [agent('done', 5_200)], 5_200).finished[0]!.workedMs, 300)
 })
 
 test('pays for the time worked', () => {

@@ -1,0 +1,170 @@
+// Runs inside the browser for tools/e2e.mjs: a pretend Orca, the real worker, then the real panel.
+import activate from './src/worker.js'
+import { mount } from './ui/app.js'
+
+const query = new URLSearchParams(location.search)
+
+// A narrow sidebar: the same page again inside a frame of that width.
+if (query.has('narrow')) {
+  const frame = document.createElement('iframe')
+  frame.style.cssText = `width:${query.get('narrow')}px;height:1300px;border:0`
+  frame.src = `index.html?tab=${query.get('tab')}`
+  document.body.replaceChildren(frame)
+} else await run()
+
+async function run() {
+  const now = Date.now()
+  const agent = (session, type, state, terminalId = null) => ({
+    sessionId: session, terminalId, title: null, agent: type, state, stateStartedAt: now - 600_000
+  })
+  const world = {
+    a: [agent('s1', 'claude', 'working', 't1')],
+    b: [agent('s2', 'codex', 'waiting')],
+    c: [agent('s3', 'antigravity', 'done')]
+  }
+  const stored = {}
+  const calls = []
+  const handlers = {}
+  const listeners = {}
+  let focusWorks = true
+
+  await activate({
+    host: {
+      async call(method, params) {
+        calls.push([method, params])
+        if (method === 'workspace.list') {
+          const workspaces = Object.keys(world).map((id) => ({ id, name: `repo-${id}`, status: { state: 'working' } }))
+          return { workspaces, truncated: false }
+        }
+        if (method === 'agents.list') return { agents: structuredClone(world[params.workspaceId]) }
+        return { focused: focusWorks, opened: focusWorks }
+      }
+    },
+    storage: { get: async (key) => stored[key] ?? null, set: async (key, value) => void (stored[key] = structuredClone(value)) },
+    settings: { get: async () => false },
+    events: { on: (name, handler) => (listeners[name] = handler) },
+    hooks: { on: (name, handler) => (listeners[name] = handler) },
+    panels: { handle: (name, handler) => (handlers[name] = handler), post: (name, data) => listeners[name]?.(structuredClone(data)) },
+    commands: { register: () => {} },
+    log: (message) => fail(message)
+  })
+
+  window.orca = {
+    locale: query.get('lang') ?? 'en',
+    plugin: {
+      request: async (name, input) => structuredClone(await handlers[name](input)),
+      on: (name, handler) => (listeners[name] = handler)
+    }
+  }
+  const errors = []
+  addEventListener('error', (event) => errors.push(event.message))
+  addEventListener('unhandledrejection', (event) => errors.push(String(event.reason)))
+  await mount(document.getElementById('app'))
+
+  const $ = (selector) => document.querySelector(selector)
+  const $$ = (selector) => [...document.querySelectorAll(selector)]
+  const wait = () => new Promise((done) => setTimeout(done, 50))
+  const click = async (node) => {
+    node.click()
+    await wait()
+  }
+  const tab = (name) => click($(`[data-tab=${name}]`))
+
+  if (!query.has('run')) {
+    if (query.get('tab')) await tab(query.get('tab'))
+    return
+  }
+
+  const lines = []
+  function fail(message) {
+    lines.push(`FAIL ${message}`)
+  }
+  const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
+  const visible = () => ['.stage', '.map', '.battle', '.bag'].filter((selector) => !$(selector).hidden)
+  const card = (type) => $$('.card').find((node) => node.textContent.includes(`· ${type} ·`))
+  const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
+  const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
+  const change = async () => {
+    listeners['agent.status.changed']()
+    await wait()
+    await wait()
+  }
+
+  try {
+    check('opens on the tavern only', visible().join() === '.stage')
+    check('draws a card and a hero for each agent', $$('.card').length === 3 && $$('.sprite').length === 3)
+    check('lists who needs you first', $$('.card')[0] === card('codex'))
+    await click(card('antigravity'))
+    check('a card selects its hero', card('antigravity').classList.contains('selected'))
+    await click($$('.sprite')[0])
+    check('a hero in the hall selects too', $$('.card.selected').length === 1)
+
+    const kept = card('claude')
+    await change()
+    check('a refresh keeps the same buttons', kept === card('claude') && kept.isConnected)
+
+    await click(card('claude'))
+    listeners['agent.tool.after']({ terminalId: 't1', tool: 'Bash' })
+    await wait()
+    check('shows what a terminal agent does', card('claude').textContent.includes('fighting bugs'))
+
+    await tab('map')
+    check('switches to the map', visible().join() === '.map')
+    await click($$('.pin:not(:disabled)').find((node) => node.textContent.includes('repo-b')))
+    check('a region opens its battle', visible().join() === '.battle' && card('codex').classList.contains('selected'))
+    check('shows a monster and four skills', !$('.fighter.foe').hidden && $$('.skill').length === 4)
+    await tab('map')
+    await click($$('.pin')[0])
+    check('the tavern pin goes home', visible().join() === '.stage')
+
+    await click(card('claude'))
+    await tab('bag')
+    const before = gold()
+    await click(price('Leather boots'))
+    check('buys an item', gold() === before - 90 && $$('.bag .box')[1].querySelectorAll('.slot').length === 1)
+    check('greys out what is too expensive', price('Old staff').disabled)
+    await click($$('.bag .box')[1].querySelector('.slot'))
+    check('equips it', $$('.bag .box')[0].querySelectorAll('.slot img').length === 1)
+    await click($$('.bag .box')[0].querySelector('.slot:not(:disabled)'))
+    check('takes it off again', $$('.bag .box')[0].querySelectorAll('.slot img').length === 0)
+
+    const rich = gold()
+    world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
+    await change()
+    await tab('battle')
+    check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
+    check('the resting hero has no monster', $('.fighter.foe').hidden)
+
+    await tab('hall')
+    const go = () => $$('.side > button.demo')[0]
+    await click(card('claude'))
+    await click(go())
+    check('goes to the terminal', calls.some(([method, params]) => method === 'terminal.focus' && params.terminalId === 't1'))
+    await click(card('codex'))
+    await click(go())
+    check('goes to the workspace of a chat', calls.some(([method, params]) => method === 'workspace.open' && params.workspaceId === 'b'))
+    focusWorks = false
+    await click(go())
+    await change()
+    check('keeps the complaint on screen', $('.notice').textContent.includes('could not show'))
+
+    for (const id of Object.keys(world)) world[id] = []
+    await change()
+    check('says the tavern is empty', $('.notice').textContent.includes('empty') && !$$('.card').length && !$$('.sprite').length)
+    await click($$('.side > button.demo')[1])
+    check('plays a demo', $$('.card').length === 3)
+    await tab('bag')
+    await click(price('Iron sword'))
+    check('the demo shop spends demo gold', gold() === 380)
+    await click($$('.side > button.demo')[1])
+    check('leaves the demo', !$$('.card').length)
+  } catch (error) {
+    fail(`${error.message} after ${lines.at(-1)}`)
+  }
+  for (const error of errors) fail(error)
+
+  const report = document.createElement('pre')
+  report.id = 'report'
+  report.textContent = lines.join('\n')
+  document.body.append(report)
+}
