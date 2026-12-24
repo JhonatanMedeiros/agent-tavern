@@ -9,8 +9,10 @@ import {
   moodOf,
   record
 } from '../ui/model.ts'
+import { type Guild, SLOTS, buy, equip, isItem, newGuild, reward, unequip } from '../ui/rpg.ts'
 
 const JOURNAL_KEY = 'journal'
+const GUILD_KEY = 'guild'
 const POLL_MS = 10_000
 const ACTIVITY_MS = 30_000
 const MAX_WORKSPACES = 40
@@ -19,9 +21,12 @@ const STATUS_ITEM = 'tavern-status'
 let timer: ReturnType<typeof setInterval> | undefined
 
 export default async function activate(orca: OrcaWorkerApi) {
-  let state: TavernState = { heroes: [], journal: {}, truncated: false }
+  let state: TavernState = { heroes: [], journal: {}, guild: newGuild(), truncated: false }
   const activities = new Map<string, { activity: Activity; at: number }>()
   let synced = false
+  // Only the worker writes the guild, and changes it in memory first, so two writers never race.
+  let guild = ((await orca.storage.get(GUILD_KEY)) ?? newGuild()) as Guild
+  state.guild = guild
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
@@ -83,8 +88,12 @@ export default async function activate(orca: OrcaWorkerApi) {
     const stored = ((await orca.storage.get(JOURNAL_KEY)) ?? {}) as Journal
     const next = record(stored, heroes, Date.now())
     if (next.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
+    if (next.finished.length) {
+      for (const quest of next.finished) guild = reward(guild, quest.key, quest.seed, Date.now())
+      await orca.storage.set(GUILD_KEY, guild)
+    }
     const previous = state.heroes
-    state = { heroes, journal: next.journal, truncated }
+    state = { heroes, journal: next.journal, guild, truncated }
     publish()
     await updateStatusBar()
     if (synced) await notify(previous, heroes)
@@ -132,6 +141,24 @@ export default async function activate(orca: OrcaWorkerApi) {
     const hero = state.heroes.find((other) => other.key === key)
     return { focused: hero ? await visit(hero) : false }
   })
+
+  async function change(next: Guild | null) {
+    if (!next) return { done: false }
+    guild = next
+    state = { ...state, guild }
+    await orca.storage.set(GUILD_KEY, guild)
+    publish()
+    return { done: true }
+  }
+  const present = () => state.heroes.map((hero) => hero.key)
+
+  orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) ? buy(guild, item) : null))
+  orca.panels.handle('tavern.equip', async ({ key, item }) =>
+    change(isItem(item) ? equip(guild, key, item, present()) : null)
+  )
+  orca.panels.handle('tavern.unequip', async ({ key, slot }) =>
+    change(SLOTS.includes(slot) && present().includes(key) ? unequip(guild, key, slot) : null)
+  )
 
   orca.commands.register('next', async () => {
     await refresh()

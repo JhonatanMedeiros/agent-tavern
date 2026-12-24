@@ -5,6 +5,8 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 - Every agent Orca detects, in every workspace, is a hero: on a quest, asking for your help, or resting.
 - Heroes of agents running in an Orca terminal show what they are doing (reading, forging, exploring).
 - A diary per hero, written even while the tavern is closed, and a level that grows with each quest.
+- Battle tab: while an agent works, its hero fights a monster; finishing the task wins gold and sometimes an item.
+- Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.
 - Go to a hero's terminal (or workspace, for native chats); the status bar counter jumps to one that needs you.
 - Optional notification when an agent needs you (off by default).
 - Right sidebar panel, or a full tab: create a **New Agent Tavern** file (`.tavern`).
@@ -21,6 +23,7 @@ From tool calls it keeps only the category of the tool, never its input or outpu
 
 - At most 40 active workspaces and 12 heroes on stage (all of them appear in the list).
 - Agents running outside Orca are not seen.
+- The fight is decoration driven by time: only the agent finishing its task ends it.
 
 ## Develop
 
@@ -33,7 +36,7 @@ python3 tools/sprites.py  # rebuilds assets/ from the source art (needs Pillow)
 
 ## Art
 
-The tavern and heroes were generated with an AI image tool (Google Antigravity).
+The art was generated with an AI image tool (Google Antigravity).
 
 ## License
 

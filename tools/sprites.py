@@ -40,3 +40,38 @@ for sheet, names in SHEETS.items():
     if (source / sheet).exists():
         cut(sheet, names)
 Image.open(source / 'tavern.png').save(target / 'tavern.webp', quality=88)
+
+def icon(image, size, name):
+    box = image.getchannel('A').point(lambda v: 255 if v > 100 else 0).getbbox()
+    image = image.crop(box)
+    image.thumbnail((size, size), Image.LANCZOS)
+    image.save(target / f'{name}.webp', quality=90)
+
+
+def keyed(sheet):
+    image = Image.open(source / sheet).convert('RGBA')
+    pixels = image.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            r, g, b, _ = pixels[x, y]
+            magenta = min(r, b) - g
+            if r > 170 and b > 170 and magenta > 110:
+                pixels[x, y] = (0, 0, 0, 0)
+            elif magenta > 45 and abs(r - b) < 60 and r > 150 and b > 150:
+                pixels[x, y] = (g, g, g, 90)
+    return image
+
+
+if (source / 'monsters.png').exists():
+    cut('monsters.png', ['monster-slime', 'monster-goblin', 'monster-golem', 'monster-dragon'])
+if (source / 'items.png').exists():
+    sheet = keyed('items.png')
+    width, height = sheet.width // 4, sheet.height // 3
+    names = 'sword staff bow hammer helmet armor boots ring hp mp book gold'.split()
+    for index, name in enumerate(names):
+        if name in ('mp', 'gold'):
+            continue
+        x, y = index % 4 * width, index // 4 * height
+        icon(sheet.crop((x, y, x + width, y + height)), 96, f'item-{name}')
+if (source / 'battle_forest.png').exists():
+    Image.open(source / 'battle_forest.png').convert('RGB').save(target / 'battle-forest.webp', quality=86)

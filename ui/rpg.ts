@@ -1,0 +1,117 @@
+/** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
+import { type Entry, hash } from './model.ts'
+
+export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book'] as const
+export type Slot = (typeof SLOTS)[number]
+
+type Item = { slot: Slot | 'potion'; price: number; attack?: number; defense?: number; luck?: number; gold?: number }
+
+export const ITEMS = {
+  sword: { slot: 'weapon', price: 120, attack: 6 },
+  bow: { slot: 'weapon', price: 260, attack: 9 },
+  hammer: { slot: 'weapon', price: 400, attack: 11 },
+  staff: { slot: 'weapon', price: 650, attack: 14 },
+  boots: { slot: 'feet', price: 90, defense: 3 },
+  helmet: { slot: 'head', price: 150, defense: 4 },
+  armor: { slot: 'body', price: 220, defense: 6 },
+  ring: { slot: 'ring', price: 250, luck: 5 },
+  book: { slot: 'book', price: 300, gold: 10 },
+  hp: { slot: 'potion', price: 40 }
+} satisfies Record<string, Item>
+
+export type ItemId = keyof typeof ITEMS
+export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
+export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id)
+
+export const MONSTERS = { slime: 20, goblin: 25, golem: 35, dragon: 60 }
+export type MonsterId = keyof typeof MONSTERS
+// Repeats are the odds: a dragon is rare.
+const ODDS: MonsterId[] = ['slime', 'slime', 'slime', 'goblin', 'goblin', 'goblin', 'golem', 'golem', 'dragon']
+const DROPS: ItemId[] = ['hp', 'hp', 'hp', 'boots', 'sword', 'helmet']
+const DROP_PERCENT = 20
+const POTION_PERCENT = 50
+const MAX_LOG = 20
+
+export type Gear = Partial<Record<Slot, ItemId>>
+export type Loot = { at: number; hero: string; monster: MonsterId; gold: number; item: ItemId | null; potion: boolean }
+export type Guild = {
+  gold: number
+  owned: Partial<Record<ItemId, number>>
+  equipped: { [heroKey: string]: Gear }
+  log: Loot[]
+}
+
+export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
+
+/** The quest under way began with the first line written after the last rest. */
+export function questStart(entries: Entry[]): Entry | null {
+  let start: Entry | null = null
+  for (let i = entries.length - 1; i >= 0 && entries[i]!.mood !== 'rest'; i--) start = entries[i]!
+  return start
+}
+
+export const monsterFor = (seed: string): MonsterId => ODDS[hash(seed) % ODDS.length]!
+
+export function stats(guild: Guild, hero: string, heroLevel: number) {
+  const total = { attack: 5 + heroLevel * 2, defense: 2 + heroLevel, luck: 0, gold: 0 }
+  for (const id of Object.values(guild.equipped[hero] ?? {})) {
+    const item: Item = ITEMS[id]
+    total.attack += item.attack ?? 0
+    total.defense += item.defense ?? 0
+    total.luck += item.luck ?? 0
+    total.gold += item.gold ?? 0
+  }
+  return total
+}
+
+/** How the fight looks after so long. Only finishing the task ends it, so neither side drops to zero. */
+export function fight(elapsedMs: number, power: { attack: number; defense: number }) {
+  const minutes = Math.max(0, elapsedMs) / 60_000
+  return {
+    monster: Math.max(8, Math.round(100 * Math.exp((-minutes * power.attack) / 150))),
+    hero: Math.max(25, Math.round(100 - (minutes * 60) / (10 + power.defense)))
+  }
+}
+
+export function reward(guild: Guild, hero: string, seed: string, at: number): Guild {
+  const power = stats(guild, hero, 1)
+  const monster = monsterFor(seed)
+  const potion = (guild.owned.hp ?? 0) > 0
+  const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
+  const gold = Math.round((MONSTERS[monster] * percent) / 100)
+  const lucky = hash(`${seed}:drop`) % 100 < DROP_PERCENT + power.luck * 2
+  const item = lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null
+  const owned = { ...guild.owned }
+  if (potion) owned.hp = owned.hp! - 1
+  if (item) owned[item] = (owned[item] ?? 0) + 1
+  const log = [...guild.log, { at, hero, monster, gold, item, potion }].slice(-MAX_LOG)
+  return { ...guild, gold: guild.gold + gold, owned, log }
+}
+
+export function buy(guild: Guild, id: ItemId): Guild | null {
+  const { price } = ITEMS[id]
+  if (guild.gold < price) return null
+  return { ...guild, gold: guild.gold - price, owned: { ...guild.owned, [id]: (guild.owned[id] ?? 0) + 1 } }
+}
+
+/** Copies in the backpack: those not worn by any hero still around. */
+export function spare(guild: Guild, id: ItemId, present: string[]): number {
+  const worn = present.filter((key) => Object.values(guild.equipped[key] ?? {}).includes(id)).length
+  return (guild.owned[id] ?? 0) - worn
+}
+
+export function equip(guild: Guild, hero: string, id: ItemId, present: string[]): Guild | null {
+  const { slot } = ITEMS[id]
+  if (slot === 'potion' || !present.includes(hero) || spare(guild, id, present) < 1) return null
+  // Gear of heroes who left goes back to the backpack.
+  const equipped = Object.fromEntries(Object.entries(guild.equipped).filter(([key]) => present.includes(key)))
+  equipped[hero] = { ...equipped[hero], [slot]: id }
+  return { ...guild, equipped }
+}
+
+export function unequip(guild: Guild, hero: string, slot: Slot): Guild | null {
+  if (!guild.equipped[hero]?.[slot]) return null
+  const gear = { ...guild.equipped[hero] }
+  delete gear[slot]
+  return { ...guild, equipped: { ...guild.equipped, [hero]: gear } }
+}

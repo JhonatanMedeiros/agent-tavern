@@ -1,4 +1,6 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
+import { type Guild, questStart } from './rpg.ts'
+
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
 
 export type Agent = {
@@ -77,7 +79,9 @@ export function level(quests: number): { level: number; xp: number } {
  * Adds each change of mood or quest to the journal. An entry is named by the state and when it
  * began, so two open views writing the same journal cannot count a quest twice.
  */
-export function record(journal: Journal, agents: Agent[], now: number): { journal: Journal; changed: boolean } {
+export function record(journal: Journal, agents: Agent[], now: number) {
+  // Quests that ended in this pass, each with the name of the monster it fought.
+  const finished: { key: string; seed: string }[] = []
   const next: Journal = { ...journal }
   let changed = false
   for (const agent of agents) {
@@ -92,11 +96,12 @@ export function record(journal: Journal, agents: Agent[], now: number): { journa
     // Orca restamps a state that goes on; only a new mood or quest is worth a line.
     if (previous && previous.mood === mood && previous.quest === quest) continue
     // A quest counts when an adventure seen here ends, not for an agent that was already done.
-    const finished = mood === 'rest' && previous !== undefined && previous.mood !== 'rest'
+    const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest'
+    if (won) finished.push({ key, seed: `${key}:${questStart(hero.entries)!.id}` })
     const entry = { id, at: agent.stateStartedAt, mood, quest }
     next[key] = {
       entries: [...hero.entries, entry].slice(-MAX_ENTRIES),
-      quests: hero.quests + (finished ? 1 : 0),
+      quests: hero.quests + (won ? 1 : 0),
       seen: now
     }
     changed = true
@@ -108,7 +113,7 @@ export function record(journal: Journal, agents: Agent[], now: number): { journa
       for (const key of keys.slice(0, keys.length - MAX_HEROES)) delete next[key]
     }
   }
-  return { journal: next, changed }
+  return { journal: next, changed, finished }
 }
 
 export const ACTIVITIES = ['read', 'forge', 'run', 'search', 'other'] as const
@@ -126,4 +131,4 @@ export function activityOf(tool: string): Activity {
 
 export type Hero = Agent & { key: string; workspaceId: string; workspace: string; activity: Activity | null }
 
-export type TavernState = { heroes: Hero[]; journal: Journal; truncated: boolean }
+export type TavernState = { heroes: Hero[]; journal: Journal; guild: Guild; truncated: boolean }

@@ -1,4 +1,9 @@
+import { bagView } from './bag.ts'
+import { battleView } from './battle.ts'
+import { el } from './dom.ts'
 import { strings } from './i18n.ts'
+import { type Guild, buy, equip, newGuild, unequip } from './rpg.ts'
+import { SPOTS } from './spots.ts'
 import {
   type Hero,
   type Journal,
@@ -15,13 +20,6 @@ import {
 const MAX_SPRITES = 12
 const WANDER_MS = 4_000
 const WALK_MS = 2_400
-
-// Floor spots as percentages of the hall picture.
-const SPOTS: Record<Mood, [number, number][]> = {
-  adventure: [[68, 50], [55, 56], [38, 62], [52, 72], [64, 66], [46, 52]],
-  help: [[31, 70], [45, 84], [60, 80], [27, 60], [52, 90], [70, 74]],
-  rest: [[76, 84], [22, 66], [72, 66], [40, 50], [62, 90], [82, 70]]
-}
 
 const demoHeroes = (): Hero[] => {
   const now = Date.now()
@@ -43,13 +41,6 @@ const demoHeroes = (): Hero[] => {
   ]
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  node.className = className
-  node.textContent = text
-  return node
-}
-
 type View = { sprite: HTMLButtonElement; img: HTMLImageElement; bubble: HTMLElement; tag: HTMLElement; walking?: number }
 
 export async function mount(root: HTMLElement) {
@@ -69,13 +60,42 @@ export async function mount(root: HTMLElement) {
   const goButton = el('button', 'demo', t.go)
   goButton.hidden = true
   side.append(el('b', '', `⚔ ${t.guild}`), notice, cards, goButton, diaryTitle, diary, demoButton)
-  app.append(stage, side)
+  const main = el('div', 'main')
+  const nav = el('nav')
+  const purse = el('span', 'purse')
+  type Tab = keyof typeof t.tabs
+  let tab: Tab = 'hall'
+  const battle = battleView(t)
+  const bag = bagView(t, {
+    buy: (item) => void trade(() => orca.plugin.request('tavern.buy', { item }), (g) => buy(g, item)),
+    equip: (item) =>
+      void trade(
+        () => orca.plugin.request('tavern.equip', { key: selected!, item }),
+        (g) => equip(g, selected!, item, agents.map((agent) => agent.key))
+      ),
+    unequip: (slot) =>
+      void trade(() => orca.plugin.request('tavern.unequip', { key: selected!, slot }), (g) => unequip(g, selected!, slot))
+  })
+  const views_ = { hall: stage, battle: battle.root, bag: bag.root }
+  const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
+    const button = el('button', 'tab', t.tabs[name])
+    button.onclick = () => {
+      tab = name
+      render()
+    }
+    button.dataset.tab = name
+    return button
+  })
+  nav.append(...tabButtons, purse)
+  main.append(nav, stage, battle.root, bag.root)
+  app.append(main, side)
   root.append(app)
 
   const views = new Map<string, View>()
   let agents: Hero[] = []
   let truncated = false
   let journal: Journal = {}
+  let guild: Guild = newGuild()
   let demo = false
   let failed = false
   let selected: string | null = null
@@ -194,6 +214,16 @@ export async function mount(root: HTMLElement) {
     demoButton.textContent = demo ? t.leaveDemo : t.demo
     demoButton.hidden = !demo && keyed.length > 0
 
+    for (const [name, node] of Object.entries(views_)) node.hidden = name !== tab
+    for (const button of tabButtons) button.classList.toggle('selected', button.dataset.tab === tab)
+    purse.textContent = `🪙 ${guild.gold}`
+    const who = selected ? heroes.get(selected) : undefined
+    if (tab === 'battle') battle.render(chosen, who, journal, guild)
+    if (tab === 'bag') {
+      const hero = who && selected ? { key: selected, name: who.name, quests: journal[selected]?.quests ?? 0 } : null
+      bag.render(guild, hero, agents.map((agent) => agent.key))
+    }
+
     diaryTitle.hidden = diary.hidden = !selected
     if (selected) {
       diaryTitle.textContent = `📜 ${t.diary(heroes.get(selected)!.name)}`
@@ -213,6 +243,7 @@ export async function mount(root: HTMLElement) {
     if (demo) return
     agents = state.heroes
     journal = state.journal
+    guild = state.guild
     truncated = state.truncated
     failed = false
     render()
@@ -228,6 +259,17 @@ export async function mount(root: HTMLElement) {
     }
   }
 
+  // The worker owns the real guild; the demo plays with a throwaway one.
+  async function trade(real: () => Promise<{ done: boolean }>, pretend: (g: Guild) => Guild | null) {
+    if (demo) {
+      guild = pretend(guild) ?? guild
+      render()
+      return
+    }
+    const { done } = await real().catch(() => ({ done: false }))
+    if (!done) await refresh()
+  }
+
   goButton.onclick = async () => {
     const key = selected
     if (!key) return
@@ -241,6 +283,7 @@ export async function mount(root: HTMLElement) {
     selected = null
     agents = demo ? demoHeroes() : []
     journal = demo ? record({}, agents, Date.now()).journal : {}
+    guild = demo ? { ...newGuild(), gold: 500 } : newGuild()
     truncated = failed = false
     render()
     if (!demo) void refresh()
@@ -249,7 +292,7 @@ export async function mount(root: HTMLElement) {
   orca.plugin.on('tavern.changed', show)
   setInterval(() => {
     step++
-    if (agents.some((agent) => agent.state === 'working')) render()
+    if (tab !== 'bag' && agents.some((agent) => agent.state === 'working')) render()
   }, WANDER_MS)
   await refresh()
 }

@@ -3,7 +3,8 @@ html, body { margin: 0; background: #0b1020; color: #f1ead8; font: 12px/1.45 ui-
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 .app { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 12px; }
-.stage { position: relative; flex: 3 1 480px; aspect-ratio: 3 / 2; max-width: 1248px; container-type: inline-size; }
+.main { flex: 3 1 480px; min-width: 0; max-width: 1248px; display: flex; flex-direction: column; gap: 6px; }
+.stage { position: relative; width: 100%; aspect-ratio: 3 / 2; container-type: inline-size; }
 .bg { width: 100%; height: 100%; display: block; }
 .side { flex: 1 1 250px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
@@ -47,3 +48,39 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .sprite { transition: none; }
   .sprite img { animation: none !important; }
 }
+
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tab { background: #1a2036; border: 2px solid #333b5c; border-radius: 6px; padding: 4px 10px; }
+.tab.selected { border-color: #f0c35a; color: #f0c35a; }
+.purse { margin-left: auto; color: #f0c35a; font-weight: 700; }
+
+.battle { display: flex; flex-direction: column; gap: 6px; }
+.scene { position: relative; width: 100%; aspect-ratio: 3 / 2; container-type: inline-size; }
+.banner { position: absolute; left: 8px; top: 8px; background: #0b1020e6; border: 2px solid #4b557e; border-radius: 6px; padding: 4px 8px; }
+.fighter { position: absolute; top: 68%; translate: -50% -100%; height: 25%; text-align: center; }
+.fighter.ally { left: 38%; }
+.fighter.foe { left: 64%; height: 30%; }
+.fighter img { display: block; height: 100%; margin: auto; filter: drop-shadow(0 4px 3px #000a); }
+.fighter .tag { display: block; }
+.hp { display: block; height: 6px; width: 12cqw; margin: 0 auto 3px; background: #000a; border-radius: 3px; overflow: hidden; }
+.hp i { display: block; height: 100%; background: #7ed070; transition: width 1s; }
+.foe .hp i { background: #ff6b5a; }
+.fighting .ally img { animation: hit 1.4s infinite; }
+.fighting .foe img { animation: hurt 1.4s infinite; }
+@keyframes hit { 0%, 55%, 100% { translate: 0 0; } 30% { translate: 40% -8%; } }
+@keyframes hurt { 0%, 28%, 60%, 100% { filter: none; translate: 0 0; } 36% { filter: brightness(2.2); translate: 8% 0; } }
+
+.bag { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; align-items: start; }
+.box { display: flex; flex-direction: column; gap: 6px; background: #171c31; border-radius: 6px; padding: 8px; }
+.box > b { color: #f0c35a; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 6px; }
+.slot { position: relative; width: 48px; height: 48px; padding: 4px; background: #0b1020; border: 2px solid #333b5c; border-radius: 6px; }
+.slot:disabled { cursor: default; }
+.slot img, .ware img { width: 100%; height: 100%; object-fit: contain; }
+.count { position: absolute; right: 2px; bottom: 0; font-size: 10px; }
+.ware { display: flex; align-items: center; gap: 8px; }
+.ware img { width: 34px; height: 34px; flex: none; }
+.price { background: none; border: 2px solid #f0c35a; color: #f0c35a; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.price:disabled { opacity: .4; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) { .fighter img { animation: none !important; } }
