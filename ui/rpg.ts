@@ -55,6 +55,7 @@ export const BOSS_MS = 20 * 60_000
 // A victory pays in full after this much work, a quick reply a fifth, a long task up to triple.
 const FULL_PAY_MS = 5 * 60_000
 
+export type Career = { gold: number; bosses: number; dragons: number; workedMs: number }
 export type Gear = Partial<Record<Slot, ItemId>>
 export type Loot = {
   at: number
@@ -75,6 +76,7 @@ export type Guild = {
   tally?: Tally
   daily?: Daily
   done?: AchievementId[]
+  careers?: { [heroKey: string]: Career }
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
@@ -152,6 +154,19 @@ export function equip(guild: Guild, hero: string, id: ItemId, present: string[],
     delete equipped[away][slot]
   }
   return { ...guild, equipped }
+}
+
+/** A relic of another class goes back to the backpack when a hero changes class. */
+export function reclass(guild: Guild, hero: string, heroClass: HeroClass): Guild {
+  const worn = guild.equipped[hero]
+  if (!worn) return guild
+  const gear = Object.fromEntries(
+    Object.entries(worn).filter(([, id]) => {
+      const { only }: Item = ITEMS[id]
+      return !only || only === heroClass
+    })
+  )
+  return { ...guild, equipped: { ...guild.equipped, [hero]: gear } }
 }
 
 export function unequip(guild: Guild, hero: string, slot: Slot): Guild | null {

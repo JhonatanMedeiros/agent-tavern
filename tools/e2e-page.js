@@ -88,6 +88,7 @@ async function run() {
   }
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
   const visible = () => ['.stage', '.map', '.battle', '.main > .bag'].filter((selector) => !$(selector).hidden)
+  const sheet = () => $$('.main > .bag')[2]
   const card = (type) => $$('.card').find((node) => node.textContent.includes(`· ${type} ·`))
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
@@ -164,6 +165,26 @@ async function run() {
     await click(go())
     await change()
     check('keeps the complaint on screen', $('.notice').textContent.includes('could not show'))
+
+    await click(card('claude'))
+    await tab('hero')
+    const field = () => sheet().querySelector('input')
+    field().value = '  Sir   Reads-a-lot  '
+    sheet().querySelector('select').value = 'healer'
+    await click(sheet().querySelector('form button'))
+    check('renames a hero and changes the class', card('claude').textContent.includes('Sir Reads-a-lot') && card('claude').textContent.includes('Healer'))
+    field().value = 'half typed'
+    await change()
+    check('a refresh keeps what is being typed', field().value === 'half typed')
+    check('shows the deeds', sheet().textContent.includes('Tasks finished: 1'))
+
+    const erase = () => sheet().querySelector('.danger')
+    await click(erase())
+    check('asks before erasing', stored.journal && Object.keys(stored.journal).length > 0)
+    await click(erase())
+    for (let i = 0; i < 20 && gold() !== 100; i++) await wait()
+    check('erases all progress', gold() === 100 && !card('claude').textContent.includes('Sir Reads-a-lot') && card('claude').textContent.includes('lv 1'))
+    await tab('hall')
 
     for (const id of Object.keys(world)) world[id] = []
     await change()

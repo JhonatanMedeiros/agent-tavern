@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { count, settle, today } from '../ui/goals.ts'
-import { equip, newGuild, reward } from '../ui/rpg.ts'
+import { equip, newGuild, reclass, reward } from '../ui/rpg.ts'
 
 const journal = { a: { entries: [], quests: 1, seen: 0 } }
 const win = (guild: ReturnType<typeof newGuild>, at: number) => {
@@ -29,4 +29,15 @@ test('keeps a relic for its own class', () => {
   const guild = { ...newGuild(), owned: { archstaff: 1 } }
   assert.equal(equip(guild, 'a', 'archstaff', ['a'], 'smith'), null)
   assert.ok(equip(guild, 'a', 'archstaff', ['a'], 'mage'))
+})
+
+test('keeps a career per hero', () => {
+  const guild = win(win(newGuild(), 1), 2)
+  assert.equal(guild.careers!.a!.workedMs, 120_000)
+  assert.equal(guild.careers!.a!.gold, guild.tally!.earned)
+})
+
+test('takes off a relic the new class cannot use', () => {
+  const guild = { ...newGuild(), equipped: { a: { weapon: 'archstaff' as const, feet: 'boots' as const } } }
+  assert.deepEqual(reclass(guild, 'a', 'smith').equipped.a, { feet: 'boots' })
 })

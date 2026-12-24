@@ -6,8 +6,9 @@ import { strings } from './i18n.ts'
 import { play } from './sound.ts'
 import { newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
+import { sheetView } from './sheet.ts'
 import { assign, guildLevel } from './world.ts'
-import { type Guild, buy, equip, newGuild, unequip } from './rpg.ts'
+import { type Guild, buy, equip, newGuild, reclass, unequip } from './rpg.ts'
 import { SPOTS } from './spots.ts'
 import {
   type Hero,
@@ -96,7 +97,24 @@ export async function mount(root: HTMLElement) {
     }
   })
   const board = boardView(t)
-  const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root, board: board.root }
+  const sheet = sheetView(t, orca.locale, {
+    save: async (name, heroClass) => {
+      const key = selected!
+      if (demo) {
+        agents = agents.map((agent) => (agent.key === key ? { ...agent, name, heroClass } : agent))
+        guild = reclass(guild, key, heroClass)
+        render()
+        return
+      }
+      await orca.plugin.request('tavern.hero', { key, name, heroClass }).catch(() => ({ done: false }))
+      await refresh()
+    },
+    reset: async () => {
+      await orca.plugin.request('tavern.reset', {}).catch(() => ({ done: false }))
+      await refresh()
+    }
+  })
+  const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root, board: board.root, hero: sheet.root }
   const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
     const button = el('button', 'tab', t.tabs[name])
     button.onclick = () => {
@@ -118,9 +136,9 @@ export async function mount(root: HTMLElement) {
     if (guild.sound) play('kind' in win || win.level ? 'level' : 'victory')
   })
   nav.append(...tabButtons, purse, soundButton)
-  main.append(nav, victory.root, stage, map.root, battle.root, bag.root, board.root)
+  main.append(nav, victory.root, stage, map.root, battle.root, bag.root, board.root, sheet.root)
   // Until the first answer arrives only the hall shows.
-  map.root.hidden = battle.root.hidden = bag.root.hidden = board.root.hidden = goButton.hidden = diary.hidden = true
+  map.root.hidden = battle.root.hidden = bag.root.hidden = board.root.hidden = sheet.root.hidden = goButton.hidden = diary.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -273,6 +291,7 @@ export async function mount(root: HTMLElement) {
     }
 
     if (tab === 'board') board.render(guild)
+    if (tab === 'hero') sheet.render(who ?? null, journal, guild, demo)
 
     diaryTitle.hidden = diary.hidden = !selected
     if (selected) {
@@ -358,7 +377,7 @@ export async function mount(root: HTMLElement) {
   orca.plugin.on('tavern.changed', show)
   setInterval(() => {
     step++
-    if (tab !== 'bag' && tab !== 'board' && agents.some((agent) => agent.state === 'working')) render()
+    if (tab !== 'bag' && tab !== 'board' && tab !== 'hero' && agents.some((agent) => agent.state === 'working')) render()
   }, WANDER_MS)
   await refresh()
 }

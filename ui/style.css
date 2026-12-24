@@ -146,3 +146,10 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .goal { display: flex; flex-direction: column; }
 .goal.done > b { color: #9be28f; }
 .goal.locked { opacity: .55; }
+
+.portrait { height: 120px; align-self: center; }
+label { display: flex; flex-direction: column; gap: 2px; color: #9aa0bd; }
+input, select { font: inherit; color: #f1ead8; background: #0b1020; border: 2px solid #333b5c; border-radius: 6px; padding: 4px 6px; }
+.history { max-height: 260px; overflow-y: auto; overflow-wrap: anywhere; }
+.history p { margin: 0 0 4px; }
+.danger { border-color: #ff6b5a; color: #ff9a7a; }

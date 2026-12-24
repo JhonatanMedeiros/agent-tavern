@@ -1,10 +1,12 @@
-import type { TavernState } from '../ui/model.ts'
+import type { HeroClass, TavernState } from '../ui/model.ts'
 import type { ItemId, Slot } from '../ui/rpg.ts'
 
 declare module 'orca' {
   interface PluginRequests {
     'tavern.state': { input: Record<string, never>; output: TavernState }
     'tavern.focus': { input: { key: string }; output: { focused: boolean } }
+    'tavern.hero': { input: { key: string; name: string; heroClass: HeroClass }; output: { done: boolean } }
+    'tavern.reset': { input: Record<string, never>; output: { done: boolean } }
     'tavern.sound': { input: { on: boolean }; output: { done: boolean } }
     'tavern.buy': { input: { item: ItemId }; output: { done: boolean } }
     'tavern.equip': { input: { key: string; item: ItemId }; output: { done: boolean } }

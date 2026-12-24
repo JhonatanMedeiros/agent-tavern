@@ -13,6 +13,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 - Each region breeds its own monsters; a task of 20 minutes or more faces a boss, for double gold and a sure item.
 - Board tab: three daily missions and ten achievements, each paying gold once.
 - A relic for each class.
+- Hero tab: rename a hero, pick the class, see deeds and history, or erase all progress.
 - Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.
 - Go to a hero's terminal (or workspace, for native chats); the status bar counter jumps to one that needs you.
 - Optional notification when an agent needs you (off by default).

@@ -1,6 +1,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import {
   type Activity,
+  CLASSES,
   type Hero,
   type Journal,
   type TavernState,
@@ -9,10 +10,11 @@ import {
   moodOf,
   record
 } from '../ui/model.ts'
+import { cleanName } from '../ui/sheet.ts'
 import { count, settle } from '../ui/goals.ts'
 import { assign, guildLevel } from '../ui/world.ts'
 import { type Placed, type Roster, adopt, enrol, newRoster } from '../ui/roster.ts'
-import { type Guild, SLOTS, buy, equip, isItem, newGuild, reward, unequip } from '../ui/rpg.ts'
+import { type Guild, SLOTS, buy, equip, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
 
 const JOURNAL_KEY = 'journal'
 const GUILD_KEY = 'guild'
@@ -168,6 +170,37 @@ export default async function activate(orca: OrcaWorkerApi) {
     return { done: true }
   }
   const present = () => state.heroes.map((hero) => hero.key)
+
+  // Changes that a refresh under way would overwrite wait for it to finish.
+  async function idle() {
+    while (running) await running
+  }
+
+  orca.panels.handle('tavern.hero', async ({ key, name, heroClass }) => {
+    await idle()
+    const clean = typeof name === 'string' ? cleanName(name) : ''
+    if (!clean || !CLASSES.includes(heroClass) || !present().includes(key)) return { done: false }
+    const look = { name: clean, heroClass }
+    roster = { ...roster, heroes: { ...roster.heroes, [key]: look } }
+    state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? { ...hero, ...look } : hero)) }
+    await orca.storage.set(ROSTER_KEY, roster)
+    return change(reclass(guild, key, heroClass))
+  })
+
+  orca.panels.handle('tavern.reset', async () => {
+    await idle()
+    // Held as the running task, so no refresh reads storage half erased.
+    running = (async () => {
+      guild = { ...newGuild(), sound: guild.sound }
+      roster = newRoster()
+      await orca.storage.set(JOURNAL_KEY, {})
+      await orca.storage.set(GUILD_KEY, guild)
+      await orca.storage.set(ROSTER_KEY, roster)
+    })().finally(() => (running = null))
+    await running
+    await refresh()
+    return { done: true }
+  })
 
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) && buy(guild, item) ? settle(buy(guild, item)!, state.journal, Date.now()) : null))

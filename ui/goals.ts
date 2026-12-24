@@ -56,7 +56,15 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   }
   const day = today(guild, loot.at)
   const heroes = day.heroes.includes(loot.hero) ? day.heroes : [...day.heroes, loot.hero]
-  return { ...guild, tally: total, daily: { ...day, wins: day.wins + 1, workedMs: day.workedMs + workedMs, heroes } }
+  const past = guild.careers?.[loot.hero] ?? { gold: 0, bosses: 0, dragons: 0, workedMs: 0 }
+  const career = {
+    gold: past.gold + loot.gold,
+    bosses: past.bosses + (loot.boss ? 1 : 0),
+    dragons: past.dragons + (loot.monster === 'dragon' ? 1 : 0),
+    workedMs: past.workedMs + workedMs
+  }
+  const careers = { ...guild.careers, [loot.hero]: career }
+  return { ...guild, careers, tally: total, daily: { ...day, wins: day.wins + 1, workedMs: day.workedMs + workedMs, heroes } }
 }
 
 /** Pays, once each, the missions and achievements that are now met. */

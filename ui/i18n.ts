@@ -23,7 +23,7 @@ const ptFoes: Record<RegionId, Breed> = {
 
 const en = {
   guild: 'The Guild',
-  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop', board: '📜 Board' },
+  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop', board: '📜 Board', hero: '🧝 Hero' },
   regions: { tavern: 'Tavern', forest: 'Forest', mine: 'Mine', tower: 'Tower', ruins: 'Ruins', swamp: 'Swamp' },
   resting: (count: number) => `${count} resting`,
   locked: (level: number) => `opens at level ${level}`,
@@ -53,6 +53,21 @@ const en = {
     company: ['Full company', 'Win with 4 heroes'], collector: ['Collector', 'Own 5 different items'],
     rich: ['Deep coffers', 'Earn 1000 gold from fights']
   },
+  heroName: 'Name',
+  heroClassLabel: 'Class',
+  save: 'Save',
+  deeds: 'Deeds',
+  history: 'History',
+  stat: {
+    quests: (n: number) => `Tasks finished: ${n}`,
+    gold: (n: number) => `Gold won: ${n}`,
+    worked: (n: number) => `Time working: ${n} min`,
+    bosses: (n: number) => `Bosses beaten: ${n}`,
+    dragons: (n: number) => `Dragons beaten: ${n}`
+  },
+  reset: 'Erase all progress',
+  resetConfirm: 'Click again to erase everything',
+  resetHint: 'Removes every hero, level, item, gold and diary. It cannot be undone.',
   fightLog: 'Victories',
   noWins: 'No victories yet. One comes each time this agent finishes a task.',
   noFight: (name: string) => `${name} is not fighting right now.`,
@@ -95,7 +110,7 @@ const en = {
 
 const pt: typeof en = {
   guild: 'A Guilda',
-  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja', board: '📜 Mural' },
+  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja', board: '📜 Mural', hero: '🧝 Herói' },
   regions: { tavern: 'Taverna', forest: 'Floresta', mine: 'Mina', tower: 'Torre', ruins: 'Ruínas', swamp: 'Pântano' },
   resting: (count) => `${count} descansando`,
   locked: (level) => `abre no nível ${level}`,
@@ -124,6 +139,21 @@ const pt: typeof en = {
     company: ['Companhia completa', 'Vença com 4 heróis'], collector: ['Colecionador', 'Tenha 5 itens diferentes'],
     rich: ['Cofres cheios', 'Ganhe 1000 de ouro em lutas']
   },
+  heroName: 'Nome',
+  heroClassLabel: 'Classe',
+  save: 'Salvar',
+  deeds: 'Feitos',
+  history: 'Histórico',
+  stat: {
+    quests: (n) => `Tarefas concluídas: ${n}`,
+    gold: (n) => `Ouro ganho: ${n}`,
+    worked: (n) => `Tempo trabalhando: ${n} min`,
+    bosses: (n) => `Chefes vencidos: ${n}`,
+    dragons: (n) => `Dragões vencidos: ${n}`
+  },
+  reset: 'Zerar todo o progresso',
+  resetConfirm: 'Clique de novo para apagar tudo',
+  resetHint: 'Remove todos os heróis, níveis, itens, ouro e diários. Não dá para desfazer.',
   fightLog: 'Vitórias',
   noWins: 'Nenhuma vitória ainda. Vem uma a cada tarefa que este agente terminar.',
   noFight: (name) => `${name} não está lutando agora.`,
