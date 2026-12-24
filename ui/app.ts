@@ -1,3 +1,4 @@
+import type { Backup } from '../src/store.ts'
 import { bagView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
@@ -110,10 +111,8 @@ export async function mount(root: HTMLElement) {
       await orca.plugin.request('tavern.hero', { key, name, heroClass }).catch(() => ({ done: false }))
       await refresh()
     },
-    reset: async () => {
-      await orca.plugin.request('tavern.reset', {}).catch(() => ({ done: false }))
-      await refresh()
-    }
+    reset: () => void swap(() => orca.plugin.request('tavern.reset', {})),
+    restore: (slot) => void swap(() => orca.plugin.request('tavern.restore', { slot }))
   })
   const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root, board: board.root, hero: sheet.root }
   const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
@@ -154,6 +153,7 @@ export async function mount(root: HTMLElement) {
   let guild: Guild = newGuild()
   let demo = false
   let loaded = false
+  let backups: Backup[] = []
   let failed = false
   let selected: string | null = null
   let step = 0
@@ -292,7 +292,7 @@ export async function mount(root: HTMLElement) {
     }
 
     if (tab === 'board') board.render(guild)
-    if (tab === 'hero') sheet.render(who ?? null, journal, guild, demo)
+    if (tab === 'hero') sheet.render(who ?? null, journal, guild, demo, backups)
 
     diaryTitle.hidden = diary.hidden = !selected
     if (selected) {
@@ -324,6 +324,7 @@ export async function mount(root: HTMLElement) {
     agents = state.heroes
     journal = state.journal
     guild = state.guild
+    backups = state.backups ?? []
     truncated = state.truncated
     failed = false
     render()
@@ -350,6 +351,13 @@ export async function mount(root: HTMLElement) {
     if (!done) await refresh()
   }
 
+  // Progress replaced as a whole is not news to announce.
+  async function swap(request: () => Promise<unknown>) {
+    loaded = false
+    await request().catch(() => {})
+    await refresh()
+  }
+
   goButton.onclick = async () => {
     const key = selected
     if (!key) return
@@ -366,6 +374,8 @@ export async function mount(root: HTMLElement) {
 
   demoButton.onclick = () => {
     demo = !demo
+    // The next real state is where we left off, not a list of fresh victories.
+    loaded = false
     selected = null
     agents = demo ? demoHeroes() : []
     journal = demo ? record({}, agents, Date.now()).journal : {}

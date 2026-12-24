@@ -1,6 +1,6 @@
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
 import type { AchievementId, Daily, Tally } from './goals.ts'
-import { type Entry, type HeroClass, FULL_TASK_MS, effort, hash } from './model.ts'
+import { type HeroClass, FULL_TASK_MS, MIN_TASK_MS, effort, hash } from './model.ts'
 import type { RegionId } from './world.ts'
 import { type Bonus, TIERS } from './skills.ts'
 
@@ -79,13 +79,6 @@ export type Guild = {
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
 
-/** The quest under way began with the first line written after the last rest. */
-export function questStart(entries: Entry[]): Entry | null {
-  let start: Entry | null = null
-  for (let i = entries.length - 1; i >= 0 && entries[i]!.mood !== 'rest'; i--) start = entries[i]!
-  return start
-}
-
 export const monsterFor = (seed: string): MonsterId => ODDS[hash(seed) % ODDS.length]!
 
 export function stats(guild: Guild, hero: string, heroLevel: number) {
@@ -114,7 +107,8 @@ export function reward(guild: Guild, hero: string, seed: string, at: number, her
   const boss = workedMs >= BOSS_MS
   const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
-  const potion = (guild.owned.hp ?? 0) > 0
+  // A potion is not spent on a quick reply, which pays too little to be worth it.
+  const potion = workedMs >= MIN_TASK_MS && (guild.owned.hp ?? 0) > 0
   const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
   const share = effort(workedMs)
   const gold = Math.round((MONSTERS[monster] * percent * share * (boss ? 2 : 1)) / 100)

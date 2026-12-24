@@ -14,12 +14,12 @@ import {
 import { cleanName } from '../ui/sheet.ts'
 import { count, settle } from '../ui/goals.ts'
 import { assign, guildLevel } from '../ui/world.ts'
-import { type Placed, type Roster, adopt, enrol, newRoster } from '../ui/roster.ts'
+import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
+import { BACKUP_SLOTS, openStore } from './store.ts'
 import { type Guild, SLOTS, buy, equip, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
 
-const JOURNAL_KEY = 'journal'
-const GUILD_KEY = 'guild'
-const ROSTER_KEY = 'roster'
+// Orca refuses a message over 256 KiB.
+const MAX_MESSAGE_BYTES = 200 * 1024
 const POLL_MS = 10_000
 const ACTIVITY_MS = 30_000
 const MAX_WORKSPACES = 40
@@ -31,10 +31,9 @@ export default async function activate(orca: OrcaWorkerApi) {
   let state: TavernState = { heroes: [], journal: {}, guild: newGuild(), truncated: false }
   const activities = new Map<string, { activity: Activity; at: number }>()
   let synced = false
-  // Only the worker writes the guild, and changes it in memory first, so two writers never race.
-  let guild = ((await orca.storage.get(GUILD_KEY)) ?? newGuild()) as Guild
-  state.guild = guild
-  let roster = ((await orca.storage.get(ROSTER_KEY)) ?? newRoster()) as Roster
+  // Only the worker writes, and changes memory first, so two writers never race.
+  const store = await openStore(orca.storage)
+  state.guild = store.data.guild
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
@@ -43,12 +42,30 @@ export default async function activate(orca: OrcaWorkerApi) {
     return { ...hero, activity: fresh ? seen.activity : null }
   }
 
+  /** What panels get: every hero's standing, and as much of the diaries on screen as fits. */
+  function view(): TavernState {
+    const present = new Set(state.heroes.map((hero) => hero.key))
+    let sent = state
+    for (const lines of [30, 8, 2, 0]) {
+      const journal = Object.fromEntries(
+        Object.entries(state.journal).map(([key, hero]) => [
+          key,
+          { ...hero, entries: present.has(key) && lines ? hero.entries.slice(-lines) : [] }
+        ])
+      )
+      sent = { ...state, journal, backups: store.backups() }
+      if (new TextEncoder().encode(JSON.stringify(sent)).length <= MAX_MESSAGE_BYTES) break
+    }
+    return sent
+  }
+
   function publish() {
     state = { ...state, heroes: state.heroes.map(withActivity) }
-    const text = JSON.stringify(state)
+    const sent = view()
+    const text = JSON.stringify(sent)
     if (text === last) return
     last = text
-    orca.panels.post('tavern.changed', state)
+    orca.panels.post('tavern.changed', sent)
   }
 
   async function updateStatusBar() {
@@ -92,15 +109,13 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   async function load() {
     const { found, truncated } = await collect()
-    const stored = ((await orca.storage.get(JOURNAL_KEY)) ?? {}) as Journal
-    const enrolled = enrol(roster, found)
-    roster = enrolled.roster
-    if (enrolled.changed) await orca.storage.set(ROSTER_KEY, roster)
+    // No awaits until the new progress is whole in memory, so nothing sees it half done.
+    const before = store.data
+    const enrolled = enrol(before.roster, found)
     const heroes: Hero[] = enrolled.heroes.map((hero) => ({ ...hero, activity: null }))
-    const adopted = adopt(stored, guild, heroes)
-    guild = adopted.guild
+    const adopted = adopt(before.journal, before.guild, heroes)
     const next = record(adopted.journal, heroes, Date.now())
-    if (next.changed || adopted.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
+    let guild = adopted.guild
     const places = assign(heroes.map((hero) => hero.workspaceId), guildLevel(next.journal))
     for (const quest of next.finished) {
       const heroLevel = level(xpOf(next.journal[quest.key])).level
@@ -108,12 +123,16 @@ export default async function activate(orca: OrcaWorkerApi) {
       guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region)
       guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
     }
-    const settled = settle(guild, next.journal, Date.now())
-    const paid = settled !== guild
-    guild = settled
-    if (next.finished.length || adopted.changed || paid) await orca.storage.set(GUILD_KEY, guild)
+    guild = settle(guild, next.journal, Date.now())
+    store.data = { journal: next.journal, guild, roster: enrolled.roster }
+    const changed = enrolled.changed || adopted.changed || next.changed || guild !== adopted.guild
+
     const previous = state.heroes
     state = { heroes, journal: next.journal, guild, truncated }
+    if (changed || store.dirty) {
+      // A failed write is tried again on the next refresh; the screen need not wait for it.
+      await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
+    }
     publish()
     await updateStatusBar()
     if (synced) await notify(previous, heroes)
@@ -147,7 +166,7 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.panels.handle('tavern.state', async () => {
     await refresh()
-    return state
+    return view()
   })
 
   // A native chat has no terminal, so the closest Orca offers is showing its workspace.
@@ -164,53 +183,57 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   async function change(next: Guild | null) {
     if (!next) return { done: false }
-    guild = next
-    state = { ...state, guild }
-    await orca.storage.set(GUILD_KEY, guild)
+    store.data = { ...store.data, guild: next }
+    state = { ...state, guild: next }
+    await store.write()
     publish()
     return { done: true }
   }
   const present = () => state.heroes.map((hero) => hero.key)
 
-  // Changes that a refresh under way would overwrite wait for it to finish.
-  async function idle() {
-    while (running) await running
-  }
-
   orca.panels.handle('tavern.hero', async ({ key, name, heroClass }) => {
-    await idle()
     const clean = typeof name === 'string' ? cleanName(name) : ''
     if (!clean || !CLASSES.includes(heroClass) || !present().includes(key)) return { done: false }
     const look = { name: clean, heroClass }
-    roster = { ...roster, heroes: { ...roster.heroes, [key]: look } }
+    const { roster, guild } = store.data
+    store.data = { ...store.data, roster: { ...roster, heroes: { ...roster.heroes, [key]: look } } }
     state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? { ...hero, ...look } : hero)) }
-    await orca.storage.set(ROSTER_KEY, roster)
     return change(reclass(guild, key, heroClass))
   })
 
-  orca.panels.handle('tavern.reset', async () => {
-    await idle()
-    // Held as the running task, so no refresh reads storage half erased.
-    running = (async () => {
-      guild = { ...newGuild(), sound: guild.sound }
-      roster = newRoster()
-      await orca.storage.set(JOURNAL_KEY, {})
-      await orca.storage.set(GUILD_KEY, guild)
-      await orca.storage.set(ROSTER_KEY, roster)
-    })().finally(() => (running = null))
-    await running
+  /** Shows progress that was swapped wholesale. */
+  async function reload() {
+    state = { ...state, journal: store.data.journal, guild: store.data.guild }
     await refresh()
+    publish()
+  }
+
+  orca.panels.handle('tavern.reset', async () => {
+    // Without a copy of what is there, nothing is erased.
+    if (Object.keys(store.data.journal).length) await store.keep('reset')
+    store.data = { journal: {}, guild: { ...newGuild(), sound: store.data.guild.sound }, roster: newRoster() }
+    await store.write()
+    await reload()
     return { done: true }
   })
 
-  orca.panels.handle('tavern.sound', async ({ on }) => change({ ...guild, sound: on === true }))
-  orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) && buy(guild, item) ? settle(buy(guild, item)!, state.journal, Date.now()) : null))
+  orca.panels.handle('tavern.restore', async ({ slot }) => {
+    if (!BACKUP_SLOTS.includes(slot) || !(await store.restore(slot))) return { done: false }
+    await reload()
+    return { done: true }
+  })
+
+  orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))
+  orca.panels.handle('tavern.buy', async ({ item }) => {
+    const bought = isItem(item) ? buy(store.data.guild, item) : null
+    return change(bought && settle(bought, store.data.journal, Date.now()))
+  })
   orca.panels.handle('tavern.equip', async ({ key, item }) => {
     const hero = state.heroes.find((other) => other.key === key)
-    return change(isItem(item) ? equip(guild, key, item, present(), hero?.heroClass) : null)
+    return change(isItem(item) ? equip(store.data.guild, key, item, present(), hero?.heroClass) : null)
   })
   orca.panels.handle('tavern.unequip', async ({ key, slot }) =>
-    change(SLOTS.includes(slot) && present().includes(key) ? unequip(guild, key, slot) : null)
+    change(SLOTS.includes(slot) && present().includes(key) ? unequip(store.data.guild, key, slot) : null)
   )
 
   orca.commands.register('next', async () => {
@@ -220,6 +243,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     await visit(hero)
   })
 
+  clearInterval(timer)
   timer = setInterval(() => void refresh(), POLL_MS)
   void refresh()
 }

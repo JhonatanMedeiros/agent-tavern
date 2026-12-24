@@ -49,7 +49,7 @@ const chrome = (size, ...args) =>
     { maxBuffer: 20e6 }
   )
 
-const { stdout } = await chrome('1100,900', '--dump-dom', `${url}?run`)
+const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?run`)
 const report = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
 for (const tab of ['hall', 'map', 'battle', 'bag', 'board', 'hero']) {
   await chrome('1100,900', `--screenshot=${join(out, `${tab}.png`)}`, `${url}?tab=${tab}&lang=pt`)

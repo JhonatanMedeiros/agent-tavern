@@ -1,5 +1,6 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
-import { type Guild, questStart } from './rpg.ts'
+import type { Backup } from '../src/store.ts'
+import type { Guild } from './rpg.ts'
 
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -17,7 +18,20 @@ export type Mood = 'adventure' | 'help' | 'rest'
 
 export type Entry = { id: string; at: number; mood: Mood; quest: string | null; session?: string | null }
 
-export type Record_ = { entries: Entry[]; quests: number; seen: number; xp?: number }
+/**
+ * The task under way. It is kept apart from the diary, whose old lines are dropped. `since` is
+ * when the current stretch of work began, null while waiting; `seenAt` when it was last watched.
+ */
+export type Quest = {
+  id: string
+  session: string
+  startedAt: number
+  worked: number
+  since: number | null
+  seenAt: number
+}
+
+export type Record_ = { entries: Entry[]; quests: number; seen: number; xp?: number; open?: Quest | null }
 
 export type Journal = { [heroKey: string]: Record_ }
 
@@ -39,7 +53,9 @@ export const effort = (workedMs: number) => Math.min(3, Math.max(0.2, workedMs /
 export const xpOf = (record: Record_ | undefined) => record?.xp ?? (record?.quests ?? 0) * XP_PER_QUEST
 export const XP_PER_LEVEL = 100
 const MAX_ENTRIES = 30
-const MAX_HEROES = 100
+// A longer silence than this means nobody was watching: Orca was closed or asleep.
+const GAP_MS = 3 * 60_000
+const SEEN_EVERY_MS = 60_000
 
 export function moodOf(state: AgentState): Mood {
   if (state === 'working') return 'adventure'
@@ -84,18 +100,32 @@ export function level(total: number): { level: number; xp: number } {
   return { level: 1 + Math.floor(total / XP_PER_LEVEL), xp: total % XP_PER_LEVEL }
 }
 
-/** Time spent working in the quest under way; waiting for an answer is not work. */
-export function workedMs(entries: Entry[], end: number): number {
-  let total = 0
-  for (let i = entries.length - 1; i >= 0 && entries[i]!.mood !== 'rest'; i--) {
-    if (entries[i]!.mood === 'adventure') total += (entries[i + 1]?.at ?? end) - entries[i]!.at
+/** Records from before the quest was kept apart still have it in their last diary lines. */
+function fromEntries(entries: Entry[], session: string, now: number): Quest | null {
+  let first = entries.length
+  while (first > 0 && entries[first - 1]!.mood !== 'rest') first--
+  const open = entries.slice(first)
+  if (!open.length) return null
+  const last = open.at(-1)!
+  let worked = 0
+  for (let i = 0; i < open.length - 1; i++) {
+    if (open[i]!.mood === 'adventure') worked += open[i + 1]!.at - open[i]!.at
   }
-  return total
+  const since = last.mood === 'adventure' ? last.at : null
+  return { id: open[0]!.id, session: last.session ?? session, startedAt: open[0]!.at, worked, since, seenAt: now }
 }
 
+export function openQuest(record: Record_ | undefined, now: number): Quest | null {
+  if (!record) return null
+  return record.open !== undefined ? record.open : fromEntries(record.entries, '', now)
+}
+
+/** Time spent working; waiting for an answer is not work. */
+export const workedSoFar = (quest: Quest, end: number) =>
+  quest.worked + (quest.since === null ? 0 : Math.max(0, end - quest.since))
+
 /**
- * Adds each change of mood or quest to the journal. An entry is named by the state and when it
- * began, so two open views writing the same journal cannot count a quest twice.
+ * Follows each hero's task and writes its diary. `changed` says whether the journal needs saving.
  */
 export function record(journal: Journal, agents: Agent[], now: number) {
   // Quests that ended in this pass, each with the name of the monster it fought.
@@ -105,41 +135,53 @@ export function record(journal: Journal, agents: Agent[], now: number) {
   for (const agent of agents) {
     const session = keyOf(agent)
     const key = (agent as Partial<Hero>).key ?? session
-    if (!key) continue
+    if (!session || !key) continue
     const hero = next[key] ?? { entries: [], quests: 0, seen: now }
-    const id = `${agent.state}:${agent.stateStartedAt}`
-    if (hero.entries.some((entry) => entry.id === id)) continue
     const mood = moodOf(agent.state)
+    const at = agent.stateStartedAt
+
+    let open = hero.open !== undefined ? hero.open : fromEntries(hero.entries, session, now)
+    if (open && open.session !== session) {
+      // An agent first known by its terminal keeps its quest when it reports a session.
+      // Any other session taking over the hero does not finish the one before.
+      open = agent.sessionId && open.session === agent.terminalId ? { ...open, session } : null
+    }
+    const unwatched = !!open && open.since !== null && now - open.seenAt > GAP_MS
+    if (open && unwatched) open = { ...open, worked: workedSoFar(open, open.seenAt), since: null }
+
+    let quests = hero.quests
+    let xp = xpOf(hero)
+    if (mood === 'rest') {
+      // A quest counts when work seen here ends, not for an agent that was already done.
+      if (open) {
+        const worked = workedSoFar(open, at)
+        quests += 1
+        xp += Math.round(XP_PER_QUEST * effort(worked))
+        finished.push({ key, seed: `${key}:${open.id}`, workedMs: worked })
+      }
+      open = null
+    } else {
+      open ??= { id: `${agent.state}:${at}`, session, startedAt: at, worked: 0, since: null, seenAt: now }
+      if (mood === 'adventure' && open.since === null) {
+        open = { ...open, since: unwatched ? now : at, seenAt: now }
+      } else if (mood === 'help' && open.since !== null) {
+        open = { ...open, worked: workedSoFar(open, at), since: null }
+      }
+      if (now - open.seenAt >= SEEN_EVERY_MS) open = { ...open, seenAt: now }
+    }
+
+    const id = `${agent.state}:${at}`
     const previous = hero.entries.at(-1)
     const quest = agent.task?.title ?? agent.title ?? (agent as Partial<Hero>).workspace ?? null
-    // Orca restamps a state that goes on; only a new mood or quest is worth a line.
-    if (previous && previous.mood === mood && previous.quest === quest) continue
-    // A quest counts when an adventure seen here ends, not for an agent that was already done.
-    // Another session taking over the hero does not finish the one before.
-    const same = !previous?.session || previous.session === session
-    const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest' && same
-    let xp = xpOf(hero)
-    if (won) {
-      const start = questStart(hero.entries)!
-      const worked = workedMs(hero.entries, agent.stateStartedAt)
-      xp += Math.round(XP_PER_QUEST * effort(worked))
-      finished.push({ key, seed: `${key}:${start.id}`, workedMs: worked })
-    }
-    const entry = { id, at: agent.stateStartedAt, mood, quest, session }
-    next[key] = {
-      entries: [...hero.entries, entry].slice(-MAX_ENTRIES),
-      quests: hero.quests + (won ? 1 : 0),
-      seen: now,
-      xp
-    }
+    // Orca restamps a state that goes on; only a new mood, quest or session is worth a line.
+    const repeated =
+      hero.entries.some((entry) => entry.id === id && (entry.session ?? session) === session) ||
+      (previous?.mood === mood && previous.quest === quest && (previous.session ?? session) === session)
+    const moved = quests !== hero.quests || JSON.stringify(open) !== JSON.stringify(hero.open ?? null)
+    if (repeated && !moved) continue
+    const entries = repeated ? hero.entries : [...hero.entries, { id, at, mood, quest, session }].slice(-MAX_ENTRIES)
+    next[key] = { entries, quests, seen: now, xp, open }
     changed = true
-  }
-  if (changed) {
-    const keys = Object.keys(next)
-    if (keys.length > MAX_HEROES) {
-      keys.sort((a, b) => next[a]!.seen - next[b]!.seen)
-      for (const key of keys.slice(0, keys.length - MAX_HEROES)) delete next[key]
-    }
   }
   return { journal: next, changed, finished }
 }
@@ -167,4 +209,4 @@ export type Hero = Agent & {
   activity: Activity | null
 }
 
-export type TavernState = { heroes: Hero[]; journal: Journal; guild: Guild; truncated: boolean }
+export type TavernState = { heroes: Hero[]; journal: Journal; guild: Guild; truncated: boolean; backups?: Backup[] }

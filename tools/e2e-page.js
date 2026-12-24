@@ -40,7 +40,7 @@ async function run() {
         return { focused: focusWorks, opened: focusWorks }
       }
     },
-    storage: { get: async (key) => stored[key] ?? null, set: async (key, value) => void (stored[key] = structuredClone(value)) },
+    storage: { get: async (key) => stored[key] ?? null, set: async (key, value) => void (stored[key] = structuredClone(value)), delete: async (key) => void delete stored[key] },
     settings: { get: async () => false },
     events: { on: (name, handler) => (listeners[name] = handler) },
     hooks: { on: (name, handler) => (listeners[name] = handler) },
@@ -145,10 +145,10 @@ async function run() {
     check('celebrates the victory', !$('.victory').hidden && $('.victory').textContent.includes('beat the'))
     const speaker = () => $$('nav .tab').at(-1)
     await click(speaker())
-    check('turns sounds on', speaker().textContent === '🔊' && stored.guild.sound === true)
+    check('turns sounds on', speaker().textContent === '🔊' && stored.save.guild.sound === true)
     await tab('board')
     check('shows missions and achievements', visible().length === 0 && $$('.goal').length === 13)
-    check('unlocks the first achievement', $('.goal.done') !== null && stored.guild.done.includes('first'))
+    check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))
     await tab('battle')
     check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
     check('the resting hero has no monster', $('.fighter.foe').hidden)
@@ -180,10 +180,20 @@ async function run() {
 
     const erase = () => sheet().querySelector('.danger')
     await click(erase())
-    check('asks before erasing', stored.journal && Object.keys(stored.journal).length > 0)
+    check('asks before erasing', Object.keys(stored.save.journal).length > 0)
     await click(erase())
     for (let i = 0; i < 20 && gold() !== 100; i++) await wait()
     check('erases all progress', gold() === 100 && !card('claude').textContent.includes('Sir Reads-a-lot') && card('claude').textContent.includes('lv 1'))
+    await tab('hero')
+    const copy = () => [...sheet().querySelectorAll('.goal')].find((row) => row.textContent.includes('Before erasing'))
+    check('keeps a safety copy', copy() !== undefined)
+    // Let earlier banners finish, so that any shown from here on is new.
+    for (let i = 0; i < 1_000 && !$('.victory').hidden; i++) await wait()
+    await click(copy().querySelector('button'))
+    await click(copy().querySelector('button'))
+    for (let i = 0; i < 20 && !card('claude').textContent.includes('Sir Reads-a-lot'); i++) await wait()
+    check('brings the progress back', card('claude').textContent.includes('Sir Reads-a-lot'))
+    check('without announcing old victories', $('.victory').hidden)
     await tab('hall')
 
     for (const id of Object.keys(world)) world[id] = []

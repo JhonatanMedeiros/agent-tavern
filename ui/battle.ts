@@ -1,9 +1,9 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
-import { type Hero, type Journal, type HeroClass, level, moodOf, workedMs, xpOf } from './model.ts'
+import { type Hero, type Journal, type HeroClass, level, moodOf, openQuest, workedSoFar, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import type { RegionId } from './world.ts'
-import { type Guild, BOSS_MS, fight, monsterFor, questStart, stats } from './rpg.ts'
+import { type Guild, BOSS_MS, fight, monsterFor, stats } from './rpg.ts'
 
 export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   const root = el('div', 'battle')
@@ -40,8 +40,8 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   ) {
     const arena = `../assets/battle-${region}.webp`
     if (background.getAttribute('src') !== arena) background.src = arena
-    const start = agent ? questStart(journal[agent.key]?.entries ?? []) : null
-    const fighting = !!agent && !!who && !!start && moodOf(agent.state) !== 'rest'
+    const quest = agent ? openQuest(journal[agent.key], Date.now()) : null
+    const fighting = !!agent && !!who && !!quest && moodOf(agent.state) !== 'rest'
     hero.box.hidden = !who
     foe.box.hidden = !fighting
     strike.hidden = !fighting || agent.state !== 'working'
@@ -53,15 +53,14 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       hero.name.textContent = who.name
     }
     if (fighting) {
-      const monster = monsterFor(`${agent.key}:${start.id}`)
+      const monster = monsterFor(`${agent.key}:${quest.id}`)
       const src = `../assets/monster-${monster}.webp`
       if (foe.img.getAttribute('src') !== src) foe.img.src = src
-      const entries = journal[agent.key]!.entries
-      const boss = workedMs(entries, Date.now()) >= BOSS_MS
+      const boss = workedSoFar(quest, Date.now()) >= BOSS_MS
       foe.box.classList.toggle('boss', boss)
       foe.img.className = `tint-${region}`
       foe.name.textContent = t.foe(region, monster, boss)
-      const hp = fight(Date.now() - start.at, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
+      const hp = fight(Date.now() - quest.startedAt, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
       foe.fill.style.width = `${hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
       const doing = agent.state !== 'working' ? t.bubble.help : agent.activity ? t.activity[agent.activity] : t.bubble.adventure

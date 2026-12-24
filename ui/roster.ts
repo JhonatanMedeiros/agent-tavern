@@ -38,14 +38,24 @@ export function enrol<T extends Placed>(roster: Roster, agents: T[]) {
   const onDuty = new Map<string, T & Look & { key: string; session: string }>()
   const busy = (one: { agent: T }) => (one.agent.state === 'done' ? 1 : 0)
   present.sort((a, b) => busy(a) - busy(b) || b.agent.stateStartedAt - a.agent.stateStartedAt)
+  const groupOf = (agent: T) => `${agent.workspaceId}|${agent.agent ?? 'agent'}|`
+
+  // Heroes already at work are spoken for before any newcomer picks one.
+  const reserved = new Map<string, string>()
+  for (const { agent, session } of present) {
+    // A session first known by its terminal keeps that hero.
+    const key = next.sessions[session] ?? (agent.terminalId ? next.sessions[agent.terminalId] : undefined)
+    if (agent.state !== 'done' && key?.startsWith(groupOf(agent)) && !reserved.has(key)) reserved.set(key, session)
+  }
+  const taken = (key: string, session: string) => onDuty.has(key) || (reserved.get(key) ?? session) !== session
 
   for (const { agent, session } of present) {
-    const group = `${agent.workspaceId}|${agent.agent ?? 'agent'}|`
-    let key = next.sessions[session]
-    if (!key?.startsWith(group) || onDuty.has(key)) {
+    const group = groupOf(agent)
+    let key = next.sessions[session] ?? (agent.terminalId ? next.sessions[agent.terminalId] : undefined)
+    if (!key?.startsWith(group) || taken(key, session)) {
       if (agent.state === 'done' && onDuty.has(`${group}0`)) continue
       let n = 0
-      while (onDuty.has(`${group}${n}`)) n++
+      while (taken(`${group}${n}`, session)) n++
       key = `${group}${n}`
     }
     if (!next.heroes[key]) {
@@ -83,6 +93,8 @@ export function adopt(journal: Journal, guild: Guild, heroes: { key: string; ses
         seen: Math.max(kept?.seen ?? 0, old.seen),
         xp: xpOf(kept) + xpOf(old)
       }
+      const open = kept?.open ?? old.open
+      if (open !== undefined) nextJournal[key] = { ...nextJournal[key]!, open }
       delete nextJournal[session]
     }
     const equipped = { ...nextGuild.equipped }

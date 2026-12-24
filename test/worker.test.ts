@@ -57,5 +57,5 @@ test('gathers every workspace and keeps no tool input', async () => {
   assert.deepEqual(await handlers['tavern.buy']!({ item: '__proto__' }), { done: false })
   assert.deepEqual(await handlers['tavern.equip']!({ key: 'a|codex|0', item: 'boots' }), { done: true })
   assert.deepEqual(await handlers['tavern.equip']!({ key: 'b|codex|0', item: 'boots' }), { done: false })
-  assert.equal((stored.guild as any).gold, 10)
+  assert.equal((stored.save as any).guild.gold, 10)
 })
