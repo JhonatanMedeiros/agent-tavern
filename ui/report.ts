@@ -1,5 +1,5 @@
 /** What the innkeeper has to tell: the time away from the tavern, and the diary of the whole guild. Pure rules. */
-import { type Entry, type Hero, type Journal, moodOf } from './model.ts'
+import { type Entry, type Hero, type Journal, MIN_TASK_MS, moodOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import type { Built } from './works.ts'
 
@@ -66,16 +66,45 @@ export function reportOf({ heroes, guild }: Pick<Known, 'heroes' | 'guild'>, { f
 export const entryOf = (journal: Journal, loot: Loot): Entry | undefined =>
   journal[loot.hero]?.entries.filter((entry) => entry.mood === 'rest' && entry.at <= loot.at).at(-1)
 
-export type Line = { hero: Hero; entry: Entry; loot?: Loot }
+/** `quick` counts the short requests told in one line; `entry` is then the last of them. */
+export type Line = { hero: Hero; entry: Entry; won: boolean; gold: number; loot?: Loot; quick?: number }
 export type Filter = 'all' | 'one' | 'wins'
+
+// Short requests this close to each other share a line.
+const TOGETHER_MS = 60 * 60_000
+
+/** One hero's diary in order, with each run of short requests as one line instead of two for each. */
+function told(hero: Hero, entries: Entry[], won: Map<Entry | undefined, Loot>): Line[] {
+  const lines: Line[] = []
+  let task: Entry[] = []
+  const line = (entry: Entry): Line => {
+    const loot = won.get(entry)
+    return { hero, entry, won: !!loot, gold: loot?.gold ?? 0, ...(loot && { loot }) }
+  }
+  for (const entry of entries) {
+    if (entry.mood !== 'rest') {
+      task.push(entry)
+      continue
+    }
+    const quick = task.length > 0 && task.every((one) => one.mood === 'adventure') && entry.at - task[0]!.at < MIN_TASK_MS
+    const end = line(entry)
+    const last = lines.at(-1)
+    if (!quick) lines.push(...task.map(line), end)
+    else if (last?.quick && entry.at - last.entry.at < TOGETHER_MS) {
+      lines[lines.length - 1] = { hero, entry, won: last.won || end.won, gold: last.gold + end.gold, quick: last.quick + 1 }
+    } else lines.push({ hero, entry, won: end.won, gold: end.gold, quick: 1 })
+    task = []
+  }
+  return [...lines, ...task.map(line)]
+}
 
 /** The diaries of those present as one, the latest first. */
 export function linesOf({ heroes, journal, guild }: Known, filter: Filter, selected: string | null, limit: number): Line[] {
   const won = new Map(guild.log.map((loot) => [entryOf(journal, loot), loot]))
   return heroes
     .filter((hero) => filter !== 'one' || hero.key === selected)
-    .flatMap((hero) => (journal[hero.key]?.entries ?? []).map((entry): Line => ({ hero, entry, loot: won.get(entry) })))
-    .filter((line) => filter !== 'wins' || line.loot)
+    .flatMap((hero) => told(hero, journal[hero.key]?.entries ?? [], won))
+    .filter((line) => filter !== 'wins' || line.won)
     .sort((a, b) => b.entry.at - a.entry.at)
     .slice(0, limit)
 }

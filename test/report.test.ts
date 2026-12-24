@@ -8,6 +8,7 @@ import { type World, start } from './fake-orca.ts'
 
 after(deactivate)
 
+const MIN = 60_000
 const hero = (key: string, state: Hero['state'], stateStartedAt: number) => ({ key, name: key, state, stateStartedAt }) as Hero
 const loot = (key: string, at: number, gold = 10): Loot => ({ at, hero: key, monster: 'slime', gold, item: null, potion: false })
 const guild = (...log: Loot[]) => ({ ...newGuild(), log })
@@ -39,16 +40,31 @@ test('the report has who calls and who won, and nothing when nothing happened', 
 test('the diary of the guild joins those present, with the victories in their place', () => {
   const entry = (id: string, at: number, mood: 'adventure' | 'rest') => ({ id, at, mood, quest: id })
   const journal: Journal = {
-    a: { entries: [entry('a1', 1, 'adventure'), entry('a2', 5, 'rest')], quests: 1, seen: 5 },
-    b: { entries: [entry('b1', 3, 'rest')], quests: 0, seen: 3 },
+    a: { entries: [entry('a1', 1, 'adventure'), entry('a2', 5 + MIN, 'rest')], quests: 1, seen: 5 },
+    b: { entries: [entry('b1', 3 + MIN, 'rest')], quests: 0, seen: 3 },
     gone: { entries: [entry('g1', 4, 'rest')], quests: 1, seen: 4 }
   }
-  const known = { heroes: [hero('a', 'done', 5), hero('b', 'done', 3)], journal, guild: guild(loot('a', 6)) }
+  const known = { heroes: [hero('a', 'done', 5), hero('b', 'done', 3)], journal, guild: guild(loot('a', 6 + MIN)) }
   const ids = (...rest: ['all' | 'one' | 'wins', string | null, number]) => linesOf(known, ...rest).map((line) => line.entry.id)
   assert.deepEqual(ids('all', null, 9), ['a2', 'b1', 'a1'])
   assert.deepEqual(ids('all', null, 2), ['a2', 'b1'])
   assert.deepEqual(ids('one', 'b', 9), ['b1'])
   assert.deepEqual(ids('wins', null, 9), ['a2'])
+})
+
+test('short requests share a line, and real tasks and calls keep theirs', () => {
+  const entry = (at: number, mood: 'adventure' | 'rest' | 'help') => ({ id: `${mood}${at}`, at, mood, quest: 'q' })
+  const quick = (at: number) => [entry(at, 'adventure'), entry(at + 10_000, 'rest')]
+  const lines = (...entries: ReturnType<typeof entry>[]) => {
+    const log = [loot('a', 10_001, 5), loot('a', 5 * MIN + 10_001, 7)]
+    const known = { heroes: [hero('a', 'done', 0)], journal: { a: { entries, quests: 0, seen: 0 } }, guild: guild(...log) }
+    return linesOf(known, 'all', null, 9).map((line) => [line.entry.id, line.quick, line.gold])
+  }
+  assert.deepEqual(lines(...quick(0), ...quick(5 * MIN)), [[`rest${5 * MIN + 10_000}`, 2, 12]])
+  assert.equal(lines(...quick(0), ...quick(90 * MIN)).length, 2, 'not hours apart')
+  assert.deepEqual(lines(...quick(0), entry(MIN, 'adventure'), entry(3 * MIN, 'rest'), ...quick(5 * MIN)).map((one) => one[1]), [1, undefined, undefined, 1])
+  assert.deepEqual(lines(entry(0, 'adventure'), entry(5_000, 'help'), entry(9_000, 'rest')).map((one) => one[1]), [undefined, undefined, undefined])
+  assert.deepEqual(lines(...quick(0), entry(MIN, 'adventure')).map((one) => one[1]), [undefined, 1], 'the one under way is shown')
 })
 
 test('the worker remembers the absence apart from the progress', async () => {

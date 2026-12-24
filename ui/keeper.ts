@@ -130,8 +130,8 @@ export function diaryView(t: Texts, locale: string, changed: () => void) {
   root.append(el('h3', '', t.guildDiary), chips, lines)
 
   const when = (at: number, now: number) => (now - at < HOUR_MS ? t.when.recent : dayOf(at) === dayOf(now) ? t.when.today : t.when.before)
-  function newLine({ hero, entry, loot }: Line, names: Names, now: number) {
-    const row = el('p', 'line')
+  function newLine({ hero, entry, loot, gold, quick }: Line, names: Names, now: number) {
+    const row = el('p', quick ? 'line quick' : 'line')
     const date = new Date(entry.at)
     const clock = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     const day = dayOf(entry.at) === dayOf(now) ? '' : `${date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} `
@@ -139,11 +139,13 @@ export function diaryView(t: Texts, locale: string, changed: () => void) {
     img.src = heroArt(hero.heroClass)
     img.alt = ''
     const text = el('span', 'quest')
-    const did = loot ? t.beatIt(t.theFoe(loot.region, loot.monster, loot.boss || loot.raid)) : t.did[entry.mood]
-    text.append(el('b', '', names.get(hero.key) ?? hero.name), ` ${did} `, el('span', 'dim', `· ${entry.quest ?? t.unnamed}`))
+    const did = quick ? t.quick(quick) : loot ? t.beatIt(t.theFoe(loot.region, loot.monster, loot.boss || loot.raid)) : t.did[entry.mood]
+    text.append(el('b', '', names.get(hero.key) ?? hero.name), ` ${did} `)
+    // Several requests have no one title.
+    if (!quick || quick === 1) text.append(el('span', 'dim', `· ${entry.quest ?? t.unnamed}`))
     text.title = text.textContent!
     row.append(el('time', 'dim', day + clock), img, text)
-    if (loot) row.append(paint(el('span', 'paid'), `+${loot.gold} 🪙`))
+    if (gold) row.append(paint(el('span', 'paid'), `+${gold} 🪙`))
     return row
   }
 
@@ -158,7 +160,7 @@ export function diaryView(t: Texts, locale: string, changed: () => void) {
     }
     const found = linesOf(known, filter, selected, MAX_LINES)
     // The same lines again are left alone.
-    const look = JSON.stringify(found.map((line) => [line.hero.key, names.get(line.hero.key), line.hero.heroClass, line.entry.id, line.loot?.gold, when(line.entry.at, now)]))
+    const look = JSON.stringify(found.map((line) => [line.hero.key, names.get(line.hero.key), line.hero.heroClass, line.entry.id, line.gold, line.quick, when(line.entry.at, now)]))
     if (look === drawn) return
     drawn = look
     let group = ''

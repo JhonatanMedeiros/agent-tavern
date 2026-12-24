@@ -2,6 +2,10 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.21.1
+
+- The diary tells a run of quick requests, shorter than 1 minute, in one line.
+
 ## 0.21.0
 
 - The guild has a yard, between the hall and the map, with five plots to build on: a forge, a library,

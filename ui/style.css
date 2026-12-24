@@ -196,6 +196,8 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .line img:not(.icon) { width: 22px; height: 28px; object-fit: contain; flex: none; }
 .line .quest { flex: 1; min-width: 0; }
 .paid { color: #f0c35a; white-space: nowrap; }
+.line.quick { color: var(--dim); }
+.line.quick img:not(.icon) { opacity: .7; }
 .strip { display: none; gap: 6px; overflow-x: auto; padding: 3px; }
 .face { width: 40px; height: 40px; flex: none; overflow: hidden; padding: 0; border-radius: 50%; border: 2px solid var(--wood-line); background: #3a2d22; }
 .face img { width: 100%; display: block; }
