@@ -16,6 +16,7 @@ import { count, settle } from '../ui/goals.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
 import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
+import { arrive, reportOf } from '../ui/report.ts'
 import { BACKUP_SLOTS, openStore } from './store.ts'
 import { type Guild, SLOTS, buy, equip, furnish, isDecor, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
 
@@ -66,7 +67,7 @@ export default async function activate(orca: OrcaWorkerApi) {
           { ...hero, entries: present.has(key) && lines ? hero.entries.slice(-lines) : [] }
         ])
       )
-      sent = { ...state, journal, backups: store.backups() }
+      sent = { ...state, journal, backups: store.backups(), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
     // Last resort: only those on screen.
@@ -122,7 +123,11 @@ export default async function activate(orca: OrcaWorkerApi) {
       const clan = { id: workspace.projectId ?? project, name: project }
       for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: name, clan })
     }
-    return { found, truncated: truncated || live.length > MAX_WORKSPACES }
+    const out = live.filter((one) => !kept.has(one))
+    // When Orca itself cut the list, nobody knows how many are missing.
+    const leftOut = truncated ? undefined : { count: out.length, calling: out.filter((one) => one.status?.state === 'permission').length }
+    // Orca refuses a message with a field set to undefined, so it is there or it is not.
+    return { found, truncated: truncated || out.length > 0, ...(leftOut && { leftOut }) }
   }
 
   async function notify(previous: Hero[], next: Hero[]) {
@@ -135,7 +140,7 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
 
   async function load() {
-    const { found, truncated } = await collect()
+    const { found, ...room } = await collect()
     // No awaits until the new progress is whole in memory, so nothing sees it half done.
     const before = store.data
     const enrolled = enrol(before.roster, found)
@@ -161,7 +166,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
     const previous = state.heroes
-    state = { heroes, journal: fitted.journal, guild: fitted.guild, truncated }
+    state = { heroes, journal: fitted.journal, guild: fitted.guild, ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -271,7 +276,8 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('tavern.reset', async () => {
     // Without a copy of what is there, nothing is erased.
     await store.keepBeforeReset()
-    store.data = { journal: {}, guild: { ...newGuild(), sound: store.data.guild.sound }, roster: newRoster() }
+    const { sound } = store.data.guild
+    store.data = { journal: {}, guild: { ...newGuild(), ...(sound !== undefined && { sound }) }, roster: newRoster() }
     await store.write()
     await reload()
     return { done: true }
@@ -283,6 +289,14 @@ export default async function activate(orca: OrcaWorkerApi) {
     return { done: true }
   })
 
+  orca.panels.handle('tavern.visit', async ({ close }) => {
+    const now = Date.now()
+    // Before the first look at the agents nobody can say that there is no news.
+    const next = close === true ? { seen: now } : arrive(store.visit, now, (span) => !synced || !!reportOf(state, span))
+    await store.keepVisit(next).catch((error) => orca.log(`visit not saved: ${error instanceof Error ? error.message : error}`))
+    publish()
+    return { done: true }
+  })
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => {
     const bought = isItem(item) ? buy(store.data.guild, item) : isDecor(item) ? furnish(store.data.guild, item) : null

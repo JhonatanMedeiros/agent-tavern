@@ -149,7 +149,26 @@ const en = {
   empty: 'The tavern is empty. Start an agent in any workspace.',
   demo: 'Show a demo',
   leaveDemo: 'Leave the demo',
-  diary: (name: string) => `${name}'s diary`,
+  opening: 'Opening the tavern…',
+  keeper: '🍺 The innkeeper tells',
+  away: (time: string) => `${time} away from the tavern`,
+  welcome: (calls: number, first: string) =>
+    !calls ? '“Good to see you! All is quiet, nobody is waiting for you.”'
+    : calls > 1 ? `“Good to see you! ${first} and ${calls - 1} more are waiting for you.”`
+    : `“Good to see you! ${first} is waiting for you.”`,
+  sums: { wins: 'victories', gold: 'gold from fights', calls: 'calling' },
+  callsFor: (time: string) => `has been calling · ${time}`,
+  beatIt: (monster: string) => `beat the ${monster}`,
+  wonMany: (count: number) => `won ${count} fights`,
+  toldMore: (count: number) => `+${count} in the list`,
+  others: (count: number) => `${count} ${count > 1 ? 'victories' : 'victory'} by heroes who have left`,
+  enter: 'Enter the tavern',
+  guildDiary: "The guild's diary",
+  everyone: 'Everyone',
+  only: (name: string) => `Only ${name}`,
+  when: { recent: 'Just now', today: 'Earlier today', before: 'Before today' },
+  did: { adventure: 'set out', help: 'asked for your help', rest: 'came back to rest' },
+  noFights: 'No victories yet.',
   noDiary: 'Nothing written yet.',
   level: 'lv',
   mood: { adventure: 'on a quest', help: 'needs you', rest: 'resting' },
@@ -167,6 +186,8 @@ const en = {
   goWorkspace: 'Go to workspace',
   goFailed: 'Orca could not show that agent',
   truncated: 'Showing only part of your workspaces.',
+  full: (count: number, calling: number) =>
+    `🌙 The tavern is full: ${count} more ${count > 1 ? 'workspaces camp' : 'workspace camps'} by the road. ${calling ? `${calling} of them ${calling > 1 ? 'need' : 'needs'} you.` : 'None of them needs you.'}`,
   activity: { read: '📖 reading', forge: '🔨 forging', run: '⚔ fighting bugs', search: '🔭 exploring', other: '✨ casting' }
 }
 
@@ -282,7 +303,26 @@ const pt: typeof en = {
   empty: 'A taverna está vazia. Inicie um agente em qualquer workspace.',
   demo: 'Ver demonstração',
   leaveDemo: 'Sair da demonstração',
-  diary: (name) => `Diário de ${name}`,
+  opening: 'Abrindo a taverna…',
+  keeper: '🍺 O taverneiro conta',
+  away: (time) => `${time} fora da taverna`,
+  welcome: (calls, first) =>
+    !calls ? '“Que bom que voltou! Tudo tranquilo, ninguém espera por você.”'
+    : calls > 1 ? `“Que bom que voltou! ${first} e mais ${calls - 1} esperam por você.”`
+    : `“Que bom que voltou! ${first} está esperando por você.”`,
+  sums: { wins: 'vitórias', gold: 'ouro em lutas', calls: 'chamando' },
+  callsFor: (time) => `está chamando · ${time}`,
+  beatIt: (monster) => `venceu ${monster}`,
+  wonMany: (count) => `venceu ${count} lutas`,
+  toldMore: (count) => `+${count} na lista`,
+  others: (count) => `${count} ${count > 1 ? 'vitórias' : 'vitória'} de heróis que já partiram`,
+  enter: 'Entrar na taverna',
+  guildDiary: 'Diário da guilda',
+  everyone: 'Todos',
+  only: (name) => `Só ${name}`,
+  when: { recent: 'Agora há pouco', today: 'Mais cedo', before: 'Antes de hoje' },
+  did: { adventure: 'partiu em missão', help: 'pediu sua ajuda', rest: 'voltou para descansar' },
+  noFights: 'Nenhuma vitória ainda.',
   noDiary: 'Nada escrito ainda.',
   level: 'nv',
   mood: { adventure: 'em aventura', help: 'precisa de você', rest: 'descansando' },
@@ -300,6 +340,8 @@ const pt: typeof en = {
   goWorkspace: 'Ir para o workspace',
   goFailed: 'O Orca não conseguiu mostrar esse agente',
   truncated: 'Mostrando só parte dos seus workspaces.',
+  full: (count, calling) =>
+    `🌙 A taverna está cheia: mais ${count} ${count > 1 ? 'workspaces acampam' : 'workspace acampa'} na estrada. ${calling ? `${calling} ${calling > 1 ? 'deles chamam' : 'deles chama'} por você.` : 'Ninguém ali chama por você.'}`,
   activity: { read: '📖 lendo', forge: '🔨 forjando', run: '⚔ combatendo bugs', search: '🔭 explorando', other: '✨ conjurando' }
 }
 

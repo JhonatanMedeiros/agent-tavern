@@ -2,9 +2,11 @@ import type { Backup } from '../src/store.ts'
 import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
-import { type Pose, el, paint, walker, wear } from './dom.ts'
+import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
 import { headView } from './head.ts'
 import { strings } from './i18n.ts'
+import { diaryView, reportView } from './keeper.ts'
+import { type Visit, absence, reportOf } from './report.ts'
 import { play } from './sound.ts'
 import { newHall, newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
@@ -31,6 +33,9 @@ const MAX_MEMBERS = 8
 const MAX_FACES = 16
 const URGENCY = { 1: '🕯️', 2: '🔥', 3: '🚨' }
 const WANDER_MS = 4_000
+const DOORS_MS = 800
+// How often a screen in use says that someone is there.
+const PRESENT_MS = 60_000
 const MOODS: Mood[] = ['help', 'adventure', 'rest']
 // More heroes at rest than this and they start folded away.
 const MAX_RESTING = 3
@@ -76,6 +81,18 @@ export async function mount(root: HTMLElement) {
   stage.append(world)
   const more = el('span', 'more')
   stage.append(more)
+  // Shut until the first answer arrives, in place of an empty frame.
+  const doors = el('div', 'doors')
+  doors.append(el('i', 'leaf'), el('i', 'leaf'), el('span', 'sign', t.opening))
+  stage.append(doors)
+  background.hidden = true
+  let shut = true
+  function openDoors() {
+    if (!shut) return
+    shut = false
+    doors.classList.add('open')
+    setTimeout(() => doors.remove(), DOORS_MS)
+  }
   const side = el('div', 'side')
   const cards = el('div', 'cards')
   side.append(cards)
@@ -84,10 +101,15 @@ export async function mount(root: HTMLElement) {
   const demoButton = el('button', 'demo')
   const news = el('div', 'news')
   news.append(notice, demoButton)
-  const diaryBox = el('div', 'box diary')
-  const diaryTitle = el('h3')
-  const diary = el('div', 'lines')
-  diaryBox.append(diaryTitle, diary)
+  const diary = diaryView(t, orca.locale, () => render())
+  const report = reportView(t, {
+    go: (key) => void go(key),
+    close: () => {
+      visit = { seen: Date.now() }
+      render()
+      void orca.plugin.request('tavern.visit', { close: true }).catch(() => {})
+    }
+  })
   const main = el('div', 'main')
   const nav = el('nav')
   const purse = el('span', 'purse')
@@ -211,9 +233,9 @@ export async function mount(root: HTMLElement) {
   settings.append(soundBox, sheet.guildBoxes)
   nav.append(...tabButtons, purse, cog)
   tabButtons.push(cog)
-  main.append(nav, victory.root, news, strip, scene, head.root, diaryBox, heroPage, shop.root, board.root, settings)
+  main.append(nav, victory.root, news, report.root, strip, scene, head.root, diary.root, heroPage, shop.root, board.root, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, head.root, diaryBox, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -225,6 +247,8 @@ export async function mount(root: HTMLElement) {
   let forget: number | undefined
   let agents: Hero[] = []
   let truncated = false
+  let leftOut: TavernState['leftOut']
+  let visit: Visit | undefined
   let journal: Journal = {}
   let guild: Guild = newGuild()
   let demo = false
@@ -367,14 +391,6 @@ export async function mount(root: HTMLElement) {
     return [agent.workspace, resting ? t.noTask : t.questIn(t.regions[places.get(agent.key)!])]
   }
 
-  /** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
-  function arrange(parent: HTMLElement, nodes: HTMLElement[]) {
-    for (const [index, node] of nodes.entries()) {
-      if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null)
-    }
-    while (parent.children.length > nodes.length) parent.lastElementChild!.remove()
-  }
-
   const decorations = new Map<DecorId, HTMLImageElement>()
   function decorate() {
     for (const id of DECOR_IDS) {
@@ -418,7 +434,11 @@ export async function mount(root: HTMLElement) {
 
     const top = guildLevel(journal)
     // Nothing is known of the guild before the first answer, and the wrong hall would flash by.
-    if (loaded || demo) wear(background, hallArt(top, new Date(now).getHours()))
+    if (loaded || demo) {
+      wear(background, hallArt(top, new Date(now).getHours()))
+      background.hidden = false
+      openDoors()
+    }
     decorate()
     const places = regionsOf(agents, top)
     const spots = seat(staged.map((agent) => moodOf(agent.state)), step)
@@ -510,11 +530,17 @@ export async function mount(root: HTMLElement) {
     more.hidden = !more.textContent
 
     const chosen = keyed.find((h) => h.key === selected)?.agent
-    notice.textContent = complaint ? t.goFailed : failed ? t.error : !keyed.length && loaded ? t.empty : truncated ? t.truncated : ''
-    notice.hidden = !notice.textContent
+    const full = truncated ? (leftOut?.count ? t.full(leftOut.count, leftOut.calling) : t.truncated) : ''
+    const words = complaint ? t.goFailed : failed ? t.error : !keyed.length && loaded ? t.empty : full
+    paint(notice, words)
+    notice.hidden = !words
+    notice.classList.toggle('calling', words === full && !!leftOut?.calling)
     demoButton.textContent = demo ? t.leaveDemo : t.demo
     demoButton.hidden = !demo && keyed.length > 0
     news.hidden = notice.hidden && demoButton.hidden
+
+    const away = demo ? null : absence(visit, now)
+    report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild }, away) : null, away, journal, names, now)
 
     app.dataset.tab = tab
     side.hidden = !keyed.length
@@ -547,19 +573,8 @@ export async function mount(root: HTMLElement) {
     if (tab === 'board') board.render(guild, journal)
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 
-    diaryBox.hidden = !selected || tab !== 'hall'
-    if (selected) {
-      diaryTitle.textContent = t.diary(names.get(selected)!)
-      const entries = journal[selected]?.entries.slice(-8).reverse() ?? []
-      diary.replaceChildren(
-        ...(entries.length
-          ? entries.map((entry) => {
-              const time = new Date(entry.at).toLocaleTimeString(orca.locale, { hour: '2-digit', minute: '2-digit' })
-              return el('p', '', `${time} · ${t.entry[entry.mood](entry.quest ?? t.unnamed)}`)
-            })
-          : [el('p', 'dim', t.noDiary)])
-      )
-    }
+    diary.root.hidden = !selected || tab !== 'hall'
+    if (!diary.root.hidden) diary.render({ heroes: agents, journal, guild }, selected, names, now)
   }
 
   function show(state: TavernState) {
@@ -575,6 +590,8 @@ export async function mount(root: HTMLElement) {
       if (calls && state.guild.sound) play('help')
     }
     loaded = true
+    leftOut = state.leftOut
+    visit = state.visit
     agents = state.heroes
     journal = state.journal
     guild = state.guild
@@ -642,6 +659,22 @@ export async function mount(root: HTMLElement) {
     render()
     if (!demo) void refresh()
   }
+
+  let told = 0
+  function present() {
+    if (Date.now() - told < PRESENT_MS) return
+    told = Date.now()
+    void orca.plugin.request('tavern.visit', {}).catch(() => {})
+  }
+  // Only a hand on the mouse or the keyboard counts: an open tab does not mean that anyone is there.
+  for (const sign of ['pointerdown', 'wheel', 'keydown']) addEventListener(sign, present, { passive: true })
+  // A screen that opens under a mouse at rest gets a move as well, so the place has to change.
+  let spot = ''
+  addEventListener('pointermove', ({ screenX, screenY }) => {
+    const here = `${screenX},${screenY}`
+    if (spot && spot !== here) present()
+    spot = here
+  })
 
   orca.plugin.on('tavern.changed', show)
   setInterval(() => {

@@ -26,6 +26,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `src/protocol.ts` | Types of the requests and events between worker and screens |
 | `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
+| `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |
@@ -58,12 +59,17 @@ One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it 
 a value to 256 KiB; `fit` keeps it under 220 KiB by trimming diary lines first and only then
 dropping the heroes unseen the longest.
 
+`visit` holds when someone was last at a screen and the absence still to be told (`ui/report.ts`). It
+is not progress, so copies and restores leave it alone.
+
 Safety copies are kept under `backup.daily`, `backup.reset`, `backup.earlier`, `backup.restore` and
 `backup.upgrade`.
 
 Old saves must keep loading. Add fields as optional, or migrate in `openStore`.
 
 ## Screens
+
+Orca refuses a message with a field set to `undefined`: leave the field out.
 
 Messages to a screen are limited to 256 KiB, so the worker sends diary lines only for heroes on
 screen, and fewer of them when needed.

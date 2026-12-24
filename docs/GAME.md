@@ -103,6 +103,12 @@ rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog
 The highest hero level decides it: a hut at first, the tavern from level 3, a noble hall from level 8.
 It is night from 18:00 to 06:00.
 
+## While you were away
+
+The innkeeper reports an absence of 30 minutes or more, if a task ended or someone called meanwhile.
+You are there when you move the mouse or press a key in a tavern screen; having it open is not enough.
+Only what happened with Orca open counts, and only the last 60 victories are kept.
+
 ## Map
 
 | Region | Opens at hero level |

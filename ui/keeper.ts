@@ -1,0 +1,160 @@
+/** The innkeeper's corner: what happened while you were away, and the diary of the guild. */
+import { arrange, el, heroArt, paint, wear } from './dom.ts'
+import { dayOf } from './goals.ts'
+import type { strings } from './i18n.ts'
+import type { Hero, Journal } from './model.ts'
+import type { Guild } from './rpg.ts'
+import { type Filter, type Line, type Report, type Span, entryOf, linesOf } from './report.ts'
+
+const MAX_ROWS = 5
+const MAX_LINES = 10
+const HOUR_MS = 60 * 60_000
+type Texts = ReturnType<typeof strings>
+type Names = Map<string, string>
+
+export function reportView(t: Texts, actions: { go(key: string): void; close(): void }) {
+  const root = el('div', 'box report')
+  root.setAttribute('role', 'status')
+  const title = el('h3')
+  const away = el('small')
+  title.append(paint(el('span'), t.keeper), away)
+  const words = el('p', 'say')
+  const sums = el('div', 'sums')
+  const sum = (label: string) => {
+    const box = el('div')
+    const value = el('b')
+    box.append(value, el('span', '', label))
+    sums.append(box)
+    return value
+  }
+  const [wins, gold, calls] = [sum(t.sums.wins), sum(t.sums.gold), sum(t.sums.calls)]
+  const list = el('div', 'told')
+  const rest = el('p', 'dim')
+  const close = el('button', 'demo', t.enter)
+  close.onclick = actions.close
+  const end = el('div', 'end')
+  end.append(rest, close)
+  root.append(title, words, sums, list, end)
+
+  // Kept between drawings, or a click could fall on a button just replaced.
+  const rows = new Map<string, ReturnType<typeof newRow>>()
+  function newRow(key: string) {
+    const row = el('div')
+    const img = el('img', 'portrait')
+    img.alt = ''
+    const info = el('span', 'info')
+    const what = el('span')
+    const about = el('small', 'dim')
+    info.append(what, about)
+    const go = el('button', 'demo go')
+    go.onclick = () => actions.go(key)
+    row.append(img, info, go)
+    return { row, img, what, about, go }
+  }
+  function draw(id: string, hero: Hero, kind: string, what: string, about: string, names: Names) {
+    let r = rows.get(id)
+    if (!r) rows.set(id, (r = newRow(hero.key)))
+    const name = names.get(hero.key) ?? hero.name
+    r.row.className = `deed ${kind}`
+    wear(r.img, heroArt(hero.heroClass, kind === 'help' ? 'help' : null))
+    r.what.replaceChildren(el('b', '', name), ` ${what}`)
+    r.about.textContent = about
+    r.go.textContent = kind === 'help' ? t.answer : t.goShort
+    r.go.title = hero.terminalId ? t.go : t.goWorkspace
+    r.go.setAttribute('aria-label', `${r.go.title}: ${name}`)
+    return r.row
+  }
+
+  function render(report: Report | null, span: Span | null, journal: Journal, names: Names, now: number) {
+    root.hidden = !report || !span
+    if (!report || !span) return
+    const first = report.calls[0]
+    away.textContent = t.away(t.time(span.until - span.from))
+    words.textContent = t.welcome(report.calls.length, first ? (names.get(first.key) ?? first.name) : '')
+    wins.textContent = String(report.wins)
+    gold.textContent = `+${report.gold}`
+    calls.textContent = String(report.calls.length)
+    const told = [
+      ...report.calls.map((hero) => () =>
+        draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names)),
+      ...report.winners.map(({ hero, loots }) => () => {
+        const last = loots.at(-1)!
+        const lord = loots.some((loot) => loot.boss)
+        const what = loots.length > 1 ? t.wonMany(loots.length) : t.beatIt(t.theFoe(last.region, last.monster, last.boss || last.raid))
+        const worked = loots.reduce((all, loot) => all + (loot.workedMs ?? 0), 0)
+        const items = loots.flatMap((loot) => (loot.item ? [t.items[loot.item]] : []))
+        const about = [entryOf(journal, last)?.quest ?? hero.workspace, worked >= 60_000 && t.time(worked), items.length && t.found(items.join(', '))]
+        return draw(`won:${hero.key}`, hero, lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names)
+      })
+    ]
+    arrange(list, told.slice(0, MAX_ROWS).map((one) => one()))
+    rest.textContent = [told.length > MAX_ROWS && t.toldMore(told.length - MAX_ROWS), report.others && t.others(report.others)].filter(Boolean).join(' · ')
+  }
+
+  return { root, render }
+}
+
+export function diaryView(t: Texts, locale: string, changed: () => void) {
+  const root = el('div', 'box diary')
+  const chips = el('div', 'chips')
+  const lines = el('div', 'lines')
+  let filter: Filter = 'all'
+  const buttons = (['all', 'one', 'wins'] as const).map((name) => {
+    const button = el('button', 'pill')
+    button.dataset.filter = name
+    button.onclick = () => {
+      filter = name
+      changed()
+    }
+    return button
+  })
+  chips.append(...buttons)
+  root.append(el('h3', '', t.guildDiary), chips, lines)
+
+  const when = (at: number, now: number) => (now - at < HOUR_MS ? t.when.recent : dayOf(at) === dayOf(now) ? t.when.today : t.when.before)
+  function newLine({ hero, entry, loot }: Line, names: Names, now: number) {
+    const row = el('p', 'line')
+    const date = new Date(entry.at)
+    const clock = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    const day = dayOf(entry.at) === dayOf(now) ? '' : `${date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} `
+    const img = el('img')
+    img.src = heroArt(hero.heroClass)
+    img.alt = ''
+    const text = el('span', 'quest')
+    const did = loot ? t.beatIt(t.theFoe(loot.region, loot.monster, loot.boss || loot.raid)) : t.did[entry.mood]
+    text.append(el('b', '', names.get(hero.key) ?? hero.name), ` ${did} `, el('span', 'dim', `· ${entry.quest ?? t.unnamed}`))
+    text.title = text.textContent!
+    row.append(el('time', 'dim', day + clock), img, text)
+    if (loot) row.append(paint(el('span', 'paid'), `+${loot.gold} 🪙`))
+    return row
+  }
+
+  let drawn = ''
+  function render(known: { heroes: Hero[]; journal: Journal; guild: Guild }, selected: string | null, names: Names, now: number) {
+    const words = { all: t.everyone, one: t.only(names.get(selected ?? '') ?? ''), wins: t.fightLog }
+    for (const button of buttons) {
+      const name = button.dataset.filter as Filter
+      button.textContent = words[name]
+      button.classList.toggle('selected', name === filter)
+      button.setAttribute('aria-pressed', String(name === filter))
+    }
+    const found = linesOf(known, filter, selected, MAX_LINES)
+    // The same lines again are left alone.
+    const look = JSON.stringify(found.map((line) => [line.hero.key, names.get(line.hero.key), line.hero.heroClass, line.entry.id, line.loot?.gold, when(line.entry.at, now)]))
+    if (look === drawn) return
+    drawn = look
+    let group = ''
+    lines.replaceChildren(
+      ...found.flatMap((line) => {
+        const title = when(line.entry.at, now)
+        const row = newLine(line, names, now)
+        if (title === group) return [row]
+        group = title
+        return [el('p', 'dim hour', title), row]
+      })
+    )
+    if (!found.length) lines.append(el('p', 'dim', filter === 'wins' ? t.noFights : t.noDiary))
+  }
+
+  return { root, render }
+}

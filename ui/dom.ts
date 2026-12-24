@@ -38,6 +38,14 @@ export function wear(img: HTMLImageElement, src: string) {
   if (img.getAttribute('src') !== src) img.src = src
 }
 
+/** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
+export function arrange(parent: HTMLElement, nodes: HTMLElement[]) {
+  for (const [index, node] of nodes.entries()) {
+    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null)
+  }
+  while (parent.children.length > nodes.length) parent.lastElementChild!.remove()
+}
+
 const WALK_MS = 2_400
 
 /** The standing picture plus its walking strip; only one of the two shows at a time. */

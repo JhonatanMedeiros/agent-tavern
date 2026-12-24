@@ -1,4 +1,11 @@
+import assert from 'node:assert/strict'
 import activate from '../src/worker.ts'
+
+/** Orca refuses a message that JSON would change, such as one with a field set to undefined. */
+const json = <T>(value: T): T => {
+  assert.deepStrictEqual(value, JSON.parse(JSON.stringify(value)), 'a non-JSON value')
+  return value
+}
 
 export type World = { [workspace: string]: Record<string, unknown>[] }
 
@@ -31,7 +38,7 @@ export async function start(world: World, stored: Record<string, unknown> = {}, 
         if (faults.set > 0 && (key === 'guild' || key === 'save') && faults.set--) throw new Error('disk full')
         if (faults.daily && key === 'backup.daily') throw new Error('quota')
         if (size(value) > 256 * 1024) throw new Error(`value over 256 KiB: ${key}`)
-        stored[key] = structuredClone(value)
+        stored[key] = structuredClone(json(value))
       },
       delete: async (key: string) => void delete stored[key]
     },
@@ -40,11 +47,11 @@ export async function start(world: World, stored: Record<string, unknown> = {}, 
     hooks: { on: (name: string, handler: (event: unknown) => unknown) => (hooks[name] = handler) },
     panels: {
       handle: (name: string, handler: (input?: any) => any) => (handlers[name] = handler),
-      post: (_: string, payload: unknown) => posts.push(size(payload))
+      post: (_: string, payload: unknown) => posts.push(size(json(payload)))
     },
     commands: { register: (name: string, handler: () => unknown) => (commands[name] = handler) },
     log: (message: string) => logs.push(message)
   } as never)
-  const call = async (name: string, input: unknown = {}) => structuredClone(await handlers[name]!(input))
+  const call = async (name: string, input: unknown = {}) => structuredClone(json(await handlers[name]!(input)))
   return { call, stored, posts, logs, focused, commands, faults, hooks, state: () => call('tavern.state') }
 }

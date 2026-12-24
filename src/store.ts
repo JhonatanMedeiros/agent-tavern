@@ -6,6 +6,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { dayOf } from '../ui/goals.ts'
 import type { Journal } from '../ui/model.ts'
 import { type Roster, newRoster } from '../ui/roster.ts'
+import type { Visit } from '../ui/report.ts'
 import { type Guild, newGuild } from '../ui/rpg.ts'
 
 export type Save = { journal: Journal; guild: Guild; roster: Roster }
@@ -94,6 +95,9 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
     days.set(slot, dayOf(stored.at))
   }
 
+  // Apart from the save: it is not progress, and going back to a copy must not change it.
+  let visit = (await read<Visit>('visit')) ?? undefined
+
   const empty = (): Save => ({ journal: {}, guild: newGuild(), roster: newRoster() })
   let written = await read<Save>('save')
   let data = written ?? empty()
@@ -144,6 +148,13 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
     },
     set data(next: Save) {
       data = next
+    },
+    get visit() {
+      return visit
+    },
+    async keepVisit(next: Visit) {
+      visit = next
+      await put('visit', next)
     },
     get dirty() {
       return dirty

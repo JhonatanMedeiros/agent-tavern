@@ -47,6 +47,8 @@ async function run() {
     })
   }
   const stored = {}
+  // Nobody has been here for hours.
+  if (query.has('run') || query.get('scene') === 'away') stored.visit = { seen: now - 160 * 60_000 }
   // Pictures of the hall as the guild grows; the level is that of a hero who left.
   if (query.has('level')) {
     stored.journal = { old: { entries: [], quests: 0, seen: now, xp: (Number(query.get('level')) - 1) * 100 } }
@@ -60,6 +62,16 @@ async function run() {
   // A task long enough to meet the lord of the region.
   if (query.get('scene') === 'boss') world.a[0].stateStartedAt = now - 25 * 60_000
   if (query.get('scene') === 'night') Date.prototype.getHours = () => 22
+  if (query.get('scene') === 'away') {
+    const loot = (hero, minutes, rest) => ({ at: now - minutes * 60_000, hero, monster: 'golem', gold: 62, item: null, potion: false, region: 'tower', workedMs: 48 * 60_000, ...rest })
+    const done = (minutes, quest) => ({ id: `done:${minutes}`, at: now - minutes * 60_000 - 5_000, mood: 'rest', quest })
+    const past = (...entries) => ({ entries, quests: entries.length, seen: now, xp: 720, open: null })
+    stored.save = {
+      journal: { 'a|claude|0': past(done(90, 'Checkout tests'), done(30, 'Profile page')), 'c|antigravity|0': past(done(1500, 'Old docs'), done(70, 'Payment API')) },
+      guild: { gold: 900, owned: {}, equipped: {}, log: [loot('a|claude|0', 90), loot('c|antigravity|0', 70, { boss: true, item: 'boots', gold: 150 }), loot('a|claude|0', 30), loot('gone', 20)] },
+      roster: { heroes: {}, sessions: {} }
+    }
+  }
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -86,16 +98,27 @@ async function run() {
     log: (message) => fail(message)
   })
 
+  // Orca refuses a message with a field set to undefined.
+  const json = (value) => {
+    JSON.stringify(value, (key, one) => {
+      if (one === undefined) fail(`${key} is undefined in a message`)
+      return one
+    })
+    return value
+  }
   window.orca = {
     locale: query.get('lang') ?? 'en',
     plugin: {
-      request: async (name, input) => structuredClone(await handlers[name](input)),
+      request: async (name, input) => structuredClone(json(await handlers[name](input))),
       on: (name, handler) => (listeners[name] = handler)
     }
   }
   const errors = []
   addEventListener('error', (event) => errors.push(event.message))
   addEventListener('unhandledrejection', (event) => errors.push(String(event.reason)))
+  // An Orca that never answers leaves the doors shut.
+  if (query.get('scene') === 'doors') orca.plugin = { request: () => new Promise(() => {}), on: () => {} }
+  if (query.get('scene') === 'doors') return void mount(document.getElementById('app'))
   await mount(document.getElementById('app'))
 
   const $ = (selector) => document.querySelector(selector)
@@ -162,6 +185,27 @@ async function run() {
     await click($$('.sprite')[0])
     check('a hero in the hall selects too', $$('.card.selected').length === 1)
 
+    const report = () => $('.report')
+    check('tells what happened while nobody was here', seen('.report') && report().textContent.includes('2 h away') && $$('.deed.help').length === 1)
+    const answer = $('.deed.help .go')
+    const move = async (screenX) => {
+      dispatchEvent(new PointerEvent('pointermove', { screenX }))
+      await wait()
+    }
+    await move(5)
+    await move(5)
+    check('a mouse at rest is nobody', stored.visit.until === undefined)
+    await move(6)
+    check('and goes on telling once someone is back', seen('.report') && stored.visit.until > stored.visit.from && answer === $('.deed.help .go'))
+    await click(answer)
+    check('leads to who is calling', calls.some(([method, params]) => method === 'workspace.open' && params.workspaceId === 'b'))
+    calls.length = 0
+    await click($('.report .end button'))
+    await change()
+    check('until it is closed', !seen('.report') && stored.visit.from === undefined)
+    for (let i = 0; i < 40 && $('.doors'); i++) await wait()
+    check('the doors open and leave', !$('.doors') && seen('.bg'))
+
     const kept = card('claude')
     await change()
     check('a refresh keeps the same buttons', kept === card('claude') && kept.isConnected)
@@ -208,6 +252,17 @@ async function run() {
     world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
     await change()
     check('celebrates the victory', !$('.victory').hidden && $('.victory').textContent.includes('beat the'))
+    await tab('hall')
+    const told = (name) => click($(`[data-filter=${name}]`))
+    check('the diary tells of everyone', new Set($$('.line b').map((node) => node.textContent)).size === 3)
+    await told('wins')
+    check('only the victories when asked', $$('.line').length === 1 && $('.line .paid') !== null)
+    await told('one')
+    check('or only the selected hero', new Set($$('.line b').map((node) => node.textContent)).size === 1)
+    const line = $('.line')
+    await change()
+    check('a refresh keeps its lines', line === $('.line'))
+    await told('all')
     await tab('settings')
     const speaker = () => $$('.page .demo').find((node) => /[🔊🔇]/u.test(node.textContent))
     await click(speaker())
@@ -282,7 +337,7 @@ async function run() {
     await click($('.news .demo'))
     check('plays a demo', $$('.card').length === 3)
     await pick('claude')
-    check('the demo heroes have a diary', $('.diary').textContent.includes('Set out'))
+    check('the demo heroes have a diary', $('.diary').textContent.includes('set out'))
     await tab('hero')
     check('the demo heroes fight', !$('.fighter.foe').hidden)
     await tab('shop')
@@ -309,6 +364,10 @@ async function run() {
     await change()
     check('and it stays unfolded', shownCards() === 12)
 
+    for (const id of Object.keys(world)) delete world[id]
+    clans(43)
+    await change()
+    check('says how many are left out', $('.notice').textContent.includes('3 more workspaces') && $('.notice').textContent.includes('None'))
     for (const id of Object.keys(world)) delete world[id]
     clans(30)
     await change()

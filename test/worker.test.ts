@@ -76,6 +76,7 @@ test('with too many workspaces, keeps those that need someone and answers the lo
   const state = await orca.state()
   assert.equal(state.heroes.length, 40)
   assert.equal(state.truncated, true)
+  assert.deepEqual(state.leftOut, { count: 7, calling: 0 })
   assert.deepEqual(state.heroes.filter((hero: any) => hero.state === 'waiting').map((hero: any) => hero.clan), [{ id: 'p2', name: 'Billing' }, { id: 'p2', name: 'Billing' }])
   await orca.commands.next!()
   assert.deepEqual(orca.focused, ['t-early'])

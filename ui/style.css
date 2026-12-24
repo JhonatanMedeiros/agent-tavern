@@ -40,6 +40,24 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .price:disabled .icon { filter: grayscale(.8); }
 .news { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .notice { margin: 0; color: var(--dim); }
+.notice.calling { color: var(--help); }
+
+/* What the innkeeper tells whoever comes back */
+.report { border-color: var(--gold); }
+.report p { margin: 0; }
+.say { font: italic 14px/1.5 var(--serif); }
+.sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sums div { padding: 6px 4px; border-radius: 6px; background: var(--hole); color: var(--dim); font-size: 12px; text-align: center; }
+.sums b { display: block; font: 700 17px system-ui, sans-serif; color: var(--text); }
+.told { display: flex; flex-direction: column; gap: 5px; }
+.deed { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-left: 3px solid var(--rest); border-radius: 6px; background: #2a211c; }
+.deed.help { border-color: var(--help); background: var(--raised); }
+.deed.lord { border-color: var(--gold); }
+.deed .portrait { width: 30px; height: 38px; object-fit: contain; flex: none; }
+.deed.help .go { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.deed small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.end { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.end .demo { flex: none; margin-left: auto; }
 
 /* Buttons: wood to act, gold for what matters most, green buys, red erases. */
 .demo, .price, .pill { padding: 6px 12px; border: 1px solid var(--wood-light); border-radius: 6px; background: var(--wood); color: #fbe9c3; font-weight: 700; }
@@ -62,6 +80,16 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .stage, .scene { position: relative; width: 100%; aspect-ratio: 3 / 2; container-type: inline-size; overflow: hidden; border-radius: 8px; }
 .bg { width: 100%; height: 100%; display: block; }
 .world { position: absolute; inset: 0; }
+.doors { position: absolute; inset: 0; z-index: 160; display: flex; perspective: 900px; pointer-events: none; }
+.leaf { position: relative; flex: 1; border: 3px solid #2b180b; transform-origin: left; transition: transform .75s ease-in;
+  background: linear-gradient(#0000 16%, #2d2a2a 16% 23%, #0000 23% 76%, #2d2a2a 76% 83%, #0000 83%), repeating-linear-gradient(90deg, #5b3519 0 11%, #4a2a13 11% 12.2%); }
+.leaf::after { content: ''; position: absolute; top: 47%; right: 7%; width: 18px; height: 18px; border: 4px solid var(--gold); border-radius: 50%; }
+.leaf + .leaf { transform-origin: right; }
+.leaf + .leaf::after { right: auto; left: 7%; }
+.sign { position: absolute; left: 50%; bottom: 7%; translate: -50% 0; padding: 4px 14px; border-radius: 6px; background: #14100ee6; font: italic 14px var(--serif); white-space: nowrap; }
+.doors.open .leaf { transform: rotateY(-100deg); }
+.doors.open .leaf + .leaf { transform: rotateY(100deg); }
+.doors.open .sign { visibility: hidden; }
 .more { position: absolute; z-index: 150; right: 8px; bottom: 8px; padding: 0 6px; border-radius: 4px; background: #14100ee6; color: var(--dim); font-size: 12px; }
 .sprite { position: absolute; height: 17%; translate: -50% -100%; padding: 0; border: 0; background: none;
   transition: left 2.4s linear, top 2.4s linear; }
@@ -159,6 +187,15 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .bar i { display: block; height: 100%; background: #f0c35a; }
 .lines { overflow-wrap: anywhere; }
 .lines p { margin: 0 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .pill { padding: 2px 11px; border-radius: 99px; font-size: 12px; }
+.lines .hour { margin: 8px 0 2px; font-size: 12px; font-weight: 700; }
+.lines .hour:first-child { margin-top: 0; }
+.lines .line { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0; border-top: 1px solid #ffffff10; }
+.line time { flex: none; min-width: 38px; font-variant-numeric: tabular-nums; }
+.line img:not(.icon) { width: 22px; height: 28px; object-fit: contain; flex: none; }
+.line .quest { flex: 1; min-width: 0; }
+.paid { color: #f0c35a; white-space: nowrap; }
 .strip { display: none; gap: 6px; overflow-x: auto; padding: 3px; }
 .face { width: 40px; height: 40px; flex: none; overflow: hidden; padding: 0; border-radius: 50%; border: 2px solid var(--wood-line); background: #3a2d22; }
 .face img { width: 100%; display: block; }
@@ -303,4 +340,5 @@ details > .feat { margin-bottom: 6px; }
   .sprite > .still, .legs img, .fighter img, .mate { animation: none !important; }
   .pin.help, .victory, .fallen, .coins { animation: none; }
   .strike { animation: none; opacity: 1; }
+  .doors.open { visibility: hidden; }
 }

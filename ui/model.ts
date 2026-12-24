@@ -1,5 +1,6 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
 import type { Backup } from '../src/store.ts'
+import type { Visit } from './report.ts'
 import type { Guild } from './rpg.ts'
 
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
@@ -218,4 +219,13 @@ export type Hero = Agent & {
   activity: Activity | null
 }
 
-export type TavernState = { heroes: Hero[]; journal: Journal; guild: Guild; truncated: boolean; backups?: Backup[] }
+export type TavernState = {
+  heroes: Hero[]
+  journal: Journal
+  guild: Guild
+  truncated: boolean
+  /** Workspaces there was no room for, and how many of them wait for an answer. */
+  leftOut?: { count: number; calling: number }
+  visit?: Visit
+  backups?: Backup[]
+}

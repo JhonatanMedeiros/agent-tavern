@@ -2,6 +2,16 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.20.0
+
+- After 30 minutes away, the innkeeper tells what happened: who is calling, who won and how much gold
+  came in. It stays until it is closed.
+- The diary is of the whole guild, with the victories in it. It can show one hero or only victories.
+- The doors of the tavern open when it loads, in place of an empty frame.
+- With more than 40 workspaces, it says how many are left out and whether any of them needs you.
+- Fixed: erasing all progress left the screen without an answer when the sounds had never been turned
+  on or off.
+
 ## 0.19.2
 
 - In a full hall, nobody covers the name of a hero who calls, and other names give way only to

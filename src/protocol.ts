@@ -9,6 +9,8 @@ declare module 'orca' {
     'tavern.hero': { input: { key: string; name: string; heroClass: HeroClass }; output: { done: boolean } }
     'tavern.reset': { input: Record<string, never>; output: { done: boolean } }
     'tavern.restore': { input: { slot: BackupSlot }; output: { done: boolean } }
+    /** Someone is at a screen; `close` puts the report of their absence away. */
+    'tavern.visit': { input: { close?: boolean }; output: { done: boolean } }
     'tavern.sound': { input: { on: boolean }; output: { done: boolean } }
     'tavern.buy': { input: { item: ItemId | DecorId }; output: { done: boolean } }
     'tavern.equip': { input: { key: string; item: ItemId }; output: { done: boolean } }
