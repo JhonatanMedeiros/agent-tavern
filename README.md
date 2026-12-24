@@ -6,9 +6,13 @@ finish turns into XP, gold and gear.
 
 ![The tavern with three heroes](docs/images/tavern.webp)
 
-| Battle | Map | Shop |
+| While you were away | The yard | Battle |
 | --- | --- | --- |
-| ![A hero fighting a monster](docs/images/battle.webp) | ![The island map](docs/images/map.webp) | ![The tavern shop](docs/images/shop.webp) |
+| ![The innkeeper's report](docs/images/away.webp) | ![Buildings in the yard](docs/images/yard.webp) | ![A hero fighting the lord of a region](docs/images/battle.webp) |
+
+| Clans | Map | Shop |
+| --- | --- | --- |
+| ![A crowded guild in clans](docs/images/clans.webp) | ![The island map](docs/images/map.webp) | ![The tavern shop](docs/images/shop.webp) |
 
 _Screenshots come from the automated test, with simulated agents._
 
@@ -23,7 +27,10 @@ _Screenshots come from the automated test, with simulated agents._
 - Jump to a hero's terminal, or to its workspace for native chats. The status bar counter jumps to
   one that needs you.
 - Optional notification when an agent needs you (off by default).
-- A diary per hero, written even while the tavern is closed.
+- After 30 minutes away, the innkeeper tells who is calling, who finished and what they won.
+- A diary of the whole guild, written even while the tavern is closed.
+- With more than 12 agents, those of the same project gather in clans, and whoever has waited longest
+  comes first.
 
 **The game**
 
@@ -31,8 +38,11 @@ _Screenshots come from the automated test, with simulated agents._
   level and gear.
 - While an agent works its hero fights a monster. Finishing the task wins XP and gold by the time
   worked, and sometimes an item.
-- Six classes with skills unlocked by level, gear, relics, potions and tavern decorations.
-- An island map with a region per workspace, daily missions and achievements.
+- Six classes with skills unlocked by level, gear, relics, potions, pets and tavern decorations.
+- A hall that grows with the guild and turns to night in the evening.
+- A yard with five buildings, paid in gold and raised by finished tasks, each with a small bonus.
+- An island map with a region per workspace, each with its own monsters and lord, daily missions and
+  achievements.
 
 The exact numbers are in [docs/GAME.md](docs/GAME.md).
 
@@ -73,7 +83,7 @@ only Orca's plugin API, with no network, processes or file access.
 | --- | --- |
 | Read agents and workspaces | To draw the heroes |
 | Show a terminal or workspace | Only when you click "Go to" or run the command |
-| Store data in its own storage | Progress and diaries, task titles included |
+| Store data in its own storage | Progress and diaries, task titles included, and when you last used the tavern |
 | Read its setting and show notifications | For the optional notification |
 
 From tool calls it keeps only the category of the tool, never its input or output. Orca consults the

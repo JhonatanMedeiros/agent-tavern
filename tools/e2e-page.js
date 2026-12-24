@@ -32,7 +32,7 @@ async function run() {
     const waits = [53, 12, 2]
     for (let i = 0; i < size; i++) {
       const id = `clan-${i}`
-      const project = ['Homora', 'Homora', 'Billing API', 'Agent Tavern', 'Homora', 'Billing API'][i % 6]
+      const project = ['Mobile App', 'Mobile App', 'Billing API', 'Agent Tavern', 'Mobile App', 'Billing API'][i % 6]
       const minutes = waits[i - 3] ?? 1 + (i * 7) % 18
       const state = waits[i - 3] ? 'waiting' : states[i % states.length]
       world[id] = [{ ...agent(`m${i}`, ['claude', 'codex'][i % 2], state, `clan-term${i}`), stateStartedAt: now - minutes * 60_000 }]
@@ -397,7 +397,7 @@ async function run() {
     check('and marks how urgent each is', calls_().map((node) => /urgent-(\d)/.exec(node.className)[1]).join() === '3,2,1')
     const rows = () => $$('.clan')
     const pick_ = () => click($('.face.help'))
-    check('gathers the rest in clans, folded', rows().length === 3 && rows()[0].textContent.includes('Clan Homora') && !$('.card.member'))
+    check('gathers the rest in clans, folded', rows().length === 3 && rows()[0].textContent.includes('Clan Mobile App') && !$('.card.member'))
     await click(rows()[0])
     check('a clan opens on its first members', $$('.card.member').length === 8 && $('.card.member').textContent.includes('leader'))
     const row = rows()[0]
@@ -431,7 +431,7 @@ async function run() {
     await click(rows()[0])
     await click($('.card.member .pick'))
     await tab('hero')
-    check('a large clan raids together', $('.battle .banner').textContent.includes('heroes of Clan Homora') && $$('.mate').filter(seenNode).length === 5 && $('.fighter.foe').classList.contains('boss'))
+    check('a large clan raids together', $('.battle .banner').textContent.includes('heroes of Clan Mobile App') && $$('.mate').filter(seenNode).length === 5 && $('.fighter.foe').classList.contains('boss'))
     await pick_()
     check('a hero who calls is not on the raid', !$$('.mate').some(seenNode))
     check('keeps the faces few', $$('.face').length <= 16 && $('.face.selected') !== null)

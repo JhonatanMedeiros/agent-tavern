@@ -67,7 +67,7 @@ test('with too many workspaces, keeps those that need someone and answers the lo
   const one = (id: string, state: string, at = Date.now()) => ({ sessionId: id, terminalId: `t-${id}`, title: null, agent: 'claude', state, stateStartedAt: at })
   for (let n = 0; n < 45; n++) {
     world[`idle-${n}`] = [one(`idle-${n}`, 'done')]
-    rows[`idle-${n}`] = { status: { state: 'done' }, project: 'Homora', projectId: 'p1' }
+    rows[`idle-${n}`] = { status: { state: 'done' }, project: 'Mobile App', projectId: 'p1' }
   }
   world.late = [one('late', 'waiting', Date.now() - 60_000)]
   world.early = [one('early', 'waiting', Date.now() - 600_000)]
@@ -82,7 +82,7 @@ test('with too many workspaces, keeps those that need someone and answers the lo
   assert.deepEqual(orca.focused, ['t-early'])
 
   // Everyone else gets busy as this one ends: its victory is paid all the same.
-  for (let n = 0; n < 45; n++) rows[`idle-${n}`] = { status: { state: 'working' }, project: 'Homora', projectId: 'p1' }
+  for (let n = 0; n < 45; n++) rows[`idle-${n}`] = { status: { state: 'working' }, project: 'Mobile App', projectId: 'p1' }
   world.late = [one('late', 'done')]
   rows.late = { status: { state: 'done' }, project: 'Billing', projectId: 'p2' }
   const after = await orca.state()
@@ -95,7 +95,7 @@ test('a victory beside the clan is kept as a raid, in the region of the clan', a
   const one = (id: string, state: string) => ({ sessionId: id, terminalId: `t-${id}`, title: null, agent: 'claude', state, stateStartedAt: Date.now() })
   for (let n = 0; n < 13; n++) {
     world[`w${n}`] = [one(`w${n}`, 'working')]
-    rows[`w${n}`] = { project: n < 5 ? 'Homora' : `solo-${n}`, projectId: n < 5 ? 'p1' : `solo-${n}` }
+    rows[`w${n}`] = { project: n < 5 ? 'Mobile App' : `solo-${n}`, projectId: n < 5 ? 'p1' : `solo-${n}` }
   }
   const orca = await start(world, {}, rows)
   await orca.state()
