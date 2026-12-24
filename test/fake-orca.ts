@@ -9,6 +9,7 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
   const logs: string[] = []
   // Failures to inject, for the keys that hold the gold.
   const faults = { set: 0 }
+  const hooks: Record<string, (event: unknown) => unknown> = {}
   const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
   await activate({
     host: {
@@ -32,7 +33,7 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
     },
     settings: { get: async () => false },
     events: { on: () => {} },
-    hooks: { on: () => {} },
+    hooks: { on: (name: string, handler: (event: unknown) => unknown) => (hooks[name] = handler) },
     panels: {
       handle: (name: string, handler: (input?: any) => any) => (handlers[name] = handler),
       post: (_: string, payload: unknown) => posts.push(size(payload))
@@ -41,5 +42,5 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
     log: (message: string) => logs.push(message)
   } as never)
   const call = async (name: string, input: unknown = {}) => structuredClone(await handlers[name]!(input))
-  return { call, stored, posts, logs, faults, state: () => call('tavern.state') }
+  return { call, stored, posts, logs, faults, hooks, state: () => call('tavern.state') }
 }

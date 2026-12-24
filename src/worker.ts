@@ -21,7 +21,9 @@ import { type Guild, SLOTS, buy, equip, isItem, newGuild, reclass, reward, unequ
 // Orca refuses a message over 256 KiB.
 const MAX_MESSAGE_BYTES = 200 * 1024
 const POLL_MS = 10_000
+// How long a finished tool stays on show, and a running one if its end is never reported.
 const ACTIVITY_MS = 30_000
+const RUNNING_MS = 30 * 60_000
 const MAX_WORKSPACES = 40
 const STATUS_ITEM = 'tavern-status'
 
@@ -29,7 +31,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 export default async function activate(orca: OrcaWorkerApi) {
   let state: TavernState = { heroes: [], journal: {}, guild: newGuild(), truncated: false }
-  const activities = new Map<string, { activity: Activity; at: number }>()
+  const activities = new Map<string, { activity: Activity; until: number }>()
   let synced = false
   // Only the worker writes, and changes memory first, so two writers never race.
   const store = await openStore(orca.storage)
@@ -38,7 +40,7 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   const withActivity = (hero: Hero): Hero => {
     const seen = hero.terminalId ? activities.get(hero.terminalId) : undefined
-    const fresh = seen && hero.state === 'working' && Date.now() - seen.at < ACTIVITY_MS
+    const fresh = seen && hero.state === 'working' && Date.now() < seen.until
     return { ...hero, activity: fresh ? seen.activity : null }
   }
 
@@ -158,11 +160,15 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.events.on('agent.status.changed', () => void refresh())
 
-  orca.hooks.on('agent.tool.after', (event) => {
+  function toolSeen(event: { terminalId?: string; tool: string }, lasts: number) {
     if (!event.terminalId) return
-    activities.set(event.terminalId, { activity: activityOf(event.tool), at: Date.now() })
-    publish()
-  })
+    activities.set(event.terminalId, { activity: activityOf(event.tool), until: Date.now() + lasts })
+    // Orca waits on the hook before a tool, so the drawing is left for afterwards.
+    queueMicrotask(publish)
+  }
+  // Returns nothing, always: this plugin watches tools and never refuses one.
+  orca.hooks.on('agent.tool.before', (event) => toolSeen(event, RUNNING_MS))
+  orca.hooks.on('agent.tool.after', (event) => toolSeen(event, ACTIVITY_MS))
 
   orca.panels.handle('tavern.state', async () => {
     await refresh()

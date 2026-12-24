@@ -26,7 +26,8 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 The plugin has a worker, which Orca treats as **full access**: it is not sandboxed. Its code uses
 only Orca's plugin API, with no network, processes or file access. It reads agents and workspaces,
 focuses terminals when you ask, and stores its diary (task titles included) in its own storage.
-From tool calls it keeps only the category of the tool, never its input or output.
+From tool calls it keeps only the category of the tool, never its input or output. Orca consults
+it before each tool call of a terminal agent, a point where a plugin may refuse; this one never does.
 
 ## Limits
 

@@ -38,7 +38,7 @@ test('gathers every workspace and keeps no tool input', async () => {
     storage: { get: async (k: string) => stored[k] ?? null, set: async (k: string, v: unknown) => void (stored[k] = v) },
     settings: { get: async () => false },
     events: { on: () => {} },
-    hooks: { on: (_: string, handler: typeof toolHook) => (toolHook = handler) },
+    hooks: { on: (name: string, handler: typeof toolHook) => void (name === 'agent.tool.after' && (toolHook = handler)) },
     panels: { handle: (name: string, handler: (input: any) => any) => (handlers[name] = handler), post: () => {} },
     commands: { register: (id: string, handler: (input: any) => any) => (handlers[id] = handler) },
     log: (message: string) => assert.fail(message)
