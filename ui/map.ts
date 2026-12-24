@@ -16,11 +16,15 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
     const button = el('button', 'pin')
     button.style.left = `${x}%`
     button.style.top = `${y}%`
-    const name = el('b')
+    const title = el('b')
+    const name = el('span')
+    // Left out of a narrow map, where there is only room for the region.
+    const where = el('span', 'where')
+    title.append(name, where)
     const note = el('small')
-    button.append(name, note)
+    button.append(title, note)
     root.append(button)
-    return { button, name, note }
+    return { button, name, where, note }
   }
   const tavern = pin(TAVERN.x, TAVERN.y)
   tavern.name.textContent = t.regions.tavern
@@ -38,15 +42,14 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
     const away = agents.filter((agent) => moodOf(agent.state) !== 'rest')
     tavern.note.textContent = t.resting(agents.length - away.length)
 
-    for (const { region, button, name, note } of pins) {
+    for (const { region, button, name, where, note } of pins) {
       const locked = top < region.unlock
       const living = agents.filter((agent) => places.get(agent.workspaceId) === region.id)
       const busy = away.filter((agent) => places.get(agent.workspaceId) === region.id)
       const help = busy.find((agent) => moodOf(agent.state) === 'help')
       const names = [...new Set(living.map((agent) => agent.workspace))]
-      name.textContent = names.length
-        ? `${t.regions[region.id]} · ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}`
-        : t.regions[region.id]
+      name.textContent = t.regions[region.id]
+      where.textContent = names.length ? ` · ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` : ''
       note.textContent = locked ? t.locked(region.unlock) : help ? t.bubble.help : busy.length ? t.fighting : t.free
       button.className = `pin${locked ? ' locked' : help ? ' help' : busy.length ? ' fight' : ''}`
       const target = help ?? busy[0] ?? living[0]

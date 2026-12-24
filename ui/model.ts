@@ -38,7 +38,13 @@ export type Journal = { [heroKey: string]: Record_ }
 export const CLASSES = ['mage', 'smith', 'ranger', 'knight', 'healer', 'rogue'] as const
 export type HeroClass = (typeof CLASSES)[number]
 
-export const NAMES = ['Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris']
+// Heroes last, so absent ones hold a name too: enough of them that two on screen rarely share one.
+export const NAMES = [
+  'Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris',
+  'Alda', 'Cael', 'Dara', 'Eryn', 'Faro', 'Gwen', 'Hugo', 'Isla', 'Joren', 'Kira', 'Loth', 'Maeve',
+  'Nerys', 'Odin', 'Petra', 'Quinn', 'Rurik', 'Saga', 'Tamsin', 'Ulric', 'Wren', 'Xara', 'Yorick', 'Zora',
+  'Anselm', 'Bryn', 'Corin', 'Delia', 'Edric', 'Freya', 'Garrick', 'Hilda', 'Ivo', 'Juno', 'Leif', 'Runa'
+]
 
 // Five minutes of work is a full task: 20 XP and a monster's full pay.
 export const FULL_TASK_MS = 5 * 60_000

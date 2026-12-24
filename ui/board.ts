@@ -5,7 +5,7 @@ import type { Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
 
 export function boardView(t: ReturnType<typeof strings>) {
-  const root = el('div', 'bag')
+  const root = el('div', 'boxes')
   let shown = ''
 
   function progress(name: string, note: string, share: number, done: boolean) {
@@ -26,7 +26,7 @@ export function boardView(t: ReturnType<typeof strings>) {
     shown = signature
 
     const missions = el('div', 'box')
-    missions.append(el('b', '', t.dailyTitle))
+    missions.append(el('h3', '', t.dailyTitle))
     for (const mission of MISSIONS) {
       const value = Math.min(mission.target, mission.value(day))
       const done = day.claimed.includes(mission.id)
@@ -49,7 +49,7 @@ export function boardView(t: ReturnType<typeof strings>) {
       return { row, done, share }
     })
     const list = el('div', 'box')
-    list.append(el('b', '', `${t.achievementsTitle} · ${have.length}/${ACHIEVEMENTS.length}`))
+    list.append(el('h3', '', `${t.achievementsTitle} · ${have.length}/${ACHIEVEMENTS.length}`))
     list.append(...rows.filter((one) => !one.done).sort((a, b) => b.share - a.share).map((one) => one.row))
     if (have.length) {
       // Stays open across redraws, which happen as the numbers move.

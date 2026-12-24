@@ -8,7 +8,8 @@ const query = new URLSearchParams(location.search)
 if (query.has('narrow')) {
   const frame = document.createElement('iframe')
   frame.style.cssText = `width:${query.get('narrow')}px;height:1300px;border:0`
-  frame.src = `index.html?tab=${query.get('tab')}&lang=${query.get('lang') ?? 'en'}`
+  query.delete('narrow')
+  frame.src = `index.html?${query}`
   document.body.replaceChildren(frame)
 } else await run()
 
@@ -21,6 +22,15 @@ async function run() {
     a: [agent('s1', 'claude', 'working', 't1')],
     b: [agent('s2', 'codex', 'waiting')],
     c: [agent('s3', 'antigravity', 'done')]
+  }
+  // A full guild, with the long names of real life.
+  if (query.has('crowd')) crowd()
+  function crowd() {
+    const states = ['working', 'working', 'waiting', 'done', 'working', 'waiting', 'done', 'working', 'done', 'working', 'done', 'done']
+    states.forEach((state, i) => {
+      const title = ['Fix the login flow with OAuth on the staging environment', 'Review migrations', null][i % 3]
+      world[`feature-checkout-refactor-${i}`] = [{ ...agent(`c${i}`, ['claude', 'codex'][i % 2], state, `term${i}`), title }]
+    })
   }
   const stored = {}
   // For a picture of the furnished hall; the worker reads it as progress from an older version.
@@ -76,7 +86,8 @@ async function run() {
   const tab = (name) => click($(`[data-tab=${name}]`))
 
   if (!query.has('run')) {
-    if (query.get('tab')) await tab(query.get('tab'))
+    if (query.get('tab') === 'map') await click($('[data-place=map]'))
+    else if (query.get('tab')) await tab(query.get('tab'))
     // Two moments too short to catch by chance.
     if (query.get('scene') === 'walk') $$('.sprite').forEach((sprite) => sprite.classList.add('walk'))
     if (query.get('scene') === 'victory') {
@@ -92,9 +103,10 @@ async function run() {
     lines.push(`FAIL ${message}`)
   }
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
-  const visible = () => ['.stage', '.map', '.battle', '.main > .bag'].filter((selector) => !$(selector).hidden)
-  const sheet = () => $$('.main > .bag')[2]
-  const card = (type) => $$('.card').find((node) => node.textContent.includes(`· ${type} ·`))
+  const seen = (selector) => $(selector)?.checkVisibility() ?? false
+  const visible = () => ['.stage', '.map', '.battle', '.shop'].filter(seen)
+  const card = (type) => $$('.card').find((node) => node.textContent.includes(` · ${type}`))
+  const pick = (type) => click(card(type).querySelector('.pick'))
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
   const change = async () => {
@@ -107,7 +119,7 @@ async function run() {
     check('opens on the tavern only', visible().join() === '.stage')
     check('draws a card and a hero for each agent', $$('.card').length === 3 && $$('.sprite').length === 3)
     check('lists who needs you first', $$('.card')[0] === card('codex'))
-    await click(card('antigravity'))
+    await pick('antigravity')
     check('a card selects its hero', card('antigravity').classList.contains('selected'))
     await click($$('.sprite')[0])
     check('a hero in the hall selects too', $$('.card.selected').length === 1)
@@ -119,79 +131,96 @@ async function run() {
     const strips = $$('.sprite .legs img')
     for (let i = 0; i < 100 && !strips.every((img) => img.complete); i++) await wait()
     check('loads a walking strip per hero', strips.every((img) => img.naturalWidth === img.naturalHeight * 4 * 249 / 300))
-    await click(card('claude'))
+    await pick('claude')
     listeners['agent.tool.after']({ terminalId: 't1', tool: 'Bash' })
     await wait()
-    check('shows what a terminal agent does', card('claude').textContent.includes('fighting bugs'))
+    check('shows what a terminal agent does', card('claude').textContent.includes('fighting bugs') && $('.sprite .bubble').textContent.length < 3)
+    check('says how long and where', card('codex').textContent.includes('10 min') && card('codex').textContent.includes('repo-b'))
 
-    await tab('map')
+    await click($('[data-place=map]'))
     check('switches to the map', visible().join() === '.map')
     await click($$('.pin:not(:disabled)').find((node) => node.textContent.includes('repo-b')))
     check('a region opens its battle', visible().join() === '.battle' && card('codex').classList.contains('selected'))
     check('shows a monster and four skills', !$('.fighter.foe').hidden && $$('.skill').length === 4)
-    await tab('map')
+    await tab('hall')
+    check('remembers the map', visible().join() === '.map')
     await click($$('.pin')[0])
     check('the tavern pin goes home', visible().join() === '.stage')
 
-    await click(card('claude'))
-    await tab('bag')
+    await pick('claude')
+    await tab('hero')
+    check('labels the empty slots', $$('.worn .slot small').length === 6 && $$('.worn .ghost').length === 6)
+    await tab('shop')
     const before = gold()
     await click(price('Leather boots'))
-    check('buys an item', gold() === before - 90 && $$('.bag .box')[1].querySelectorAll('.slot').length === 1)
-    check('greys out what is too expensive', price('Old staff').disabled)
-    await click($$('.bag .box')[1].querySelector('.slot'))
-    check('equips it', $$('.bag .box')[0].querySelectorAll('.slot img').length === 1)
-    await click($$('.bag .box')[0].querySelector('.slot:not(:disabled)'))
-    check('takes it off again', $$('.bag .box')[0].querySelectorAll('.slot img').length === 0)
+    check('buys an item', gold() === before - 90)
+    check('greys out what is too expensive', price('Old staff').disabled && price('Old staff').parentElement.textContent.includes('short'))
+    await tab('hero')
+    await click($('.worn .slot'))
+    check('says when nothing fits a slot', $('.pack').textContent.includes('Nothing in the backpack fits here: Head') && !$('.pack .slot'))
+    await click($$('.worn .slot')[3])
+    check('offers what fits a slot', $$('.pack .slot').length === 1)
+    await click($('.pack .slot'))
+    const worn = () => $$('.worn .slot img:not(.ghost)')
+    check('equips it', worn().length === 1)
+    await click(worn()[0].parentElement)
+    check('takes it off again', worn().length === 0)
 
     const rich = gold()
     world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
     await change()
     check('celebrates the victory', !$('.victory').hidden && $('.victory').textContent.includes('beat the'))
-    const speaker = () => $$('nav .tab').at(-1)
+    await tab('settings')
+    const speaker = () => $$('.page .demo').find((node) => /[🔊🔇]/u.test(node.textContent))
     await click(speaker())
-    check('turns sounds on', speaker().textContent === '🔊' && stored.save.guild.sound === true)
+    check('turns sounds on', speaker().textContent.includes('🔊') && stored.save.guild.sound === true)
     await tab('board')
-    check('shows missions and achievements', visible().length === 0 && $$('.goal').length === 13)
+    check('shows missions and achievements', visible().length === 0 && $$('.goal').filter((node) => node.closest('.main > .boxes')).length === 13)
     check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
     check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))
-    await tab('battle')
-    check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
+    await tab('hero')
+    check('pays a finished task', gold() > rich && $('.boxes').textContent.includes('Beat the'))
     check('the resting hero has no monster', $('.fighter.foe').hidden)
 
     await tab('hall')
-    const go = () => $$('.side > button.demo')[0]
-    await click(card('claude'))
+    const go = () => $('.main-action')
+    await pick('claude')
     await click(go())
     check('goes to the terminal', calls.some(([method, params]) => method === 'terminal.focus' && params.terminalId === 't1'))
-    await click(card('codex'))
+    await pick('codex')
     await click(go())
     check('goes to the workspace of a chat', calls.some(([method, params]) => method === 'workspace.open' && params.workspaceId === 'b'))
+    calls.length = 0
+    await click(card('claude').querySelector('.go'))
+    check('goes straight from the list, keeping the selection', calls.some(([method]) => method === 'terminal.focus') && card('codex').classList.contains('selected'))
     focusWorks = false
     await click(go())
     await change()
     check('keeps the complaint on screen', $('.notice').textContent.includes('could not show'))
 
-    await click(card('claude'))
-    await tab('hero')
-    const field = () => sheet().querySelector('input')
+    await pick('claude')
+    await click($('.pencil'))
+    check('the pencil opens the name', seen('.edit') && document.activeElement === $('.edit input'))
+    const field = () => $('.edit input')
     field().value = '  Sir   Reads-a-lot  '
-    sheet().querySelector('select').value = 'healer'
-    await click(sheet().querySelector('form button'))
-    check('renames a hero and changes the class', card('claude').textContent.includes('Sir Reads-a-lot') && card('claude').textContent.includes('Healer'))
+    $('.edit select').value = 'healer'
+    await click($('.edit button'))
+    check('renames a hero and changes the class', card('claude').textContent.includes('Sir Reads-a-lot') && $('.hero-head').textContent.includes('Healer') && !seen('.edit'))
+    await click($('.pencil'))
     field().value = 'half typed'
     await change()
     check('a refresh keeps what is being typed', field().value === 'half typed')
-    check('shows the deeds', sheet().textContent.includes('Tasks finished: 1'))
+    check('shows the deeds', $('.boxes').textContent.includes('Tasks finished: 1'))
+    await tab('settings')
 
-    const erase = () => sheet().querySelector('.danger')
+    const erase = () => $('.danger')
     await click(erase())
     check('asks before erasing', Object.keys(stored.save.journal).length > 0)
     await click(erase())
     for (let i = 0; i < 20 && gold() !== 100; i++) await wait()
-    check('erases all progress', gold() === 100 && !card('claude').textContent.includes('Sir Reads-a-lot') && card('claude').textContent.includes('lv 1'))
-    await tab('hero')
-    const copy = () => [...sheet().querySelectorAll('.goal')].find((row) => row.textContent.includes('Before erasing'))
+    check('erases all progress', gold() === 100 && !card('claude').textContent.includes('Sir Reads-a-lot') && $('.hero-head').textContent.includes('lv 1'))
+    await tab('settings')
+    const copy = () => $$('.goal').find((row) => row.textContent.includes('Before erasing'))
     check('keeps a safety copy', copy() !== undefined)
     // Let earlier banners finish, so that any shown from here on is new.
     for (let i = 0; i < 1_000 && !$('.victory').hidden; i++) await wait()
@@ -212,13 +241,13 @@ async function run() {
     for (const id of Object.keys(world)) world[id] = []
     await change()
     check('says the tavern is empty', $('.notice').textContent.includes('empty') && !$$('.card').length && !$$('.sprite').length)
-    await click($$('.side > button.demo')[1])
+    await click($('.news .demo'))
     check('plays a demo', $$('.card').length === 3)
-    await click(card('claude'))
-    check('the demo heroes have a diary', $('.side .diary').textContent.includes('Set out'))
-    await tab('battle')
+    await pick('claude')
+    check('the demo heroes have a diary', $('.diary').textContent.includes('Set out'))
+    await tab('hero')
     check('the demo heroes fight', !$('.fighter.foe').hidden)
-    await tab('bag')
+    await tab('shop')
     await click(price('Iron sword'))
     check('the demo shop spends demo gold', gold() === 380)
     await click($('[data-section=relics]'))
@@ -227,8 +256,20 @@ async function run() {
     await click(price('Red rug'))
     check('a decoration appears in the hall', gold() === 180 && $('.stage .decor.rug') !== null)
     check('and is bought only once', price('Red rug').disabled)
-    await click($$('.side > button.demo')[1])
+    await click($('.news .demo'))
     check('leaves the demo', !$$('.card').length && !$('.decor'))
+
+    crowd()
+    await change()
+    await tab('hall')
+    const names = $$('.card b').map((node) => node.textContent)
+    check('names nobody twice', names.length === 12 && new Set(names).size === 12)
+    const shownCards = () => $$('.card').filter((node) => node.checkVisibility()).length
+    check('folds a long rest', shownCards() === 7)
+    await click($('.group.rest'))
+    check('and unfolds it', shownCards() === 12)
+    await change()
+    check('and it stays unfolded', shownCards() === 12)
   } catch (error) {
     fail(`${error.message} after ${lines.at(-1)}`)
   }

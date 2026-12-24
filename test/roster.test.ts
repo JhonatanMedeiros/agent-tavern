@@ -45,3 +45,13 @@ test('moves the progress of a session to its hero once', () => {
   assert.deepEqual(moved.guild.equipped, { 'w|claude|0': { feet: 'boots' } })
   assert.equal(adopt(moved.journal, moved.guild, [{ key: 'w|claude|0', session: 'one' }]).changed, false)
 })
+
+test('a full screen of new heroes has no two alike in name, even after many have left', () => {
+  const agents = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      terminalId: null, sessionId: `s${from + i}`, title: null, agent: 'claude', state: 'working' as const, stateStartedAt: 0, workspaceId: `w${from + i}`
+    }))
+  const before = enrol(newRoster(), agents(0, 20))
+  const names = enrol(before.roster, agents(20, 20)).heroes.map((hero) => hero.name)
+  assert.equal(new Set(names).size, 20)
+})

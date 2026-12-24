@@ -24,8 +24,8 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `orca-plugin.json` | Manifest: contributions, capabilities, version |
 | `src/store.ts` | The single writer of storage, size trimming and safety copies |
 | `src/protocol.ts` | Types of the requests and events between worker and screens |
-| `ui/app.ts` | The page: tabs, tavern stage, cards, demo |
-| `ui/{battle,map,bag,board,sheet,victory}.ts` | One view each |
+| `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
+| `ui/{head,battle,map,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |
@@ -69,5 +69,8 @@ screen, and fewer of them when needed.
 
 Views rebuild only when their data changes, and card and sprite elements are reused: replacing a
 button under the pointer loses the click.
+
+Under 766 px everything is one column: the list follows the hall, and a line in it opens the hero's
+page. Under 421 px (the sidebar) the hall is also zoomed in.
 
 Positions in the tavern and on the map are percentages of the background picture.

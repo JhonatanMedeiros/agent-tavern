@@ -21,15 +21,41 @@ const ptFoes: Record<RegionId, Breed> = {
   swamp: { slime: 'a Gosma do Brejo', goblin: 'o Goblin do Pântano', golem: 'o Golem de Lama', dragon: 'a Serpe do Pântano' }
 }
 
+function span(ms: number, now: string): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 1) return now
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`
+}
+
 const en = {
   guild: 'The Guild',
-  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop', board: '📜 Board', hero: '🧝 Hero' },
+  tabs: { hall: '🍺 Guild', hero: '🧝 Hero', shop: '🛒 Shop', board: '📜 Board' },
+  settings: 'Settings',
+  places: { hall: 'Hall', map: 'Map' },
+  groups: { help: 'Need you', adventure: 'On a quest', rest: 'Resting' },
+  offStage: (count: number) => `+${count} in the list`,
+  /** How long something has lasted, in the largest unit that fits. */
+  time: (ms: number) => span(ms, 'now'),
+  noTask: 'No task right now',
+  goShort: 'Go',
+  edit: 'Change name and class',
+  gear: 'Gear',
+  skills: 'Skills',
+  automatic: 'automatic',
+  nothingFits: (slot: string) => `Nothing in the backpack fits here: ${slot}.`,
+  fitsIn: (slot: string) => `Fits in: ${slot}`,
+  showAll: 'Show everything',
+  toShop: 'See the shop',
+  owned: (count: number) => `you have ${count}`,
+  short: (gold: number) => `${gold} 🪙 short`,
+  sound: 'Sounds',
   regions: { tavern: 'Tavern', forest: 'Forest', mine: 'Mine', tower: 'Tower', ruins: 'Ruins', swamp: 'Swamp' },
   resting: (count: number) => `${count} resting`,
-  locked: (level: number) => `opens at level ${level}`,
+  locked: (level: number) => `🔒 level ${level}`,
   fighting: 'in battle',
   free: 'quiet',
-  skillsOf: (name: string) => `${name}'s skills (automatic)`,
   learns: (level: number) => `level ${level}`,
   uses: ['editing files', 'reading and searching', 'running commands', ''],
   beat: (name: string, monster: string) => `${name} beat the ${monster}!`,
@@ -86,7 +112,7 @@ const en = {
   potion: 'Used on the next victory: +50% gold',
   backpack: 'Guild backpack',
   emptyBag: 'Empty. Buy something or win a fight.',
-  bagHint: 'Click an item to give it to the selected hero.',
+  bagHint: 'Click an item to give it to this hero.',
   takeOff: 'take off',
   shop: 'Tavern shop',
   sections: { gear: 'Gear', relics: 'Relics', decor: 'Decorations' },
@@ -119,13 +145,30 @@ const en = {
 
 const pt: typeof en = {
   guild: 'A Guilda',
-  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja', board: '📜 Mural', hero: '🧝 Herói' },
+  tabs: { hall: '🍺 Guilda', hero: '🧝 Herói', shop: '🛒 Loja', board: '📜 Mural' },
+  settings: 'Ajustes',
+  places: { hall: 'Salão', map: 'Mapa' },
+  groups: { help: 'Precisam de você', adventure: 'Em aventura', rest: 'Descansando' },
+  offStage: (count) => `+${count} na lista`,
+  time: (ms) => span(ms, 'agora'),
+  noTask: 'Sem tarefa agora',
+  goShort: 'Ir',
+  edit: 'Mudar nome e classe',
+  gear: 'Equipamento',
+  skills: 'Habilidades',
+  automatic: 'automáticas',
+  nothingFits: (slot) => `Nada na mochila serve aqui: ${slot}.`,
+  fitsIn: (slot) => `Serve em: ${slot}`,
+  showAll: 'Mostrar tudo',
+  toShop: 'Ver a loja',
+  owned: (count) => `você tem ${count}`,
+  short: (gold) => `faltam ${gold} 🪙`,
+  sound: 'Sons',
   regions: { tavern: 'Taverna', forest: 'Floresta', mine: 'Mina', tower: 'Torre', ruins: 'Ruínas', swamp: 'Pântano' },
   resting: (count) => `${count} descansando`,
-  locked: (level) => `abre no nível ${level}`,
+  locked: (level) => `🔒 nível ${level}`,
   fighting: 'em combate',
   free: 'tranquilo',
-  skillsOf: (name) => `Habilidades de ${name} (automáticas)`,
   learns: (level) => `nível ${level}`,
   uses: ['editar arquivos', 'ler e buscar', 'rodar comandos', ''],
   beat: (name, monster) => `${name} venceu ${monster}!`,
@@ -182,7 +225,7 @@ const pt: typeof en = {
   potion: 'Usada na próxima vitória: +50% de ouro',
   backpack: 'Mochila da guilda',
   emptyBag: 'Vazia. Compre algo ou vença uma luta.',
-  bagHint: 'Clique num item para dar ao herói selecionado.',
+  bagHint: 'Clique num item para dar a este herói.',
   takeOff: 'tirar',
   shop: 'Loja da taverna',
   sections: { gear: 'Equipamentos', relics: 'Relíquias', decor: 'Decorações' },

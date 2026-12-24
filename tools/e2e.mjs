@@ -51,10 +51,12 @@ const chrome = (size, ...args) =>
 
 const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?run`)
 const report = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
-for (const tab of ['hall', 'map', 'battle', 'bag', 'board', 'hero']) {
+for (const tab of ['hall', 'map', 'hero', 'shop', 'board', 'settings']) {
   await chrome('1100,900', `--screenshot=${join(out, `${tab}.png`)}`, `${url}?tab=${tab}&lang=pt`)
   await chrome('900,1300', `--screenshot=${join(out, `narrow-${tab}.png`)}`, `${url}?tab=${tab}&narrow=340&lang=pt`)
 }
+await chrome('1100,1100', `--screenshot=${join(out, 'crowd.png')}`, `${url}?crowd&lang=pt`)
+await chrome('900,1300', `--screenshot=${join(out, 'narrow-crowd.png')}`, `${url}?crowd&narrow=340&lang=pt`)
 // Short budgets, so the banner and the steps are still there when the picture is taken.
 for (const scene of ['walk', 'victory', 'decor']) {
   await chrome('1100,900', '--virtual-time-budget=2000', `--screenshot=${join(out, `${scene}.png`)}`, `${url}?scene=${scene}&lang=pt`)

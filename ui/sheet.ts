@@ -1,4 +1,4 @@
-/** One hero's page: who they are, what they have done, and the way to start over. */
+/** One hero's name, class and past, and apart from them what concerns the whole guild: copies and starting over. */
 import type { Backup, BackupSlot } from '../src/store.ts'
 import { el } from './dom.ts'
 import type { strings } from './i18n.ts'
@@ -11,10 +11,7 @@ export const NAME_LIMIT = 16
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT)
 
 export function sheetView(t: ReturnType<typeof strings>, locale: string, actions: SheetActions) {
-  const root = el('div', 'bag')
-  const who = el('form', 'box')
-  const portrait = el('img', 'portrait')
-  portrait.alt = ''
+  const who = el('form', 'box edit')
   const nameLabel = el('label', '', t.heroName)
   const nameInput = el('input')
   nameInput.maxLength = NAME_LIMIT
@@ -30,16 +27,19 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   classLabel.append(classSelect)
   const save = el('button', 'demo', t.save)
   save.type = 'button'
-  who.append(portrait, nameLabel, classLabel, save)
+  who.append(nameLabel, classLabel, save)
 
   const deeds = el('div', 'box')
   const history = el('div', 'box')
+  // Nothing here belongs to one hero, so it lives in the settings.
+  const guildBoxes = el('div', 'boxes')
   const danger = el('div', 'box')
   const reset = el('button', 'demo danger', t.reset)
-  danger.append(el('span', 'dim', t.resetHint), reset)
+  danger.append(el('h3', '', t.reset), el('span', 'dim', t.resetHint), reset)
   const copies = el('div', 'box')
-  root.append(who, deeds, history, copies, danger)
+  guildBoxes.append(copies, danger)
   let shownCopies = ''
+  let shownPast = ''
 
   /** A button that acts on the second click; the question expires by itself. */
   function twice(button: HTMLButtonElement, label: string, question: string, act: () => void) {
@@ -97,9 +97,9 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
         row.append(el('b', '', t.copies[backup.slot]), el('span', 'dim', about), button)
         return row
       })
-      copies.replaceChildren(el('b', '', t.copiesTitle), ...rows)
+      copies.replaceChildren(el('h3', '', t.copiesTitle), ...rows)
     }
-    who.hidden = deeds.hidden = history.hidden = !hero
+    deeds.hidden = history.hidden = !hero
     if (!hero) return
     // The fields are filled only when the hero changes, so a refresh never undoes typing.
     const look = `${hero.name}|${hero.heroClass}`
@@ -108,15 +108,18 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
       shownLook = look
       nameInput.value = hero.name
       classSelect.value = hero.heroClass
-      portrait.src = `../assets/${hero.heroClass}.webp`
     }
 
     const record = journal[hero.key]
     const progress = level(xpOf(record))
     const career = guild.careers?.[hero.key]
+    // Rebuilt only on a change, so a refresh does not scroll the history back to its top.
+    const past = JSON.stringify([hero.key, record?.entries, record?.quests, progress, career])
+    if (past === shownPast) return
+    shownPast = past
     const minutes = Math.round((career?.workedMs ?? 0) / 60_000)
     deeds.replaceChildren(
-      el('b', '', t.deeds),
+      el('h3', '', t.deeds),
       el('span', '', `${t.level} ${progress.level} · ${progress.xp}/${XP_PER_LEVEL} XP`),
       el('span', '', t.stat.quests(record?.quests ?? 0)),
       el('span', '', t.stat.gold(career?.gold ?? 0)),
@@ -130,8 +133,16 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
     }
     const entries = el('div', 'history')
     entries.append(...(record?.entries.length ? [...record.entries].reverse().map(line) : [el('p', 'dim', t.noDiary)]))
-    history.replaceChildren(el('b', '', t.history), entries)
+    history.replaceChildren(el('h3', '', t.history), entries)
   }
 
-  return { root, render }
+  return {
+    form: who,
+    deeds,
+    history,
+    guildBoxes,
+    /** Puts the cursor in the name, for when the form has just opened. */
+    focus: () => nameInput.select(),
+    render
+  }
 }
