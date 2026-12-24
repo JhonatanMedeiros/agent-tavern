@@ -82,7 +82,8 @@ does.
 
 ## Limits
 
-- At most 40 active workspaces and 12 heroes on stage (all of them appear in the list).
+- At most 40 active workspaces, those that need you first, and 12 heroes on stage. Past 12 heroes the
+  list and the map gather them in clans, one per project.
 - Agents running outside Orca are not seen.
 - What a hero is doing is only known for agents in Orca terminals, not native chats.
 - The fight is decoration driven by time: only the agent finishing its task ends it.

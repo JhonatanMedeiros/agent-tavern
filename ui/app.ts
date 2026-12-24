@@ -9,7 +9,9 @@ import { play } from './sound.ts'
 import { newHall, newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { sheetView } from './sheet.ts'
-import { assign, guildLevel, hallArt } from './world.ts'
+import { clanLine, crestView } from './camp.ts'
+import { type Clan, byNeed, byRank, callNames, clanOf, clansOf, crowded, placeOf, raidOf, regionsOf, urgency } from './clans.ts'
+import { guildLevel, hallArt } from './world.ts'
 import { type DecorId, type Guild, DECOR_IDS, buy, equip, furnish, isDecor, newGuild, reclass, unequip } from './rpg.ts'
 import { DECOR_SPOTS, seat } from './spots.ts'
 import {
@@ -24,8 +26,11 @@ import {
 } from './model.ts'
 
 const MAX_SPRITES = 12
+// In a crowded guild: lines of an open clan, and faces above the hero's page.
+const MAX_MEMBERS = 8
+const MAX_FACES = 16
+const URGENCY = { 1: '🕯️', 2: '🔥', 3: '🚨' }
 const WANDER_MS = 4_000
-// Those who need you come first, then the busy ones.
 const MOODS: Mood[] = ['help', 'adventure', 'rest']
 // More heroes at rest than this and they start folded away.
 const MAX_RESTING = 3
@@ -43,6 +48,7 @@ const demoHeroes = (): Hero[] => {
     terminalId: null,
     workspaceId: 'demo',
     workspace: 'demo',
+    clan: { id: 'demo', name: 'demo' },
     title,
     agent,
     state,
@@ -56,7 +62,7 @@ const demoHeroes = (): Hero[] => {
   ]
 }
 
-type View = { sprite: HTMLButtonElement; body: ReturnType<typeof walker>; bubble: HTMLElement; tag: HTMLElement }
+type View = { sprite: HTMLButtonElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
 
 export async function mount(root: HTMLElement) {
   const t = strings(orca.locale)
@@ -235,6 +241,9 @@ export async function mount(root: HTMLElement) {
     const sprite = el('button', 'sprite')
     const bubble = el('span', 'bubble')
     const tag = el('span', 'tag')
+    const crest = crestView()
+    const name = el('span')
+    tag.append(crest.root, name)
     sprite.append(bubble, tag)
     const body = walker(sprite)
     sprite.onclick = () => {
@@ -242,7 +251,7 @@ export async function mount(root: HTMLElement) {
       render()
     }
     world.append(sprite)
-    v = { sprite, body, bubble, tag }
+    v = { sprite, body, bubble, name, crest }
     views.set(key, v)
     return v
   }
@@ -296,12 +305,64 @@ export async function mount(root: HTMLElement) {
     render()
   }
 
+  const headline = (text: string) => {
+    const title = el('div', 'group')
+    const count = el('span', 'number')
+    title.append(el('b', '', text), count)
+    return { title, count }
+  }
+  const callsTitle = headline(t.calls)
+  callsTitle.title.classList.add('help')
+  const clansTitle = headline(t.clans)
+  const clanLines = new Map<string, ReturnType<typeof clanLine>>()
+  // Clans open in the list, and those of them showing every member.
+  const opened = new Set<string>()
+  const unrolled = new Set<string>()
+
+  /** The list of a crowded guild: who is calling, then the clans. */
+  function crowdLines(clans: Clan[], names: Map<string, string>): HTMLElement[] {
+    const callers = agents.filter((agent) => moodOf(agent.state) === 'help').sort(byNeed)
+    callsTitle.count.textContent = String(callers.length)
+    clansTitle.count.textContent = String(clans.length)
+    const lines: HTMLElement[] = callers.length ? [callsTitle.title, ...callers.map((agent) => cardViews.get(agent.key)!.card)] : []
+    lines.push(clansTitle.title)
+    for (const id of clanLines.keys()) if (!clans.some((clan) => clan.id === id)) clanLines.delete(id)
+    for (const clan of clans) {
+      const { id, leader } = clan
+      let line = clanLines.get(id)
+      if (!line) {
+        line = clanLine(t, {
+          toggle: () => {
+            if (!opened.delete(id)) opened.add(id)
+            unrolled.delete(id)
+            render()
+          },
+          all: () => {
+            unrolled.add(id)
+            render()
+          }
+        })
+        clanLines.set(id, line)
+      }
+      const open = opened.has(id)
+      const members = clan.members.filter((agent) => moodOf(agent.state) !== 'help')
+      const limit = !open ? 0 : unrolled.has(id) ? members.length : MAX_MEMBERS
+      // Whoever is selected stays in sight.
+      const shown = members.filter((agent, i) => i < limit || agent.key === selected)
+      const hidden = members.length - shown.length
+      line.render(clan, names.get(leader.key)!, xpOf(journal[leader.key]), open, hidden)
+      lines.push(line.row, ...shown.map((agent) => cardViews.get(agent.key)!.card))
+      if (open && hidden) lines.push(line.more)
+    }
+    return lines
+  }
+
   /** What a hero is on, and where. Many agents report no title; the workspace then says the most. */
-  function questOf(agent: Hero, places: ReturnType<typeof assign>): [quest: string, where: string] {
+  function questOf(agent: Hero, places: ReturnType<typeof regionsOf>): [quest: string, where: string] {
     const title = agent.task?.title ?? agent.title
     if (title) return [title, agent.workspace]
     const resting = moodOf(agent.state) === 'rest'
-    return [agent.workspace, resting ? t.noTask : t.questIn(t.regions[places.get(agent.workspaceId)!])]
+    return [agent.workspace, resting ? t.noTask : t.questIn(t.regions[places.get(agent.key)!])]
   }
 
   /** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
@@ -335,10 +396,13 @@ export async function mount(root: HTMLElement) {
 
   function render() {
     const now = Date.now()
-    const keyed = agents
-      .map((agent) => ({ key: agent.key, agent }))
-      .sort((a, b) => MOODS.indexOf(moodOf(a.agent.state)) - MOODS.indexOf(moodOf(b.agent.state)))
-    const onStage = new Set(keyed.slice(0, MAX_SPRITES).map((h) => h.key))
+    const keyed = [...agents].sort(byNeed).map((agent) => ({ key: agent.key, agent }))
+    const crowd = crowded(agents)
+    const clans = crowd ? clansOf(agents, journal) : []
+    const leaders = new Set(clans.map((clan) => clan.leader.key))
+    const names = callNames(agents, crowd ? t.ofClan : (name) => name)
+    const staged = (crowd ? byRank(agents, clans) : keyed.map((h) => h.agent)).slice(0, MAX_SPRITES)
+    const onStage = new Set(staged.map((agent) => agent.key))
     const heroes = new Map(keyed.map((h) => [h.key, h.agent]))
     if (!selected || !heroes.has(selected)) selected = keyed[0]?.key ?? null
 
@@ -353,8 +417,8 @@ export async function mount(root: HTMLElement) {
     // Nothing is known of the guild before the first answer, and the wrong hall would flash by.
     if (loaded || demo) wear(background, hallArt(top, new Date(now).getHours()))
     decorate()
-    const places = assign(agents.map((agent) => agent.workspaceId), top)
-    const spots = seat(keyed.slice(0, MAX_SPRITES).map((h) => moodOf(h.agent.state)), step)
+    const places = regionsOf(agents, top)
+    const spots = seat(staged.map((agent) => moodOf(agent.state)), step)
     for (const [key, v] of cardViews) {
       if (!heroes.has(key)) {
         v.card.remove()
@@ -366,61 +430,79 @@ export async function mount(root: HTMLElement) {
     const folded = restFolded ?? resting > MAX_RESTING
     const lines: HTMLElement[] = []
     const faces: HTMLElement[] = []
-    for (const [index, { key, agent }] of keyed.entries()) {
+    for (const [index, agent] of staged.entries()) {
+      const { key } = agent
       const mood = moodOf(agent.state)
+      const name = names.get(key)!
+      const v = view(key)
+      v.body.dress(agent.heroClass, POSES[mood], guild.equipped[key]?.pet)
+      v.sprite.setAttribute('aria-label', `${name}: ${t.mood[mood]}`)
+      v.sprite.classList.toggle('selected', key === selected)
+      v.sprite.classList.toggle('help', mood === 'help')
+      v.sprite.classList.toggle('rest', mood === 'rest')
+      // A sign, not a sentence: in a full hall sentences cover each other.
+      paint(v.bubble, agent.activity ? t.activity[agent.activity].split(' ')[0]! : SIGNS[mood])
+      v.sprite.title = `${name} · ${agent.activity ? t.activity[agent.activity] : t.mood[mood]}`
+      v.bubble.classList.toggle('alert', mood === 'help')
+      v.name.textContent = name
+      // Leaders carry their clan's crest, and callers show whose they are.
+      const clan = clans.find((one) => one.leader.key === key || (mood === 'help' && one.id === clanOf(agent).id))
+      v.sprite.classList.toggle('leader', leaders.has(key))
+      v.crest.root.hidden = !clan
+      if (clan) v.crest.show(clan.crest)
+      const [x, y] = spots[index]!
+      v.body.go(x, y)
+      v.sprite.style.zIndex = String(Math.round(y))
+    }
+    const kin = crowd ? clanOf(heroes.get(selected!)!).id : ''
+    for (const { key, agent } of keyed) {
+      const mood = moodOf(agent.state)
+      const name = names.get(key)!
       const src = `../assets/${agent.heroClass}.webp`
-      if (onStage.has(key)) {
-        const v = view(key)
-        v.body.dress(agent.heroClass, POSES[mood], guild.equipped[key]?.pet)
-        v.sprite.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
-        v.sprite.classList.toggle('selected', key === selected)
-        v.sprite.classList.toggle('help', mood === 'help')
-        v.sprite.classList.toggle('rest', mood === 'rest')
-        // A sign, not a sentence: in a full hall sentences cover each other.
-        paint(v.bubble, agent.activity ? t.activity[agent.activity].split(' ')[0]! : SIGNS[mood])
-        v.sprite.title = `${agent.name} · ${agent.activity ? t.activity[agent.activity] : t.mood[mood]}`
-        v.bubble.classList.toggle('alert', mood === 'help')
-        v.tag.textContent = agent.name
-        const [x, y] = spots[index]!
-        v.body.go(x, y)
-        v.sprite.style.zIndex = String(Math.round(y))
-      }
 
       let c = cardViews.get(key)
       if (!c) cardViews.set(key, (c = newCard(key)))
       const chosen = key === selected
-      c.card.className = `card ${mood}${chosen ? ' selected' : ''}`
+      const waited = now - agent.stateStartedAt
+      const calling = crowd && mood === 'help'
+      const style = !crowd ? '' : calling ? ` call urgent-${urgency(waited)}` : ' member'
+      c.card.className = `card ${mood}${style}${chosen ? ' selected' : ''}`
       c.pick.setAttribute('aria-pressed', String(chosen))
       for (const img of [c.img, c.small]) wear(img, src)
-      c.name.textContent = agent.name
+      c.name.textContent = leaders.has(key) && !calling ? t.leads(name) : name
       c.mood.className = `mood ${mood}`
-      paint(c.mood, `${agent.activity ? `${t.activity[agent.activity]} · ` : ''}${t.time(now - agent.stateStartedAt)}`)
+      // A clan has many lines: the sign of what each one does is enough.
+      const doing = agent.activity && (crowd ? `${t.activity[agent.activity].split(' ')[0]} ` : `${t.activity[agent.activity]} · `)
+      paint(c.mood, `${calling ? `${URGENCY[urgency(waited)]} ` : (doing ?? '')}${t.time(waited)}`)
       const [quest, where] = questOf(agent, places)
-      c.quest.textContent = quest
-      c.where.textContent = `${where} · ${agent.agent ?? '?'}`
-      c.pick.title = `${c.quest.textContent}\n${c.where.textContent}`
-      c.goButton.hidden = demo
+      const title = agent.task?.title ?? agent.title
+      const clan = t.clan(clanOf(agent).name)
+      c.quest.textContent = !crowd ? quest : calling && title ? title : placeOf(agent)
+      c.where.textContent = `${!crowd ? where : calling && title ? `${clan} · ${placeOf(agent)}` : clan} · ${agent.agent ?? '?'}`
+      c.pick.title = `${crowd && title ? `${title}\n` : ''}${c.quest.textContent}\n${c.where.textContent}`
+      c.goButton.hidden = demo || (crowd && !calling)
+      c.goButton.textContent = calling ? t.answer : t.goShort
       c.goButton.title = agent.terminalId ? t.go : t.goWorkspace
-      c.goButton.setAttribute('aria-label', `${c.goButton.title}: ${agent.name}`)
+      c.goButton.setAttribute('aria-label', `${c.goButton.title}: ${name}`)
       c.face.className = `face ${mood}${chosen ? ' selected' : ''}`
-      c.face.title = agent.name
-      c.face.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
+      c.face.title = name
+      c.face.setAttribute('aria-label', `${name}: ${t.mood[mood]}`)
       c.face.setAttribute('aria-pressed', String(chosen))
-      const { title } = groups[mood]
-      if (!lines.includes(title)) lines.push(title)
-      lines.push(c.card)
-      faces.push(c.face)
+      if (!crowd || chosen || ((calling || clanOf(agent).id === kin) && faces.length < MAX_FACES)) faces.push(c.face)
       // Whoever is selected stays in sight.
-      c.card.hidden = mood === 'rest' && folded && !chosen
+      c.card.hidden = !crowd && mood === 'rest' && folded && !chosen
+      if (crowd) continue
+      if (!lines.includes(groups[mood].title)) lines.push(groups[mood].title)
+      lines.push(c.card)
     }
     for (const mood of MOODS) {
       groups[mood].count.textContent = String(keyed.filter((h) => moodOf(h.agent.state) === mood).length)
     }
     groups.rest.title.setAttribute('aria-expanded', String(!folded))
     groups.rest.arrow.textContent = folded ? '▸' : '▾'
-    arrange(cards, lines)
+    arrange(cards, crowd ? crowdLines(clans, names) : lines)
     arrange(strip, faces)
-    more.textContent = keyed.length > MAX_SPRITES ? t.offStage(keyed.length - MAX_SPRITES) : ''
+    more.textContent = crowd ? t.outside(keyed.length - MAX_SPRITES) : ''
     more.hidden = !more.textContent
 
     const chosen = keyed.find((h) => h.key === selected)?.agent
@@ -437,7 +519,7 @@ export async function mount(root: HTMLElement) {
     for (const button of placeButtons) button.setAttribute('aria-pressed', String(button.dataset.place === place))
     strip.hidden = tab !== 'hero' || keyed.length < 2
     head.root.hidden = !chosen || (tab !== 'hall' && tab !== 'hero')
-    head.render(chosen, chosen ? questOf(chosen, places) : ['', ''], journal, demo, now)
+    head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now)
     sheet.form.hidden = !chosen || !editing
     for (const button of tabButtons) {
       const here = button.dataset.tab === tab
@@ -448,10 +530,11 @@ export async function mount(root: HTMLElement) {
     paint(purse, `🪙 ${guild.gold}`)
     soundButton.textContent = guild.sound ? `🔊 ${t.soundOff}` : `🔇 ${t.soundOn}`
     const who = selected ? heroes.get(selected) : undefined
+    const known = who && { name: names.get(who.key)!, heroClass: who.heroClass }
     // Drawn even when hidden, so heroes are already on their way when the map opens.
-    map.render(agents, heroes, places, journal, guild)
+    map.render(agents, names, places, journal, guild, clans)
     if (tab === 'hero') {
-      battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))
+      battle.render(chosen, known, journal, guild, chosen && places.get(chosen.key), raidOf(clans, selected ?? ''))
       const hero =
         who && selected ? { key: selected, name: who.name, xp: xpOf(journal[selected]), heroClass: who.heroClass } : null
       gear.render(guild, hero, agents.map((agent) => agent.key))
@@ -462,7 +545,7 @@ export async function mount(root: HTMLElement) {
 
     diaryBox.hidden = !selected || tab !== 'hall'
     if (selected) {
-      diaryTitle.textContent = t.diary(heroes.get(selected)!.name)
+      diaryTitle.textContent = t.diary(names.get(selected)!)
       const entries = journal[selected]?.entries.slice(-8).reverse() ?? []
       diary.replaceChildren(
         ...(entries.length

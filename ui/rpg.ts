@@ -76,7 +76,10 @@ export type Loot = {
   potion: boolean
   boss?: boolean
   region?: RegionId
+  /** Won beside the clan, against the lord of the region. Pays like any other fight. */
+  raid?: boolean
 }
+export const facesLord = (loot: Loot) => !!(loot.boss || loot.raid)
 export type Guild = {
   gold: number
   owned: Partial<Record<ItemId, number>>
@@ -116,7 +119,7 @@ export function fight(elapsedMs: number, power: { attack: number; defense: numbe
   }
 }
 
-export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_TASK_MS, region?: RegionId): Guild {
+export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_TASK_MS, region?: RegionId, raid = false): Guild {
   const boss = workedMs >= BOSS_MS
   const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
@@ -130,7 +133,7 @@ export function reward(guild: Guild, hero: string, seed: string, at: number, her
   const owned = { ...guild.owned }
   if (potion) owned.hp = owned.hp! - 1
   if (item) owned[item] = (owned[item] ?? 0) + 1
-  const log = [...guild.log, { at, hero, monster, gold, item, potion, boss, region }].slice(-MAX_LOG)
+  const log = [...guild.log, { at, hero, monster, gold, item, potion, boss, region, ...(raid && { raid }) }].slice(-MAX_LOG)
   return { ...guild, gold: guild.gold + gold, owned, log }
 }
 

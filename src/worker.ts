@@ -13,7 +13,8 @@ import {
 } from '../ui/model.ts'
 import { cleanName } from '../ui/sheet.ts'
 import { count, settle } from '../ui/goals.ts'
-import { assign, guildLevel } from '../ui/world.ts'
+import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
+import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { BACKUP_SLOTS, openStore } from './store.ts'
 import { type Guild, SLOTS, buy, equip, furnish, isDecor, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
@@ -26,6 +27,8 @@ const ACTIVITY_MS = 30_000
 const RUNNING_MS = 30 * 60_000
 const MAX_RUNNING = 20
 const MAX_WORKSPACES = 40
+// Which workspaces are kept when there are more than that.
+const URGENT = ['permission', 'working', 'active', 'done']
 const STATUS_ITEM = 'tavern-status'
 
 let timer: ReturnType<typeof setInterval> | undefined
@@ -93,8 +96,18 @@ export default async function activate(orca: OrcaWorkerApi) {
   async function collect() {
     const { workspaces, truncated } = await orca.host.call('workspace.list', { includeStatus: true })
     const live = workspaces.filter((workspace) => workspace.status?.state !== 'inactive')
-    const found: (Placed & { workspace: string })[] = []
-    for (const workspace of live.slice(0, MAX_WORKSPACES)) {
+    // Where someone was at work at the last look, so that the end of a task is not missed.
+    const watched = new Set(state.heroes.filter((hero) => hero.state !== 'done').map((hero) => hero.workspaceId))
+    const rank = ({ id, status }: (typeof live)[number]) =>
+      watched.has(id) ? 0 : status && URGENT.includes(status.state) ? URGENT.indexOf(status.state) : URGENT.length
+    const kept = new Set(
+      [...live]
+        .sort((a, b) => rank(a) - rank(b) || (b.status?.lastActivityAt ?? 0) - (a.status?.lastActivityAt ?? 0))
+        .slice(0, MAX_WORKSPACES)
+    )
+    const found: (Placed & Pick<Hero, 'workspace' | 'clan'>)[] = []
+    // In Orca's own order, so that heroes do not swap places as their states change.
+    for (const workspace of live.filter((one) => kept.has(one))) {
       let agents
       try {
         agents = (await orca.host.call('agents.list', { workspaceId: workspace.id })).agents
@@ -105,7 +118,9 @@ export default async function activate(orca: OrcaWorkerApi) {
       // The home folder is listed as "~", which names nothing.
       const parts = new Set([workspace.project, workspace.name].filter((part) => part && part !== '~'))
       const name = [...parts].join(' · ') || 'home'
-      for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: name })
+      const project = workspace.project && workspace.project !== '~' ? workspace.project : name
+      const clan = { id: workspace.projectId ?? project, name: project }
+      for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: name, clan })
     }
     return { found, truncated: truncated || live.length > MAX_WORKSPACES }
   }
@@ -128,11 +143,13 @@ export default async function activate(orca: OrcaWorkerApi) {
     const adopted = adopt(before.journal, before.guild, heroes)
     const next = record(adopted.journal, heroes, Date.now())
     let guild = adopted.guild
-    const places = assign(heroes.map((hero) => hero.workspaceId), guildLevel(next.journal))
+    const places = regionsOf(heroes, guildLevel(next.journal))
+    // As they stood until now, which is what the screens showed.
+    const clans = next.finished.length && crowded(state.heroes) ? clansOf(state.heroes, state.journal) : []
     for (const quest of next.finished) {
       const heroLevel = level(xpOf(next.journal[quest.key])).level
-      const region = places.get(heroes.find((hero) => hero.key === quest.key)!.workspaceId)
-      guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region)
+      const region = places.get(quest.key)
+      guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region, !!raidOf(clans, quest.key))
       guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
     }
     guild = settle(guild, next.journal, Date.now())
@@ -281,8 +298,8 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.commands.register('next', async () => {
     await refresh()
-    const hero = state.heroes.find((other) => moodOf(other.state) === 'help')
-    if (!hero) return 'No agent needs you.'
+    const [hero] = [...state.heroes].sort(byNeed)
+    if (!hero || moodOf(hero.state) !== 'help') return 'No agent needs you.'
     await visit(hero)
   })
 

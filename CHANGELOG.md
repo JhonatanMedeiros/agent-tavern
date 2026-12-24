@@ -2,6 +2,22 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.19.0
+
+For guilds of more than 12 agents; with fewer, the screen stays as it was.
+
+- Agents of the same project form a clan, with a crest and a leader. The list shows the calls first,
+  marked by how long they have waited, and then the clans, which open to show their members.
+- The map shows the camp of each clan: three heroes, a count, and a signal fire when someone calls.
+- The hall keeps its places for the callers and the leaders.
+- Five or more of a clan working at once go on a raid against the lord of their region.
+- Heroes whose names repeat are told apart by their clan.
+
+For every guild:
+
+- Those who need you are listed by the longest wait, which is also where the status bar goes.
+- With more than 40 workspaces, those that need you or are working are the ones kept.
+
 ## 0.18.0
 
 - Heroes wave when they need you, sleep when they rest and swing their weapon in a fight, where they

@@ -1,9 +1,13 @@
+import type { Clan } from './clans.ts'
 import type { strings } from './i18n.ts'
 import { type Pose, el, heroArt, paint, wear } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf, openQuest, workedSoFar, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import { type RegionId, monsterArt } from './world.ts'
-import { type Guild, BOSS_MS, fight, monsterFor, stats } from './rpg.ts'
+import { type Guild, BOSS_MS, facesLord, fight, monsterFor, stats } from './rpg.ts'
+
+// Where the feet of clan mates are on a raid, in percentages of the arena; the lower stand in front.
+const MATES = [[28, 63], [21, 72], [31, 80], [14, 63], [42, 59]] as const
 
 export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   const scene = el('div', 'scene battle')
@@ -26,7 +30,14 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   const hero = fighter('ally')
   const foe = fighter('foe')
   const strike = el('span', 'strike')
-  world.append(background, hero.box, foe.box, strike)
+  // Clan mates on a raid, around the hero.
+  const mates = MATES.map(([x, y], i) => {
+    const img = el('img', 'mate')
+    img.alt = ''
+    Object.assign(img.style, { left: `${x}%`, top: `${y}%`, zIndex: String(y), animationDelay: `${-i * 0.27}s` })
+    return img
+  })
+  world.append(background, ...mates, hero.box, foe.box, strike)
   scene.append(world, banner)
   const skills = el('div', 'box')
   const skillsTitle = el('h3', '', t.skills)
@@ -42,7 +53,8 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     who: { name: string; heroClass: HeroClass } | undefined,
     journal: Journal,
     guild: Guild,
-    region: RegionId = 'forest'
+    region: RegionId = 'forest',
+    raid?: Clan
   ) {
     const arena = `../assets/battle-${region}.webp`
     if (background.getAttribute('src') !== arena) background.src = arena
@@ -58,9 +70,14 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       wear(hero.img, heroArt(who.heroClass, pose))
       hero.name.textContent = who.name
     }
+    const beside = raid && agent ? raid.members.filter((one) => one.state === 'working' && one.key !== agent.key) : []
+    for (const [i, img] of mates.entries()) {
+      img.hidden = !beside[i]
+      if (beside[i]) wear(img, heroArt(beside[i].heroClass, 'attack'))
+    }
     if (fighting) {
       const monster = monsterFor(`${agent.key}:${quest.id}`)
-      const boss = workedSoFar(quest, Date.now()) >= BOSS_MS
+      const boss = !!raid || workedSoFar(quest, Date.now()) >= BOSS_MS
       wear(foe.img, monsterArt(region, monster, boss))
       foe.box.classList.toggle('boss', boss)
       foe.name.textContent = t.foe(region, monster, boss)
@@ -68,7 +85,7 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       foe.fill.style.width = `${hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
       const doing = agent.state !== 'working' ? t.bubble.help : agent.activity ? t.activity[agent.activity] : t.bubble.adventure
-      paint(banner, doing)
+      paint(banner, raid ? t.raid(raid.count.adventure, raid.name) : doing)
     } else {
       hero.fill.style.width = '100%'
       paint(banner, who ? t.noFight(who.name) : '')
@@ -95,7 +112,7 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     log.replaceChildren(
       ...(recent.length
         ? recent.map((loot) =>
-            el('p', '', t.won(t.theFoe(loot.region, loot.monster, loot.boss), loot.gold, loot.item ? t.items[loot.item] : null, loot.potion))
+            el('p', '', t.won(t.theFoe(loot.region, loot.monster, facesLord(loot)), loot.gold, loot.item ? t.items[loot.item] : null, loot.potion))
           )
         : [el('p', 'dim', t.noWins)])
     )

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { count, settle, today } from '../ui/goals.ts'
-import { equip, newGuild, reclass, reward } from '../ui/rpg.ts'
+import { equip, monsterFor, newGuild, reclass, reward } from '../ui/rpg.ts'
 
 const journal = { a: { entries: [], quests: 1, seen: 0 } }
 const win = (guild: ReturnType<typeof newGuild>, at: number) => {
@@ -53,4 +53,13 @@ test('a boss is no dragon, whatever was drawn for the task', () => {
   const loot = { at: 1, hero: 'a', monster: 'dragon' as const, gold: 1, item: null, potion: false }
   const dragons = (boss: boolean) => count(newGuild(), {}, { ...loot, boss }, 60_000).tally!.dragons
   assert.deepEqual([dragons(false), dragons(true)], [1, 0])
+})
+
+test('a raid pays like any other fight, and its lord is neither a boss of its own nor a dragon', () => {
+  const seed = Array.from({ length: 100 }, (_, i) => `s${i}`).find((one) => monsterFor(one) === 'dragon')!
+  const alone = reward(newGuild(), 'a', seed, 1)
+  const raid = reward(newGuild(), 'a', seed, 1, 1, undefined, 'mine', true)
+  assert.equal(raid.gold, alone.gold)
+  const { tally } = count(raid, journal, raid.log[0]!, 300_000)
+  assert.deepEqual([tally!.bosses, tally!.dragons], [0, 0])
 })

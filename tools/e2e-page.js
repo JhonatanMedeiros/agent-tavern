@@ -23,8 +23,22 @@ async function run() {
     b: [agent('s2', 'codex', 'waiting')],
     c: [agent('s3', 'antigravity', 'done')]
   }
-  // A full guild, with the long names of real life.
-  if (query.has('crowd')) crowd()
+  const projects = {}
+  // A full guild, with the long names of real life. A number asks for a crowd that large, in three projects.
+  if (Number(query.get('crowd'))) clans(Number(query.get('crowd')))
+  else if (query.has('crowd')) crowd()
+  function clans(size) {
+    const states = ['working', 'working', 'done', 'working', 'done', 'working', 'working', 'done', 'working', 'working']
+    const waits = [53, 12, 2]
+    for (let i = 0; i < size; i++) {
+      const id = `clan-${i}`
+      const project = ['Homora', 'Homora', 'Billing API', 'Agent Tavern', 'Homora', 'Billing API'][i % 6]
+      const minutes = waits[i - 3] ?? 1 + (i * 7) % 18
+      const state = waits[i - 3] ? 'waiting' : states[i % states.length]
+      world[id] = [{ ...agent(`m${i}`, ['claude', 'codex'][i % 2], state, `clan-term${i}`), stateStartedAt: now - minutes * 60_000 }]
+      projects[id] = { project, projectId: `p-${project}`, name: ['login', 'invoices', 'docs', 'review-ui', 'checkout'][i % 5] + `-${i}` }
+    }
+  }
   function crowd() {
     const states = ['working', 'working', 'waiting', 'done', 'working', 'waiting', 'done', 'working', 'done', 'working', 'done', 'done']
     states.forEach((state, i) => {
@@ -56,7 +70,7 @@ async function run() {
       async call(method, params) {
         calls.push([method, params])
         if (method === 'workspace.list') {
-          const workspaces = Object.keys(world).map((id) => ({ id, name: `repo-${id}`, status: { state: 'working' } }))
+          const workspaces = Object.keys(world).map((id) => ({ id, name: `repo-${id}`, status: { state: 'working' }, ...projects[id] }))
           return { workspaces, truncated: false }
         }
         if (method === 'agents.list') return { agents: structuredClone(world[params.workspaceId]) }
@@ -102,6 +116,12 @@ async function run() {
       await pick('claude')
       await tab('hero')
     }
+    if (query.get('scene') === 'raid') {
+      await click($('.clan'))
+      await click($('.card.member .pick'))
+      await tab('hero')
+    }
+    if (query.get('scene') === 'camp') await click($('.clan'))
     // Two moments too short to catch by chance.
     if (query.get('scene') === 'walk') $$('.sprite').forEach((sprite) => sprite.classList.add('walk'))
     if (query.get('scene') === 'moved') {
@@ -123,6 +143,7 @@ async function run() {
   }
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
   const seen = (selector) => $(selector)?.checkVisibility() ?? false
+  const seenNode = (node) => node.checkVisibility()
   const visible = () => ['.stage', '.map', '.battle', '.shop'].filter(seen)
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
@@ -287,6 +308,49 @@ async function run() {
     check('and unfolds it', shownCards() === 12)
     await change()
     check('and it stays unfolded', shownCards() === 12)
+
+    for (const id of Object.keys(world)) delete world[id]
+    clans(30)
+    await change()
+    const calls_ = () => $$('.card.call')
+    check('a crowd puts the calls first, longest wait on top', calls_().length === 3 && $$('.cards > *')[1] === calls_()[0] && calls_()[0].textContent.includes('53 min') && calls_()[2].textContent.includes('2 min'))
+    check('and marks how urgent each is', calls_().map((node) => /urgent-(\d)/.exec(node.className)[1]).join() === '3,2,1')
+    const rows = () => $$('.clan')
+    const pick_ = () => click($('.face.help'))
+    check('gathers the rest in clans, folded', rows().length === 3 && rows()[0].textContent.includes('Clan Homora') && !$('.card.member'))
+    await click(rows()[0])
+    check('a clan opens on its first members', $$('.card.member').length === 8 && $('.card.member').textContent.includes('leader'))
+    const row = rows()[0]
+    await change()
+    check('and stays open, with the same buttons', row === rows()[0] && $$('.card.member').length === 8)
+    await click($('.camped'))
+    check('shows the whole camp when asked', $$('.card.member').length > 8 && !$('.camped'))
+    await click(rows()[0])
+    check('and folds again', !$('.card.member'))
+    calls.length = 0
+    await click(calls_()[0].querySelector('.go'))
+    check('answers the most urgent call', calls.some(([method, params]) => method === 'terminal.focus' && params.terminalId === 'clan-term3'))
+    check('counts those outside', $$('.sprite').length === 12 && $('.more').textContent.includes('+18'))
+    check('the leaders in the hall carry their crest', $$('.sprite.leader .crest:not([hidden])').length === 3)
+    await click($('[data-place=map]'))
+    const tokens = $$('.token').length
+    check('the map shows camps, not everyone', tokens >= 6 && tokens <= 12 && $$('.pin .number').filter(seenNode).length === 3)
+    const lit = $$('.pin').find((node) => node.textContent.includes('53 min · signal lit'))
+    check('a call lights a signal on the map', lit?.textContent.includes('Agent Tavern'))
+    await click(lit)
+    check('which leads to the caller', visible().join() === '.battle' && $('.hero-head').textContent.includes('review-ui'))
+    await tab('hall')
+    await click($('[data-place=hall]'))
+    await tab('hero')
+    await tab('hall')
+    await click(rows()[0])
+    await click($('.card.member .pick'))
+    await tab('hero')
+    check('a large clan raids together', $('.battle .banner').textContent.includes('heroes of Clan Homora') && $$('.mate').filter(seenNode).length === 5 && $('.fighter.foe').classList.contains('boss'))
+    await pick_()
+    check('a hero who calls is not on the raid', !$$('.mate').some(seenNode))
+    check('keeps the faces few', $$('.face').length <= 16 && $('.face.selected') !== null)
+    await tab('hall')
   } catch (error) {
     fail(`${error.message} after ${lines.at(-1)}`)
   }

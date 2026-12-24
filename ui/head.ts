@@ -31,13 +31,13 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
   go.onclick = actions.go
   root.append(portrait, text, go)
 
-  function render(hero: Hero | undefined, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number) {
+  function render(hero: Hero | undefined, called: string, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number) {
     if (!hero) return
     const src = `../assets/${hero.heroClass}.webp`
     if (portrait.getAttribute('src') !== src) portrait.src = src
     const progress = level(xpOf(journal[hero.key]))
     const now_ = moodOf(hero.state)
-    name.textContent = hero.name
+    name.textContent = called
     mood.className = `mood ${now_}`
     mood.textContent = `${t.mood[now_]} · ${t.time(now - hero.stateStartedAt)}`
     quest.textContent = quested

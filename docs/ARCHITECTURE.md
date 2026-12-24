@@ -14,7 +14,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
   lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
 - **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
   keep no progress of their own; they draw what the worker sends and ask it for changes.
-- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `world.ts`): pure
+- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `world.ts`): pure
   functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
 
 ## Files
@@ -25,7 +25,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `src/store.ts` | The single writer of storage, size trimming and safety copies |
 | `src/protocol.ts` | Types of the requests and events between worker and screens |
 | `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
-| `ui/{head,battle,map,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
+| `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |
@@ -37,7 +37,8 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 The worker refreshes on `agent.status.changed`, every 10 seconds, and when a screen asks. Only one
 refresh runs at a time, with at most one more waiting.
 
-1. List up to 40 active workspaces and their agents.
+1. List up to 40 active workspaces and their agents. With more, keep those that need someone, then
+   those at work.
 2. `enrol`: give each agent its lasting hero (`ui/roster.ts`).
 3. `record`: follow each hero's task and diary, and report the tasks that just ended.
 4. `reward`, `count`, `settle`: pay victories, missions and achievements.
@@ -69,6 +70,9 @@ screen, and fewer of them when needed.
 
 Views rebuild only when their data changes, and card and sprite elements are reused: replacing a
 button under the pointer loses the click.
+
+Past 12 heroes (`CROWD` in `ui/clans.ts`) the list, the hall and the map gather them in clans. Worker
+and screens use the same functions, so a victory names the region and the raid that were on screen.
 
 Under 766 px everything is one column: the list follows the hall, and a line in it opens the hero's
 page. Under 421 px (the sidebar) the hall is also zoomed in.

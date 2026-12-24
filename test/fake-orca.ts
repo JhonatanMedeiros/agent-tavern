@@ -3,10 +3,12 @@ import activate from '../src/worker.ts'
 export type World = { [workspace: string]: Record<string, unknown>[] }
 
 /** The worker on a pretend Orca with the real storage and message limits. */
-export async function start(world: World, stored: Record<string, unknown> = {}) {
+export async function start(world: World, stored: Record<string, unknown> = {}, rows: Record<string, object> = {}) {
   const handlers: Record<string, (input?: any) => any> = {}
   const posts: number[] = []
   const logs: string[] = []
+  const focused: string[] = []
+  const commands: Record<string, () => unknown> = {}
   // Failures to inject, for the keys that hold the gold.
   const faults = { set: 0, daily: false }
   const hooks: Record<string, (event: unknown) => unknown> = {}
@@ -15,9 +17,10 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
     host: {
       async call(method: string, params: any) {
         if (method === 'workspace.list') {
-          return { workspaces: Object.keys(world).map((id) => ({ id, name: id, status: { state: 'working' } })), truncated: false }
+          return { workspaces: Object.keys(world).map((id) => ({ id, name: id, status: { state: 'working' }, ...rows[id] })), truncated: false }
         }
         if (method === 'agents.list') return { agents: structuredClone(world[params.workspaceId]) }
+        if (method === 'terminal.focus') focused.push(params.terminalId)
         return { focused: true, opened: true }
       }
     },
@@ -39,9 +42,9 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
       handle: (name: string, handler: (input?: any) => any) => (handlers[name] = handler),
       post: (_: string, payload: unknown) => posts.push(size(payload))
     },
-    commands: { register: () => {} },
+    commands: { register: (name: string, handler: () => unknown) => (commands[name] = handler) },
     log: (message: string) => logs.push(message)
   } as never)
   const call = async (name: string, input: unknown = {}) => structuredClone(await handlers[name]!(input))
-  return { call, stored, posts, logs, faults, hooks, state: () => call('tavern.state') }
+  return { call, stored, posts, logs, focused, commands, faults, hooks, state: () => call('tavern.state') }
 }

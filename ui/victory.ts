@@ -3,7 +3,7 @@ import { el, paint } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
-import type { Guild, Loot } from './rpg.ts'
+import { type Guild, type Loot, facesLord } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
 import { type Hall, HALLS, NOBLE_LEVEL, TAVERN_LEVEL, guildLevel, hallArt, hallOf, monsterArt } from './world.ts'
 
@@ -96,11 +96,11 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       return
     }
     const monster = el('img', 'fallen')
-    monster.src = monsterArt(win.loot.region ?? 'forest', win.loot.monster, win.loot.boss)
+    monster.src = monsterArt(win.loot.region ?? 'forest', win.loot.monster, facesLord(win.loot))
     monster.alt = ''
     const text = el('span', 'spoils')
     text.append(
-      el('b', '', `🏆 ${t.beat(win.hero.name, t.theFoe(win.loot.region, win.loot.monster, win.loot.boss))}`),
+      el('b', '', `🏆 ${t.beat(win.hero.name, t.theFoe(win.loot.region, win.loot.monster, facesLord(win.loot)))}`),
       paint(el('span', 'coins'), `+${win.loot.gold} 🪙`)
     )
     if (win.loot.item) text.append(el('span', '', t.found(t.items[win.loot.item])))

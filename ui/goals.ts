@@ -50,8 +50,8 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   const before = tally(guild, journal)
   // A quick reply pays gold and XP but moves no mission or achievement.
   const real = workedMs >= MIN_TASK_MS
-  // A boss is the lord of its region, whatever monster was drawn for the task.
-  const dragon = loot.monster === 'dragon' && !loot.boss
+  // A boss or a raid is against the lord of the region, whatever monster was drawn for the task.
+  const dragon = loot.monster === 'dragon' && !loot.boss && !loot.raid
   const total = {
     wins: before.wins + (guild.tally && real ? 1 : 0),
     bosses: before.bosses + (loot.boss ? 1 : 0),

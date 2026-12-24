@@ -213,6 +213,8 @@ export type Hero = Agent & {
   heroClass: HeroClass
   workspaceId: string
   workspace: string
+  /** Its project, shared by every workspace of the same one. */
+  clan?: { id: string; name: string }
   activity: Activity | null
 }
 

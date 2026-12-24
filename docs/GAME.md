@@ -1,6 +1,6 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts` and `ui/world.ts`. If
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts` and `ui/world.ts`. If
 this page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
@@ -111,7 +111,18 @@ It is night from 18:00 to 06:00.
 | Ruins | 5 |
 | Swamp | 10 |
 
-Each workspace takes a region. Every region has its own arena and its own four monsters.
+Each workspace takes a region; in a crowded guild, each clan does. Every region has its own arena and its own four monsters.
+
+## Clans
+
+The heroes of one project are a clan. Clans show once the guild is **crowded**: more than 12 heroes.
+
+- The **leader** is the member with the most XP.
+- A **call** is a hero who needs you. It turns to a signal fire after 5 minutes and to an alarm after 15.
+- A **raid** is 5 or more members working at once. They face the lord of their region together. The
+  victory pays what it would alone, and does not count as a boss or a dragon.
+
+A crest is picked from the clans present, so it can change when others come and go.
 
 ## Daily missions
 
