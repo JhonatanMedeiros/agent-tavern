@@ -2,6 +2,10 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.19.1
+
+- The noble hall turns to night too.
+
 ## 0.19.0
 
 For guilds of more than 12 agents; with fewer, the screen stays as it was.

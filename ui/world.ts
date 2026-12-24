@@ -30,8 +30,7 @@ export const hallOf = (top: number): Hall => (top < TAVERN_LEVEL ? 'hut' : top <
 export function hallArt(top: number, hour: number): string {
   const name = hallOf(top)
   const hall = name === 'tavern' ? '' : `-${name}`
-  // The noble hall has no picture of its night yet.
-  const night = (hour >= 18 || hour < 6) && hall !== '-noble'
+  const night = hour >= 18 || hour < 6
   return `../assets/tavern${hall}${night ? '-night' : ''}.webp`
 }
 
