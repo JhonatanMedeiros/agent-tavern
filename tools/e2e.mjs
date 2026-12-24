@@ -81,6 +81,9 @@ const jobs = [
   shot('900,1300', 'narrow-yard', 'tab=yard&scene=yard&narrow=340'),
   shot('1100,900', 'noble', 'level=8'),
   shot('1100,900', 'noble-night', 'level=8&scene=night'),
+  // The question goes away after five seconds.
+  shot('1100,900', 'pets', 'tab=shop&scene=yard-pets', '--virtual-time-budget=3000'),
+  shot('900,1300', 'narrow-pets', 'tab=shop&scene=yard-pets&narrow=340', '--virtual-time-budget=3000'),
   // Short budgets, so the banner and the steps are still there when the picture is taken.
   ...['walk', 'victory', 'decor', 'boss', 'night', 'moved'].map((scene) => shot('1100,900', scene, `scene=${scene}`, '--virtual-time-budget=2000'))
 ]

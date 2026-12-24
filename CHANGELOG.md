@@ -2,6 +2,10 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.21.2
+
+- The shop asks before selling something the guild already has, and a double click no longer buys two.
+
 ## 0.21.1
 
 - The diary tells a run of quick requests, shorter than 1 minute, in one line.

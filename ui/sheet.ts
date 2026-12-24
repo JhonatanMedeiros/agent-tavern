@@ -1,6 +1,6 @@
 /** One hero's name, class and past, and apart from them what concerns the whole guild: copies and starting over. */
 import type { Backup, BackupSlot } from '../src/store.ts'
-import { el, paint } from './dom.ts'
+import { el, paint, twice } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
@@ -40,26 +40,6 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   guildBoxes.append(copies, danger)
   let shownCopies = ''
   let shownPast = ''
-
-  /** A button that acts on the second click; the question expires by itself. */
-  function twice(button: HTMLButtonElement, label: string, question: string, act: () => void) {
-    let armed: number | undefined
-    const disarm = () => {
-      clearTimeout(armed)
-      armed = undefined
-      button.textContent = label
-    }
-    button.textContent = label
-    button.onclick = () => {
-      if (armed === undefined) {
-        button.textContent = question
-        armed = window.setTimeout(disarm, 5_000)
-      } else {
-        disarm()
-        act()
-      }
-    }
-  }
 
   let shownKey = ''
   let shownLook = ''

@@ -66,6 +66,7 @@ Skill names differ per class; see `ui/skills.ts`.
 ## Shop
 
 You start with 100 gold. Gear is shared by the guild: a copy can be worn by one hero at a time.
+The shop asks before selling something the guild already has.
 
 | Gear | Slot | Effect | Price |
 | --- | --- | --- | --- |

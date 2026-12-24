@@ -1,6 +1,6 @@
 /** What a hero wears and the guild's backpack, and apart from them the shop. */
 import type { strings } from './i18n.ts'
-import { el, paint } from './dom.ts'
+import { el, paint, twice } from './dom.ts'
 import { type HeroClass, level } from './model.ts'
 import { type DecorId, type Guild, type ItemId, type Slot, DECOR, DECOR_IDS, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
 
@@ -122,11 +122,14 @@ export function shopView(t: Text, actions: ShopActions) {
   const root = el('div', 'box shop')
   let shown = ''
   let section: Section = 'gear'
+  // Items just bought, until the guild says it has them: a double click must not buy a second one.
+  const bought = new Set<ItemId>()
 
   function render(guild: Guild) {
     const signature = JSON.stringify([guild.gold, guild.owned, guild.decor, section])
     if (signature === shown) return
     shown = signature
+    bought.clear()
 
     const tabs = el('div', 'sections')
     for (const name of SECTIONS) {
@@ -148,6 +151,7 @@ export function shopView(t: Text, actions: ShopActions) {
       price.onclick = buy
       card.append(image, el('b', '', name), el('span', 'dim', about), paint(el('small', 'dim'), buy && short > 0 ? t.short(short) : note), price)
       wares.append(card)
+      return price
     }
     if (section === 'decor') {
       for (const id of DECOR_IDS) {
@@ -160,7 +164,13 @@ export function shopView(t: Text, actions: ShopActions) {
       for (const id of ITEM_IDS) {
         if (shelf(id) !== section) continue
         const have = guild.owned[id] ?? 0
-        ware(icon(t, id), t.items[id], effect(t, id), ITEMS[id].price, have ? t.owned(have) : '', () => actions.buy(id))
+        const cost = ITEMS[id].price
+        const price = ware(icon(t, id), t.items[id], effect(t, id), cost, have ? t.owned(have) : '', () => actions.buy(id))
+        const buy = () => {
+          bought.add(id)
+          actions.buy(id)
+        }
+        twice(price, `🪙 ${cost}`, t.another, buy, () => have > 0 || bought.has(id))
       }
     }
     root.replaceChildren(el('h3', '', t.shop), tabs, wares)

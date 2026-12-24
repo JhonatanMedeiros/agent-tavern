@@ -29,6 +29,32 @@ export function paint<T extends HTMLElement>(node: T, text: string): T {
   return node
 }
 
+/**
+ * A button that asks before it acts; the question expires by itself. With `asks` false it acts at once.
+ * The second half of a double click is not an answer.
+ */
+export function twice(button: HTMLButtonElement, label: string, question: string, act: () => void, asks = () => true) {
+  let armed: number | undefined
+  const disarm = () => {
+    clearTimeout(armed)
+    armed = undefined
+    button.classList.remove('asking')
+    paint(button, label)
+  }
+  paint(button, label)
+  button.onclick = (event) => {
+    if (armed !== undefined) {
+      if (event.detail > 1) return
+      disarm()
+      act()
+    } else if (asks()) {
+      button.classList.add('asking')
+      paint(button, question)
+      armed = window.setTimeout(disarm, 5_000)
+    } else act()
+  }
+}
+
 export type Pose = 'help' | 'sleep' | 'attack'
 export const heroArt = (heroClass: string, pose: Pose | null = null) =>
   pose ? `../assets/pose-${heroClass}-${pose}.webp` : `../assets/${heroClass}.webp`

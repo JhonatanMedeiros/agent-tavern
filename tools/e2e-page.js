@@ -1,6 +1,8 @@
 // Runs inside the browser for tools/e2e.mjs: a pretend Orca, the real worker, then the real panel.
 import activate from './src/worker.js'
 import { mount } from './ui/app.js'
+import { shopView } from './ui/bag.js'
+import { strings } from './ui/i18n.js'
 
 const query = new URLSearchParams(location.search)
 
@@ -145,6 +147,12 @@ async function run() {
     if (['map', 'yard'].includes(query.get('tab'))) await click($(`[data-place=${query.get('tab')}]`))
     if (query.get('scene') === 'yard-forge') await click($('.plot'))
     else if (query.get('tab')) await tab(query.get('tab'))
+    if (query.get('scene') === 'yard-pets') {
+      const wolf = () => $$('.ware').find((node) => /wolf|lobo/i.test(node.textContent)).querySelector('.price')
+      await click($('[data-section=pets]'))
+      await click(wolf())
+      await click(wolf())
+    }
     if (query.get('scene') === 'boss') {
       await pick('claude')
       await tab('hero')
@@ -370,6 +378,33 @@ async function run() {
     await click(price('Red rug'))
     check('a decoration appears in the hall', gold() === 180 && $('.stage .decor.rug') !== null)
     check('and is bought only once', price('Red rug').disabled)
+
+    // The shop alone, with gold to spare and an answer that comes late.
+    const orders = []
+    const counter = shopView(strings('en'), { buy: (id) => orders.push(id) })
+    const purse = { gold: 9000, owned: {}, equipped: {}, log: [] }
+    counter.render(purse)
+    document.body.append(counter.root)
+    const buys = (name) => [...counter.root.querySelectorAll('.ware')].find((node) => node.textContent.includes(name)).querySelector('.price')
+    const press = (name, detail = 1) => buys(name).dispatchEvent(new MouseEvent('click', { detail }))
+    for (const [section, name, id] of [['gear', 'Iron sword', 'sword'], ['gear', 'Health potion', 'hp'], ['relics', 'Oath blade', 'oathblade']]) {
+      counter.root.querySelector(`[data-section=${section}]`).click()
+      orders.length = 0
+      for (const detail of [1, 2]) press(name, detail)
+      check(`asks before a second ${id}`, orders.join() === id && buys(name).textContent === 'Buy another?')
+    }
+    counter.root.querySelector('[data-section=pets]').click()
+    orders.length = 0
+    for (const detail of [1, 2, 3]) press('Wolf pup', detail)
+    check('a double click buys one pet', orders.join() === 'wolf' && buys('Wolf pup').textContent === 'Buy another?')
+    counter.render({ ...purse, gold: 8000, owned: { wolf: 1 } })
+    check('the question goes away with the purchase', buys('Wolf pup').textContent.includes('1000'))
+    press('Wolf pup')
+    check('asks before a pet the guild has', orders.length === 1 && buys('Wolf pup').textContent === 'Buy another?')
+    press('Wolf pup')
+    check('and buys it on a yes', orders.join() === 'wolf,wolf')
+    counter.root.remove()
+
     await click($('.news .demo'))
     check('leaves the demo', !$$('.card').length && !$('.decor'))
 
