@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Agent, CLASSES, cast, level, record } from '../ui/model.ts'
+import { type Agent, CLASSES, cast, level, record, xpOf } from '../ui/model.ts'
 
 const agent = (state: Agent['state'], stateStartedAt: number): Agent => ({
   terminalId: 't1',
@@ -36,13 +36,21 @@ test('gives each hero a different class and name while there are enough', () => 
   assert.equal(cast(Array.from({ length: 40 }, (_, i) => `t${i}`)).size, 40)
 })
 
-test('levels up every five quests', () => {
+test('levels up every hundred XP', () => {
   assert.deepEqual(level(0), { level: 1, xp: 0 })
-  assert.deepEqual(level(6), { level: 2, xp: 20 })
+  assert.deepEqual(level(120), { level: 2, xp: 20 })
 })
 
 test('writes one line while the same adventure goes on', () => {
   let journal = record({}, [agent('working', 1)], 1).journal
   journal = record(journal, [agent('working', 2)], 2).journal
   assert.equal(journal.t1!.entries.length, 1)
+})
+
+test('gives XP by the time worked, on top of what old quests gave', () => {
+  const gain = (ms: number) => {
+    const old = { t1: { entries: [{ id: 'a', at: 0, mood: 'adventure' as const, quest: 'Fix the login' }], quests: 5, seen: 0 } }
+    return xpOf(record(old, [agent('done', ms)], ms).journal.t1) - 100
+  }
+  assert.deepEqual([gain(1_000), gain(5 * 60_000), gain(3_600_000)], [4, 20, 60])
 })

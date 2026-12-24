@@ -1,5 +1,5 @@
 /** Where each workspace sits on the island. Pure rules, like model.ts. */
-import { type Journal, hash, level } from './model.ts'
+import { type Journal, hash, level, xpOf } from './model.ts'
 
 // x and y are percentages of assets/worldmap.webp; unlock is the hero level that opens the road.
 export const REGIONS = [
@@ -15,7 +15,7 @@ export type RegionId = Region['id']
 export const TAVERN = { x: 49, y: 56 }
 
 export const guildLevel = (journal: Journal) =>
-  Math.max(1, ...Object.values(journal).map((hero) => level(hero.quests).level))
+  Math.max(1, ...Object.values(journal).map((hero) => level(xpOf(hero)).level))
 
 /** Each workspace keeps its preferred region; a taken one moves on, and they share once all are taken. */
 export function assign(workspaceIds: string[], top: number): Map<string, RegionId> {

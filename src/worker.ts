@@ -8,7 +8,8 @@ import {
   activityOf,
   level,
   moodOf,
-  record
+  record,
+  xpOf
 } from '../ui/model.ts'
 import { cleanName } from '../ui/sheet.ts'
 import { count, settle } from '../ui/goals.ts'
@@ -102,7 +103,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     if (next.changed || adopted.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
     const places = assign(heroes.map((hero) => hero.workspaceId), guildLevel(next.journal))
     for (const quest of next.finished) {
-      const heroLevel = level(next.journal[quest.key]?.quests ?? 0).level
+      const heroLevel = level(xpOf(next.journal[quest.key])).level
       const region = places.get(heroes.find((hero) => hero.key === quest.key)!.workspaceId)
       guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region)
       guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)

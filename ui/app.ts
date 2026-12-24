@@ -19,7 +19,8 @@ import {
   hash,
   level,
   moodOf,
-  record
+  record,
+  xpOf
 } from './model.ts'
 
 const MAX_SPRITES = 12
@@ -250,7 +251,7 @@ export async function mount(root: HTMLElement) {
         move(v, key, mood, slots[mood]++)
       }
 
-      const progress = level(journal[key]?.quests ?? 0)
+      const progress = level(xpOf(journal[key]))
       let c = cardViews.get(key)
       if (!c) cardViews.set(key, (c = newCard(key)))
       c.card.className = key === selected ? 'card selected' : 'card'
@@ -286,7 +287,7 @@ export async function mount(root: HTMLElement) {
     if (tab === 'battle') battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))
     if (tab === 'bag') {
       const hero =
-        who && selected ? { key: selected, name: who.name, quests: journal[selected]?.quests ?? 0, heroClass: who.heroClass } : null
+        who && selected ? { key: selected, name: who.name, xp: xpOf(journal[selected]), heroClass: who.heroClass } : null
       bag.render(guild, hero, agents.map((agent) => agent.key))
     }
 

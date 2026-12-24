@@ -1,6 +1,6 @@
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
 import type { AchievementId, Daily, Tally } from './goals.ts'
-import { type Entry, type HeroClass, hash } from './model.ts'
+import { type Entry, type HeroClass, FULL_TASK_MS, effort, hash } from './model.ts'
 import type { RegionId } from './world.ts'
 import { type Bonus, TIERS } from './skills.ts'
 
@@ -20,9 +20,9 @@ type Item = {
 
 export const ITEMS = {
   sword: { slot: 'weapon', price: 120, attack: 6 },
-  bow: { slot: 'weapon', price: 260, attack: 9 },
-  hammer: { slot: 'weapon', price: 400, attack: 11 },
-  staff: { slot: 'weapon', price: 650, attack: 14 },
+  bow: { slot: 'weapon', price: 350, attack: 9 },
+  hammer: { slot: 'weapon', price: 600, attack: 11 },
+  staff: { slot: 'weapon', price: 1000, attack: 14 },
   boots: { slot: 'feet', price: 90, defense: 3 },
   helmet: { slot: 'head', price: 150, defense: 4 },
   armor: { slot: 'body', price: 220, defense: 6 },
@@ -30,12 +30,12 @@ export const ITEMS = {
   book: { slot: 'book', price: 300, gold: 10 },
   hp: { slot: 'potion', price: 40 },
   // Relics: one per class, the best each can carry.
-  archstaff: { slot: 'weapon', price: 900, attack: 18, only: 'mage', icon: 'staff' },
-  anvil: { slot: 'weapon', price: 900, attack: 14, defense: 6, only: 'smith', icon: 'hammer' },
-  windbow: { slot: 'weapon', price: 900, attack: 16, luck: 5, only: 'ranger', icon: 'bow' },
-  oathblade: { slot: 'weapon', price: 900, attack: 15, defense: 5, only: 'knight', icon: 'sword' },
-  psalter: { slot: 'book', price: 900, defense: 8, gold: 20, only: 'healer', icon: 'book' },
-  signet: { slot: 'ring', price: 900, attack: 6, luck: 15, only: 'rogue', icon: 'ring' }
+  archstaff: { slot: 'weapon', price: 2500, attack: 18, only: 'mage', icon: 'staff' },
+  anvil: { slot: 'weapon', price: 2500, attack: 14, defense: 6, only: 'smith', icon: 'hammer' },
+  windbow: { slot: 'weapon', price: 2500, attack: 16, luck: 5, only: 'ranger', icon: 'bow' },
+  oathblade: { slot: 'weapon', price: 2500, attack: 15, defense: 5, only: 'knight', icon: 'sword' },
+  psalter: { slot: 'book', price: 2500, defense: 8, gold: 20, only: 'healer', icon: 'book' },
+  signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue', icon: 'ring' }
 } satisfies Record<string, Item>
 
 export type ItemId = keyof typeof ITEMS
@@ -52,8 +52,6 @@ const POTION_PERCENT = 50
 const MAX_LOG = 20
 // A task this long faces a boss: double gold and a sure item.
 export const BOSS_MS = 20 * 60_000
-// A victory pays in full after this much work, a quick reply a fifth, a long task up to triple.
-const FULL_PAY_MS = 5 * 60_000
 
 export type Career = { gold: number; bosses: number; dragons: number; workedMs: number }
 export type Gear = Partial<Record<Slot, ItemId>>
@@ -112,15 +110,15 @@ export function fight(elapsedMs: number, power: { attack: number; defense: numbe
   }
 }
 
-export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_PAY_MS, region?: RegionId): Guild {
+export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_TASK_MS, region?: RegionId): Guild {
   const boss = workedMs >= BOSS_MS
   const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
   const potion = (guild.owned.hp ?? 0) > 0
   const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
-  const effort = Math.min(3, Math.max(0.2, workedMs / FULL_PAY_MS))
-  const gold = Math.round((MONSTERS[monster] * percent * effort * (boss ? 2 : 1)) / 100)
-  const lucky = boss || hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, effort)
+  const share = effort(workedMs)
+  const gold = Math.round((MONSTERS[monster] * percent * share * (boss ? 2 : 1)) / 100)
+  const lucky = boss || hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, share)
   const item = lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null
   const owned = { ...guild.owned }
   if (potion) owned.hp = owned.hp! - 1

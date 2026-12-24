@@ -39,7 +39,7 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
     return button
   }
 
-  function render(guild: Guild, hero: { key: string; name: string; quests: number; heroClass: HeroClass } | null, present: string[]) {
+  function render(guild: Guild, hero: { key: string; name: string; xp: number; heroClass: HeroClass } | null, present: string[]) {
     // Rebuilt only on a change, so a refresh never swallows a click.
     const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, hero, present])
     if (signature === shown) return
@@ -47,7 +47,7 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
 
     const gear = el('div', 'box')
     if (hero) {
-      const lv = level(hero.quests).level
+      const lv = level(hero.xp).level
       const power = stats(guild, hero.key, lv)
       const slots = el('div', 'slots')
       for (const name of SLOTS) {

@@ -41,3 +41,10 @@ test('takes off a relic the new class cannot use', () => {
   const guild = { ...newGuild(), equipped: { a: { weapon: 'archstaff' as const, feet: 'boots' as const } } }
   assert.deepEqual(reclass(guild, 'a', 'smith').equipped.a, { feet: 'boots' })
 })
+
+test('does not count a quick reply towards missions or achievements', () => {
+  const paid = reward(newGuild(), 'a', 'seed', 1, 1, 5_000)
+  const guild = count({ ...paid, tally: { wins: 0, bosses: 0, dragons: 0, earned: 0 } }, journal, paid.log.at(-1)!, 5_000)
+  assert.deepEqual([guild.tally!.wins, today(guild, 1).wins, today(guild, 1).heroes.length], [0, 0, 0])
+  assert.ok(guild.tally!.earned > 0)
+})

@@ -17,7 +17,7 @@ export type Mood = 'adventure' | 'help' | 'rest'
 
 export type Entry = { id: string; at: number; mood: Mood; quest: string | null; session?: string | null }
 
-export type Record_ = { entries: Entry[]; quests: number; seen: number }
+export type Record_ = { entries: Entry[]; quests: number; seen: number; xp?: number }
 
 export type Journal = { [heroKey: string]: Record_ }
 
@@ -26,7 +26,17 @@ export type HeroClass = (typeof CLASSES)[number]
 
 export const NAMES = ['Lyra', 'Borin', 'Kael', 'Mira', 'Dorn', 'Sela', 'Theo', 'Nyx', 'Orin', 'Vela', 'Bram', 'Iris']
 
+// Five minutes of work is a full task: 20 XP and a monster's full pay.
+export const FULL_TASK_MS = 5 * 60_000
 export const XP_PER_QUEST = 20
+// Shorter than this is a quick reply: it pays a little but does not count for missions.
+export const MIN_TASK_MS = 60_000
+
+/** How much of a full task this much work is worth: a fifth at least, triple at most. */
+export const effort = (workedMs: number) => Math.min(3, Math.max(0.2, workedMs / FULL_TASK_MS))
+
+/** Records from before XP followed the time worked keep what their quests gave them. */
+export const xpOf = (record: Record_ | undefined) => record?.xp ?? (record?.quests ?? 0) * XP_PER_QUEST
 export const XP_PER_LEVEL = 100
 const MAX_ENTRIES = 30
 const MAX_HEROES = 100
@@ -70,8 +80,7 @@ export function cast(keys: string[]): Map<string, { name: string; heroClass: Her
   return result
 }
 
-export function level(quests: number): { level: number; xp: number } {
-  const total = quests * XP_PER_QUEST
+export function level(total: number): { level: number; xp: number } {
   return { level: 1 + Math.floor(total / XP_PER_LEVEL), xp: total % XP_PER_LEVEL }
 }
 
@@ -109,15 +118,19 @@ export function record(journal: Journal, agents: Agent[], now: number) {
     // Another session taking over the hero does not finish the one before.
     const same = !previous?.session || previous.session === session
     const won = mood === 'rest' && previous !== undefined && previous.mood !== 'rest' && same
+    let xp = xpOf(hero)
     if (won) {
       const start = questStart(hero.entries)!
-      finished.push({ key, seed: `${key}:${start.id}`, workedMs: workedMs(hero.entries, agent.stateStartedAt) })
+      const worked = workedMs(hero.entries, agent.stateStartedAt)
+      xp += Math.round(XP_PER_QUEST * effort(worked))
+      finished.push({ key, seed: `${key}:${start.id}`, workedMs: worked })
     }
     const entry = { id, at: agent.stateStartedAt, mood, quest, session }
     next[key] = {
       entries: [...hero.entries, entry].slice(-MAX_ENTRIES),
       quests: hero.quests + (won ? 1 : 0),
-      seen: now
+      seen: now,
+      xp
     }
     changed = true
   }

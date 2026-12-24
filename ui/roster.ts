@@ -1,5 +1,5 @@
 /** Heroes that last: one per agent in each workspace, whichever session is playing them. Pure rules. */
-import { type Agent, type HeroClass, type Journal, CLASSES, NAMES, cast, keyOf } from './model.ts'
+import { type Agent, type HeroClass, type Journal, CLASSES, NAMES, cast, keyOf, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
 
 const MAX_SESSIONS = 300
@@ -80,7 +80,8 @@ export function adopt(journal: Journal, guild: Guild, heroes: { key: string; ses
       nextJournal[key] = {
         entries: [...(kept?.entries ?? []), ...old.entries].sort((a, b) => a.at - b.at).slice(-MAX_ENTRIES),
         quests: (kept?.quests ?? 0) + old.quests,
-        seen: Math.max(kept?.seen ?? 0, old.seen)
+        seen: Math.max(kept?.seen ?? 0, old.seen),
+        xp: xpOf(kept) + xpOf(old)
       }
       delete nextJournal[session]
     }

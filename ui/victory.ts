@@ -2,7 +2,7 @@
 import { el } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS } from './goals.ts'
 import type { strings } from './i18n.ts'
-import { type Hero, type Journal, level } from './model.ts'
+import { type Hero, type Journal, level, xpOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
 
@@ -38,8 +38,8 @@ export function newWins(
   return after.guild.log.flatMap((loot) => {
     const hero = after.heroes.find((other) => other.key === loot.hero)
     if (!hero || known.has(id(loot))) return []
-    const was = level(before.journal[hero.key]?.quests ?? 0).level
-    const now = level(after.journal[hero.key]?.quests ?? 0).level
+    const was = level(xpOf(before.journal[hero.key])).level
+    const now = level(xpOf(after.journal[hero.key])).level
     const tier = TIERS.findIndex((one) => one.level > was && one.level <= now)
     const skill = tier < 0 ? null : SKILLS[hero.heroClass][tier]!
     return [{ loot, hero, level: now > was ? now : null, skill: skill && `${skill[0]} ${skill[portuguese ? 2 : 1]}` }]

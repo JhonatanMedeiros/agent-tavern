@@ -1,7 +1,7 @@
 /** One hero's page: who they are, what they have done, and the way to start over. */
 import { el } from './dom.ts'
 import type { strings } from './i18n.ts'
-import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level } from './model.ts'
+import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
 
 export type SheetActions = { save(name: string, heroClass: HeroClass): void; reset(): void }
@@ -87,7 +87,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
     }
 
     const record = journal[hero.key]
-    const progress = level(record?.quests ?? 0)
+    const progress = level(xpOf(record))
     const career = guild.careers?.[hero.key]
     const minutes = Math.round((career?.workedMs ?? 0) / 60_000)
     deeds.replaceChildren(

@@ -1,6 +1,6 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
-import { type Hero, type Journal, type HeroClass, level, moodOf, workedMs } from './model.ts'
+import { type Hero, type Journal, type HeroClass, level, moodOf, workedMs, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import type { RegionId } from './world.ts'
 import { type Guild, BOSS_MS, fight, monsterFor, questStart, stats } from './rpg.ts'
@@ -61,7 +61,7 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       foe.box.classList.toggle('boss', boss)
       foe.img.className = `tint-${region}`
       foe.name.textContent = t.foe(region, monster, boss)
-      const hp = fight(Date.now() - start.at, stats(guild, agent.key, level(journal[agent.key]!.quests).level))
+      const hp = fight(Date.now() - start.at, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
       foe.fill.style.width = `${hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
       const doing = agent.state !== 'working' ? t.bubble.help : agent.activity ? t.activity[agent.activity] : t.bubble.adventure
@@ -71,7 +71,7 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       banner.textContent = who ? t.noFight(who.name) : t.empty
     }
     if (who && agent) {
-      const heroLevel = level(journal[agent.key]?.quests ?? 0).level
+      const heroLevel = level(xpOf(journal[agent.key])).level
       const active = skillFor(agent.activity, heroLevel)
       const names = SKILLS[who.heroClass].map(([icon, en, pt]) => `${icon} ${portuguese ? pt : en}`)
       skillsTitle.textContent = t.skillsOf(who.name)

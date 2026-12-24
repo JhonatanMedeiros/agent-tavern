@@ -1,5 +1,5 @@
 /** Daily missions and achievements. Pure rules; the worker settles them after each victory. */
-import { type Journal, level } from './model.ts'
+import { type Journal, MIN_TASK_MS, level, xpOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 
 export type Tally = { wins: number; bosses: number; dragons: number; earned: number }
@@ -48,14 +48,16 @@ export function tally(guild: Guild, journal: Journal): Tally {
 /** Counts one victory. `journal` already includes it. */
 export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: number): Guild {
   const before = tally(guild, journal)
+  // A quick reply pays gold and XP but moves no mission or achievement.
+  const real = workedMs >= MIN_TASK_MS
   const total = {
-    wins: before.wins + (guild.tally ? 1 : 0),
+    wins: before.wins + (guild.tally && real ? 1 : 0),
     bosses: before.bosses + (loot.boss ? 1 : 0),
-    dragons: before.dragons + (loot.monster === 'dragon' ? 1 : 0),
+    dragons: before.dragons + (loot.monster === 'dragon' && real ? 1 : 0),
     earned: before.earned + loot.gold
   }
   const day = today(guild, loot.at)
-  const heroes = day.heroes.includes(loot.hero) ? day.heroes : [...day.heroes, loot.hero]
+  const heroes = !real || day.heroes.includes(loot.hero) ? day.heroes : [...day.heroes, loot.hero]
   const past = guild.careers?.[loot.hero] ?? { gold: 0, bosses: 0, dragons: 0, workedMs: 0 }
   const career = {
     gold: past.gold + loot.gold,
@@ -64,7 +66,7 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
     workedMs: past.workedMs + workedMs
   }
   const careers = { ...guild.careers, [loot.hero]: career }
-  return { ...guild, careers, tally: total, daily: { ...day, wins: day.wins + 1, workedMs: day.workedMs + workedMs, heroes } }
+  return { ...guild, careers, tally: total, daily: { ...day, wins: day.wins + (real ? 1 : 0), workedMs: day.workedMs + workedMs, heroes } }
 }
 
 /** Pays, once each, the missions and achievements that are now met. */
@@ -73,7 +75,7 @@ export function settle(guild: Guild, journal: Journal, now: number): Guild {
   const total = tally(guild, journal)
   const feats: Feats = {
     tally: total,
-    top: Math.max(1, ...Object.values(journal).map((hero) => level(hero.quests).level)),
+    top: Math.max(1, ...Object.values(journal).map((hero) => level(xpOf(hero)).level)),
     heroes: Object.values(journal).filter((hero) => hero.quests > 0).length,
     items: Object.values(guild.owned).filter((copies) => copies! > 0).length
   }
