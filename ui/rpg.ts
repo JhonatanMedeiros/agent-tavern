@@ -15,7 +15,6 @@ type Item = {
   luck?: number
   gold?: number
   only?: HeroClass
-  icon?: string
 }
 
 export const ITEMS = {
@@ -30,17 +29,23 @@ export const ITEMS = {
   book: { slot: 'book', price: 300, gold: 10 },
   hp: { slot: 'potion', price: 40 },
   // Relics: one per class, the best each can carry.
-  archstaff: { slot: 'weapon', price: 2500, attack: 18, only: 'mage', icon: 'staff' },
-  anvil: { slot: 'weapon', price: 2500, attack: 14, defense: 6, only: 'smith', icon: 'hammer' },
-  windbow: { slot: 'weapon', price: 2500, attack: 16, luck: 5, only: 'ranger', icon: 'bow' },
-  oathblade: { slot: 'weapon', price: 2500, attack: 15, defense: 5, only: 'knight', icon: 'sword' },
-  psalter: { slot: 'book', price: 2500, defense: 8, gold: 20, only: 'healer', icon: 'book' },
-  signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue', icon: 'ring' }
+  archstaff: { slot: 'weapon', price: 2500, attack: 18, only: 'mage' },
+  anvil: { slot: 'weapon', price: 2500, attack: 14, defense: 6, only: 'smith' },
+  windbow: { slot: 'weapon', price: 2500, attack: 16, luck: 5, only: 'ranger' },
+  oathblade: { slot: 'weapon', price: 2500, attack: 15, defense: 5, only: 'knight' },
+  psalter: { slot: 'book', price: 2500, defense: 8, gold: 20, only: 'healer' },
+  signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue' }
 } satisfies Record<string, Item>
 
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id)
+
+// Things for the tavern itself: bought once, shown from then on, no effect on fights.
+export const DECOR = { rug: 200, plant: 150, trophy: 500, armor: 800, aquarium: 1200, dog: 1500 }
+export type DecorId = keyof typeof DECOR
+export const DECOR_IDS = Object.keys(DECOR) as DecorId[]
+export const isDecor = (id: unknown): id is DecorId => typeof id === 'string' && Object.hasOwn(DECOR, id)
 
 export const MONSTERS = { slime: 20, goblin: 25, golem: 35, dragon: 60 }
 export type MonsterId = keyof typeof MONSTERS
@@ -75,6 +80,7 @@ export type Guild = {
   daily?: Daily
   done?: AchievementId[]
   careers?: { [heroKey: string]: Career }
+  decor?: DecorId[]
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
@@ -125,6 +131,11 @@ export function buy(guild: Guild, id: ItemId): Guild | null {
   const { price } = ITEMS[id]
   if (guild.gold < price) return null
   return { ...guild, gold: guild.gold - price, owned: { ...guild.owned, [id]: (guild.owned[id] ?? 0) + 1 } }
+}
+
+export function furnish(guild: Guild, id: DecorId): Guild | null {
+  if (guild.gold < DECOR[id] || guild.decor?.includes(id)) return null
+  return { ...guild, gold: guild.gold - DECOR[id], decor: [...(guild.decor ?? []), id] }
 }
 
 /** Copies in the backpack: those not worn by any hero still around. */

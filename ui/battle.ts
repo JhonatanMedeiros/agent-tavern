@@ -2,7 +2,7 @@ import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf, openQuest, workedSoFar, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
-import type { RegionId } from './world.ts'
+import { type RegionId, monsterArt } from './world.ts'
 import { type Guild, BOSS_MS, fight, monsterFor, stats } from './rpg.ts'
 
 export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
@@ -54,11 +54,10 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     }
     if (fighting) {
       const monster = monsterFor(`${agent.key}:${quest.id}`)
-      const src = `../assets/monster-${monster}.webp`
+      const src = monsterArt(region, monster)
       if (foe.img.getAttribute('src') !== src) foe.img.src = src
       const boss = workedSoFar(quest, Date.now()) >= BOSS_MS
       foe.box.classList.toggle('boss', boss)
-      foe.img.className = `tint-${region}`
       foe.name.textContent = t.foe(region, monster, boss)
       const hp = fight(Date.now() - quest.startedAt, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
       foe.fill.style.width = `${hp.monster}%`

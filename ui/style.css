@@ -136,13 +136,10 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .flip > .still, .flip > .legs { scale: -1 1; }
 @keyframes stride { to { transform: translateX(-100%); } }
 
-/* The same four drawings, recoloured for each region. */
-.tint-mine { filter: hue-rotate(150deg) saturate(.8) drop-shadow(0 4px 3px #000a) !important; }
-.tint-tower { filter: hue-rotate(230deg) drop-shadow(0 0 6px #b08cff) !important; }
-.tint-ruins { filter: sepia(.7) saturate(.7) drop-shadow(0 4px 3px #000a) !important; }
-.tint-swamp { filter: hue-rotate(50deg) brightness(.75) drop-shadow(0 4px 3px #000a) !important; }
 .fighter.foe.boss { height: 42%; }
-.relic { filter: hue-rotate(-20deg) drop-shadow(0 0 4px #ffd24a); }
+.relic { filter: drop-shadow(0 0 4px #ffd24a); }
+.decor { position: absolute; translate: -50% -100%; pointer-events: none; filter: drop-shadow(0 3px 2px #0008); }
+.decor.rug { translate: -50% -50%; filter: brightness(.85); }
 .goal { display: flex; flex-direction: column; }
 .goal.done > b { color: #9be28f; }
 .goal.locked { opacity: .55; }

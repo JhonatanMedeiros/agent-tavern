@@ -16,7 +16,7 @@ import { count, settle } from '../ui/goals.ts'
 import { assign, guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { BACKUP_SLOTS, openStore } from './store.ts'
-import { type Guild, SLOTS, buy, equip, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
+import { type Guild, SLOTS, buy, equip, furnish, isDecor, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
 
 // Orca refuses a message over 256 KiB.
 const MAX_MESSAGE_BYTES = 200 * 1024
@@ -231,7 +231,7 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => {
-    const bought = isItem(item) ? buy(store.data.guild, item) : null
+    const bought = isItem(item) ? buy(store.data.guild, item) : isDecor(item) ? furnish(store.data.guild, item) : null
     return change(bought && settle(bought, store.data.journal, Date.now()))
   })
   orca.panels.handle('tavern.equip', async ({ key, item }) => {

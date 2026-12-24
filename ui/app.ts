@@ -9,8 +9,8 @@ import { newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { sheetView } from './sheet.ts'
 import { assign, guildLevel } from './world.ts'
-import { type Guild, buy, equip, newGuild, reclass, unequip } from './rpg.ts'
-import { SPOTS } from './spots.ts'
+import { type DecorId, type Guild, DECOR_IDS, buy, equip, furnish, isDecor, newGuild, reclass, unequip } from './rpg.ts'
+import { DECOR_SPOTS, SPOTS } from './spots.ts'
 import {
   type Hero,
   type Journal,
@@ -78,7 +78,11 @@ export async function mount(root: HTMLElement) {
   const portuguese = orca.locale.toLowerCase().startsWith('pt')
   const battle = battleView(t, portuguese)
   const bag = bagView(t, {
-    buy: (item) => void trade(() => orca.plugin.request('tavern.buy', { item }), (g) => buy(g, item)),
+    buy: (item) =>
+      void trade(
+        () => orca.plugin.request('tavern.buy', { item }),
+        (g) => (isDecor(item) ? furnish(g, item) : buy(g, item))
+      ),
     equip: (item) =>
       void trade(
         () => orca.plugin.request('tavern.equip', { key: selected!, item }),
@@ -203,6 +207,27 @@ export async function mount(root: HTMLElement) {
     return { card, img, name, mood, what, quest, where, fill }
   }
 
+  const decorations = new Map<DecorId, HTMLImageElement>()
+  function decorate() {
+    for (const id of DECOR_IDS) {
+      const placed = decorations.get(id)
+      if (!guild.decor?.includes(id)) {
+        placed?.remove()
+        decorations.delete(id)
+      } else if (!placed) {
+        const [x, y, width] = DECOR_SPOTS[id]
+        const img = el('img', `decor ${id}`)
+        img.src = `../assets/decor-${id}.webp`
+        img.alt = ''
+        Object.assign(img.style, { left: `${x}%`, top: `${y}%`, width: `${width}%` })
+        // Heroes pass in front or behind by where their feet are; all walk over the rug.
+        img.style.zIndex = id === 'rug' ? '0' : String(Math.round(y))
+        decorations.set(id, img)
+        stage.append(img)
+      }
+    }
+  }
+
   function move(v: View, key: string, mood: Mood, slot: number) {
     const spots = SPOTS[mood]
     // Working heroes wander; the others stay where you can find them.
@@ -229,6 +254,7 @@ export async function mount(root: HTMLElement) {
       }
     }
 
+    decorate()
     const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
     const slots: Record<Mood, number> = { adventure: 0, help: 0, rest: 0 }
     for (const [key, v] of cardViews) {

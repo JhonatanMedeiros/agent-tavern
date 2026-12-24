@@ -12,7 +12,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 - Skills: each class learns a new one at levels 2, 4 and 8, each with a bonus.
 - Each region breeds its own monsters; a task of 20 minutes or more faces a boss, for double gold and a sure item.
 - Board tab: three daily missions and ten achievements, each paying gold once.
-- A relic for each class.
+- A relic for each class, and six decorations to buy for the tavern.
 - Hero tab: rename a hero, pick the class, see deeds and history, or erase all progress.
 - Safety copies: the start of each day, and whatever was there before erasing or restoring, can be brought back.
 - Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.

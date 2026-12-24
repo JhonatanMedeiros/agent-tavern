@@ -62,6 +62,28 @@ def keyed(sheet):
     return image
 
 
+def keyed_close(sheet, reach=100):
+    """For art with purple of its own: only what is near pure magenta is background, and only the
+    pixels touching it are cleared of its tinge."""
+    image = Image.open(source / sheet).convert('RGBA')
+    pixels = image.load()
+    width, height = image.size
+    gone = set()
+    for y in range(height):
+        for x in range(width):
+            r, g, b, _ = pixels[x, y]
+            if (255 - r) ** 2 + g ** 2 + (255 - b) ** 2 < reach ** 2:
+                pixels[x, y] = (0, 0, 0, 0)
+                gone.add((x, y))
+    near = {(x + dx, y + dy) for x, y in gone for dx in range(-2, 3) for dy in range(-2, 3)} - gone
+    for x, y in near:
+        if 0 <= x < width and 0 <= y < height:
+            r, g, b, _ = pixels[x, y]
+            if min(r, b) - g > 60 and abs(r - b) < 60:
+                pixels[x, y] = (g, g, g, 120)
+    return image
+
+
 def blobs(alpha):
     """The separate shapes of a picture, as lists of pixels."""
     width, height = alpha.size
@@ -84,15 +106,48 @@ def blobs(alpha):
     return found
 
 
+def separate(image, count):
+    """The `count` figures of a row, left to right, each with its loose bits."""
+    shapes = sorted(blobs(image.getchannel('A')), key=len, reverse=True)
+    middle = lambda shape: sum(x for x, _ in shape) / len(shape)
+    bodies = sorted(shapes[:count], key=middle)
+    for loose in shapes[count:]:
+        if len(loose) > 40:
+            min(bodies, key=lambda body: abs(middle(body) - middle(loose))).extend(loose)
+    return bodies
+
+
+def lifted(image, shape):
+    """One shape alone on a transparent picture of its own size."""
+    pixels = image.load()
+    left, top = min(x for x, _ in shape), min(y for _, y in shape)
+    result = Image.new('RGBA', (max(x for x, _ in shape) - left + 1, max(y for _, y in shape) - top + 1))
+    out = result.load()
+    for x, y in shape:
+        out[x - left, y - top] = pixels[x, y]
+    return result
+
+
+def grid(sheet, names, size, columns=3, rows=2):
+    """Figures laid out in a grid; each shape belongs to the cell its middle is in."""
+    image = keyed(sheet)
+    cells = [[] for _ in names]
+    for shape in blobs(image.getchannel('A')):
+        if len(shape) > 40:
+            x = sum(x for x, _ in shape) / len(shape)
+            y = sum(y for _, y in shape) / len(shape)
+            cells[int(y * rows / image.height) * columns + int(x * columns / image.width)].extend(shape)
+    for name, cell in zip(names, cells):
+        assert cell, f'{sheet}: nothing for {name}'
+        figure = lifted(image, cell)
+        figure.thumbnail((size, size), Image.LANCZOS)
+        figure.save(target / f'{name}.webp', quality=90)
+
+
 def frames(sheet):
     """Four walking poses. Their boxes can overlap, so they are told apart by shape, not by column."""
     image = keyed(sheet)
-    shapes = sorted(blobs(image.getchannel('A')), key=len, reverse=True)
-    middle = lambda shape: sum(x for x, _ in shape) / len(shape)
-    bodies = sorted(shapes[:4], key=middle)
-    for loose in shapes[4:]:
-        if len(loose) > 40:
-            min(bodies, key=lambda body: abs(middle(body) - middle(loose))).extend(loose)
+    bodies = separate(image, 4)
     pixels = image.load()
     result = []
     for body in bodies:
@@ -143,3 +198,14 @@ if (source / 'items.png').exists():
 for name, output in [('worldmap', 'worldmap')] + [(f'battle_{r}', f'battle-{r}') for r in ('forest', 'mine', 'tower', 'ruins', 'swamp')]:
     if (source / f'{name}.png').exists():
         Image.open(source / f'{name}.png').convert('RGB').save(target / f'{output}.webp', quality=86)
+for region in ('mine', 'tower', 'ruins', 'swamp'):
+    if (source / f'monsters_{region}.png').exists():
+        sheet = (keyed_close if region == 'tower' else keyed)(f'monsters_{region}.png')
+        for name, body in zip(('slime', 'goblin', 'golem', 'dragon'), separate(sheet, 4)):
+            monster = lifted(sheet, body)
+            monster.thumbnail((240, 320), Image.LANCZOS)
+            monster.save(target / f'monster-{region}-{name}.webp', quality=90)
+if (source / 'relics.png').exists():
+    grid('relics.png', [f'item-{name}' for name in 'archstaff anvil windbow oathblade psalter signet'.split()], 96)
+if (source / 'decor.png').exists():
+    grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy armor aquarium dog'.split()], 260)

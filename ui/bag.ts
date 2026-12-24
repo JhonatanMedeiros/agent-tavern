@@ -1,18 +1,18 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
 import { type HeroClass, level } from './model.ts'
-import { type Guild, type ItemId, type Slot, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
+import { type DecorId, type Guild, type ItemId, type Slot, DECOR, DECOR_IDS, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
 
-export type BagActions = { buy(item: ItemId): void; equip(item: ItemId): void; unequip(slot: Slot): void }
+export type BagActions = { buy(item: ItemId | DecorId): void; equip(item: ItemId): void; unequip(slot: Slot): void }
 
 export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
   const root = el('div', 'bag')
   let shown = ''
 
   const icon = (id: ItemId) => {
-    const item = ITEMS[id] as { icon?: string; only?: string }
+    const item = ITEMS[id] as { only?: string }
     const img = el('img', item.only ? 'relic' : '')
-    img.src = `../assets/item-${item.icon ?? id}.webp`
+    img.src = `../assets/item-${id}.webp`
     img.alt = t.items[id]
     return img
   }
@@ -41,7 +41,7 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
 
   function render(guild: Guild, hero: { key: string; name: string; xp: number; heroClass: HeroClass } | null, present: string[]) {
     // Rebuilt only on a change, so a refresh never swallows a click.
-    const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, hero, present])
+    const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, guild.decor, hero, present])
     if (signature === shown) return
     shown = signature
 
@@ -86,7 +86,24 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
       shop.append(ware)
     }
 
-    root.replaceChildren(gear, pack, shop)
+    const tavern = el('div', 'box')
+    tavern.append(el('b', '', t.decorTitle))
+    for (const id of DECOR_IDS) {
+      const ware = el('div', 'ware')
+      const img = el('img')
+      img.src = `../assets/decor-${id}.webp`
+      img.alt = ''
+      const text = el('span', 'info')
+      text.append(el('b', '', t.decor[id]))
+      const placed = !!guild.decor?.includes(id)
+      const price = el('button', 'price', placed ? t.inTavern : `🪙 ${DECOR[id]}`)
+      price.disabled = placed || guild.gold < DECOR[id]
+      price.onclick = () => actions.buy(id)
+      ware.append(img, text, price)
+      tavern.append(ware)
+    }
+
+    root.replaceChildren(gear, pack, shop, tavern)
   }
 
   return { root, render }

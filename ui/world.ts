@@ -14,6 +14,10 @@ export type Region = (typeof REGIONS)[number]
 export type RegionId = Region['id']
 export const TAVERN = { x: 49, y: 56 }
 
+/** The forest has the first drawings; every other region has its own breed. */
+export const monsterArt = (region: RegionId, monster: string) =>
+  `../assets/monster-${region === 'forest' ? '' : `${region}-`}${monster}.webp`
+
 export const guildLevel = (journal: Journal) =>
   Math.max(1, ...Object.values(journal).map((hero) => level(xpOf(hero)).level))
 

@@ -1,5 +1,5 @@
 import type { HeroClass, TavernState } from '../ui/model.ts'
-import type { ItemId, Slot } from '../ui/rpg.ts'
+import type { DecorId, ItemId, Slot } from '../ui/rpg.ts'
 import type { BackupSlot } from './store.ts'
 
 declare module 'orca' {
@@ -10,7 +10,7 @@ declare module 'orca' {
     'tavern.reset': { input: Record<string, never>; output: { done: boolean } }
     'tavern.restore': { input: { slot: BackupSlot }; output: { done: boolean } }
     'tavern.sound': { input: { on: boolean }; output: { done: boolean } }
-    'tavern.buy': { input: { item: ItemId }; output: { done: boolean } }
+    'tavern.buy': { input: { item: ItemId | DecorId }; output: { done: boolean } }
     'tavern.equip': { input: { key: string; item: ItemId }; output: { done: boolean } }
     'tavern.unequip': { input: { key: string; slot: Slot }; output: { done: boolean } }
   }

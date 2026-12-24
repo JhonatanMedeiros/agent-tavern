@@ -23,6 +23,11 @@ async function run() {
     c: [agent('s3', 'antigravity', 'done')]
   }
   const stored = {}
+  // For a picture of the furnished hall; the worker reads it as progress from an older version.
+  if (query.get('scene') === 'decor') {
+    const decor = ['rug', 'plant', 'trophy', 'armor', 'aquarium', 'dog']
+    stored.guild = { gold: 100, owned: {}, equipped: {}, log: [], decor }
+  }
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -204,8 +209,11 @@ async function run() {
     await tab('bag')
     await click(price('Iron sword'))
     check('the demo shop spends demo gold', gold() === 380)
+    await click(price('Red rug'))
+    check('a decoration appears in the hall', gold() === 180 && $('.stage .decor.rug') !== null)
+    check('and is bought only once', price('Red rug').disabled)
     await click($$('.side > button.demo')[1])
-    check('leaves the demo', !$$('.card').length)
+    check('leaves the demo', !$$('.card').length && !$('.decor'))
   } catch (error) {
     fail(`${error.message} after ${lines.at(-1)}`)
   }

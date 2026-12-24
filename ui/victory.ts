@@ -5,6 +5,7 @@ import type { strings } from './i18n.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
+import { monsterArt } from './world.ts'
 
 const SHOW_MS = 4_000
 const MAX_WAITING = 6
@@ -70,8 +71,8 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       setTimeout(next, SHOW_MS)
       return
     }
-    const monster = el('img', `fallen tint-${win.loot.region ?? 'forest'}`)
-    monster.src = `../assets/monster-${win.loot.monster}.webp`
+    const monster = el('img', 'fallen')
+    monster.src = monsterArt(win.loot.region ?? 'forest', win.loot.monster)
     monster.alt = ''
     const text = el('span', 'spoils')
     text.append(
