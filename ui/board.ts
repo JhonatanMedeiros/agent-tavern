@@ -1,5 +1,5 @@
 import { el, paint } from './dom.ts'
-import { ACHIEVEMENTS, MISSIONS, featsOf, today } from './goals.ts'
+import { ACHIEVEMENTS, MISSIONS, featsOf, missionGold, today } from './goals.ts'
 import type { strings } from './i18n.ts'
 import type { Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
@@ -21,7 +21,7 @@ export function boardView(t: ReturnType<typeof strings>) {
   function render(guild: Guild, journal: Journal) {
     const day = today(guild, Date.now())
     const feats = featsOf(guild, journal)
-    const signature = JSON.stringify([day, guild.done, feats])
+    const signature = JSON.stringify([day, guild.done, feats, guild.works])
     if (signature === shown) return
     shown = signature
 
@@ -30,7 +30,8 @@ export function boardView(t: ReturnType<typeof strings>) {
     for (const mission of MISSIONS) {
       const value = Math.min(mission.target, mission.value(day))
       const done = day.claimed.includes(mission.id)
-      const note = done ? `✓ +${mission.gold} 🪙` : `${value}/${mission.target} · ${mission.gold} 🪙`
+      const gold = missionGold(guild, mission.gold)
+      const note = done ? `✓ +${gold} 🪙` : `${value}/${mission.target} · ${gold} 🪙`
       missions.append(progress(t.missions[mission.id], note, value / mission.target, done))
     }
 

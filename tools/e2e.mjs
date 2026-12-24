@@ -74,6 +74,11 @@ const jobs = [
   shot('1100,1300', 'away', 'scene=away'),
   shot('900,1300', 'narrow-away', 'scene=away&narrow=340'),
   shot('1100,900', 'doors', 'scene=doors'),
+  shot('1100,1000', 'yard', 'tab=yard&scene=yard'),
+  shot('1100,1000', 'yard-forge', 'tab=yard&scene=yard-forge'),
+  shot('1100,1000', 'yard-night', 'tab=yard&scene=yard-night'),
+  shot('1100,1000', 'yard-full', 'tab=yard&scene=yard-full'),
+  shot('900,1300', 'narrow-yard', 'tab=yard&scene=yard&narrow=340'),
   shot('1100,900', 'noble', 'level=8'),
   shot('1100,900', 'noble-night', 'level=8&scene=night'),
   // Short budgets, so the banner and the steps are still there when the picture is taken.

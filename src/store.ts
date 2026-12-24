@@ -67,7 +67,9 @@ const untouched = ({ journal, guild }: Save) =>
   Object.values(journal).every((hero) => !hero.quests && !hero.xp) &&
   guild.gold === newGuild().gold &&
   !Object.keys(guild.owned).length &&
-  !guild.decor?.length
+  !guild.decor?.length &&
+  !guild.works &&
+  !guild.building
 
 const summary = (slot: BackupSlot, { at, save }: Stored): Backup => ({
   slot,

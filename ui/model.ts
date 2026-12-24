@@ -133,8 +133,9 @@ export const workedSoFar = (quest: Quest, end: number) =>
 
 /**
  * Follows each hero's task and writes its diary. `changed` says whether the journal needs saving.
+ * `xpPercent` is what the library adds.
  */
-export function record(journal: Journal, agents: Agent[], now: number) {
+export function record(journal: Journal, agents: Agent[], now: number, xpPercent = 0) {
   // Quests that ended in this pass, each with the name of the monster it fought.
   const finished: { key: string; seed: string; workedMs: number }[] = []
   const next: Journal = { ...journal }
@@ -164,7 +165,7 @@ export function record(journal: Journal, agents: Agent[], now: number) {
       if (open) {
         const worked = workedSoFar(open, at)
         quests += 1
-        xp += Math.round(XP_PER_QUEST * effort(worked))
+        xp += Math.round((XP_PER_QUEST * effort(worked) * (100 + xpPercent)) / 100)
         finished.push({ key, seed: `${key}:${open.id}`, workedMs: worked })
       }
       open = null

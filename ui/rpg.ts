@@ -3,6 +3,7 @@ import type { AchievementId, Daily, Tally } from './goals.ts'
 import { type HeroClass, FULL_TASK_MS, MIN_TASK_MS, effort, hash } from './model.ts'
 import type { RegionId } from './world.ts'
 import { type Bonus, TIERS } from './skills.ts'
+import { type Building, type Built, type WorkId, effectOf } from './works.ts'
 
 export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book', 'pet'] as const
 export type Slot = (typeof SLOTS)[number]
@@ -35,7 +36,7 @@ export const ITEMS = {
   oathblade: { slot: 'weapon', price: 2500, attack: 15, defense: 5, only: 'knight' },
   psalter: { slot: 'book', price: 2500, defense: 8, gold: 20, only: 'healer' },
   signet: { slot: 'ring', price: 2500, attack: 6, luck: 15, only: 'rogue' },
-  // Companions: they follow whoever has them and do not change a fight.
+  // Companions: they follow whoever has them, and bring luck once the guild has a stable.
   rabbit: { slot: 'pet', price: 400 },
   cat: { slot: 'pet', price: 500 },
   owl: { slot: 'pet', price: 600 },
@@ -93,6 +94,12 @@ export type Guild = {
   done?: AchievementId[]
   careers?: { [heroKey: string]: Career }
   decor?: DecorId[]
+  /** The level of each building in the yard, the work under way, and those finished. */
+  works?: Partial<Record<WorkId, number>>
+  building?: Building
+  built?: Built[]
+  /** The last day the garden gave its potions. */
+  brewed?: string
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
@@ -109,6 +116,7 @@ export function stats(guild: Guild, hero: string, heroLevel: number) {
     total.luck += item.luck ?? 0
     total.gold += item.gold ?? 0
   }
+  if (guild.equipped[hero]?.pet) total.luck += effectOf(guild, 'stable')
   return total
 }
 
@@ -127,7 +135,7 @@ export function reward(guild: Guild, hero: string, seed: string, at: number, her
   const monster = monsterFor(seed)
   // A potion is not spent on a quick reply, which pays too little to be worth it.
   const potion = workedMs >= MIN_TASK_MS && (guild.owned.hp ?? 0) > 0
-  const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
+  const percent = 100 + power.gold + effectOf(guild, 'forge') + (potion ? POTION_PERCENT : 0)
   const share = effort(workedMs)
   const gold = Math.round((MONSTERS[monster] * percent * share * (boss ? 2 : 1)) / 100)
   const lucky = boss || hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, share)

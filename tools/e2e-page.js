@@ -61,7 +61,16 @@ async function run() {
   }
   // A task long enough to meet the lord of the region.
   if (query.get('scene') === 'boss') world.a[0].stateStartedAt = now - 25 * 60_000
-  if (query.get('scene') === 'night') Date.prototype.getHours = () => 22
+  if (query.get('scene')?.startsWith('yard')) {
+    const all = query.get('scene') === 'yard-full'
+    const works = all ? { forge: 3, library: 3, stable: 3, garden: 3, bell: 3 } : { forge: 2, library: 1, stable: 1 }
+    stored.save = {
+      journal: {}, roster: { heroes: {}, sessions: {} },
+      guild: { gold: 6186, owned: {}, equipped: {}, log: [], works, ...(all ? {} : { building: { id: 'stable', wins: 7 } }) }
+    }
+  }
+  if (query.get('scene') === 'yard-full') Date.prototype.getHours = () => 12
+  if (query.get('scene')?.endsWith('night')) Date.prototype.getHours = () => 22
   if (query.get('scene') === 'away') {
     const loot = (hero, minutes, rest) => ({ at: now - minutes * 60_000, hero, monster: 'golem', gold: 62, item: null, potion: false, region: 'tower', workedMs: 48 * 60_000, ...rest })
     const done = (minutes, quest) => ({ id: `done:${minutes}`, at: now - minutes * 60_000 - 5_000, mood: 'rest', quest })
@@ -133,7 +142,8 @@ async function run() {
   const tab = (name) => click($(`[data-tab=${name}]`))
 
   if (!query.has('run')) {
-    if (query.get('tab') === 'map') await click($('[data-place=map]'))
+    if (['map', 'yard'].includes(query.get('tab'))) await click($(`[data-place=${query.get('tab')}]`))
+    if (query.get('scene') === 'yard-forge') await click($('.plot'))
     else if (query.get('tab')) await tab(query.get('tab'))
     if (query.get('scene') === 'boss') {
       await pick('claude')
@@ -167,7 +177,7 @@ async function run() {
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
   const seen = (selector) => $(selector)?.checkVisibility() ?? false
   const seenNode = (node) => node.checkVisibility()
-  const visible = () => ['.stage', '.map', '.battle', '.shop'].filter(seen)
+  const visible = () => ['.stage', '.yard', '.map', '.battle', '.shop'].filter(seen)
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
   const change = async () => {
@@ -263,6 +273,17 @@ async function run() {
     await change()
     check('a refresh keeps its lines', line === $('.line'))
     await told('all')
+    await tab('settings')
+    await tab('hall')
+    await click($('[data-place=yard]'))
+    check('the yard has five plots, all free', visible().join() === '.yard' && $$('.plot.free').length === 5 && seen('.work') && !seen('.hero-head'))
+    await click($$('.plot')[1])
+    check('no building covers a name', Math.min(...$$('.yard .label').map((node) => getComputedStyle(node).zIndex)) > Math.max(...$$('.plot').map((node) => getComputedStyle(node).zIndex)))
+    check('a plot tells what it would give', $('.work').textContent.includes('Library') && $('.work').textContent.includes('+5% XP') && $('.work .price').disabled)
+    const plot = $$('.plot')[1]
+    await change()
+    check('and stays chosen after a refresh', plot === $$('.plot')[1] && plot.classList.contains('selected'))
+    await click($('[data-place=hall]'))
     await tab('settings')
     const speaker = () => $$('.page .demo').find((node) => /[🔊🔇]/u.test(node.textContent))
     await click(speaker())

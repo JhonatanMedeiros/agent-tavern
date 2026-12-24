@@ -91,8 +91,8 @@ Relics cost 2500 each and only one class can wear each:
 | Holy psalter | Healer | +8 defense, +20% gold |
 | Shadow signet | Rogue | +6 attack, +15 luck |
 
-Pets fill a slot of their own and follow the hero who has them. They do not affect fights or the
-Collector achievement: courier rabbit (400), tavern cat (500), wise owl (600), clever fox (800), wolf
+Pets fill a slot of their own and follow the hero who has them. They do not affect the
+Collector achievement, and bring luck only once the guild has a stable: courier rabbit (400), tavern cat (500), wise owl (600), clever fox (800), wolf
 pup (1000), baby dragon (3000).
 
 Decorations are bought once, appear in the tavern and do not affect fights: potted fern (150), red
@@ -102,6 +102,22 @@ rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog
 
 The highest hero level decides it: a hut at first, the tavern from level 3, a noble hall from level 8.
 It is night from 18:00 to 06:00.
+
+## The yard
+
+Five plots, each with one building of three levels. A work is paid in gold when it starts and then
+takes victories to finish; tasks shorter than 1 minute do not count. There is one work at a time, and
+a building goes on working while it is improved.
+
+| Building | Gives | Level 1 | Level 2 | Level 3 |
+| --- | --- | --- | --- | --- |
+| Forge | Gold in fights | +5% | +10% | +15% |
+| Library | XP per task | +5% | +10% | +15% |
+| Stable | Luck of a hero with a pet | +3 | +6 | +10 |
+| Garden | Health potions a day | 1 | 2 | 3 |
+| Bell tower | Reward of the daily missions | +25% | +50% | +100% |
+| | **Price** | 800 | 2000 | 5000 |
+| | **Victories** | 5 | 12 | 25 |
 
 ## While you were away
 

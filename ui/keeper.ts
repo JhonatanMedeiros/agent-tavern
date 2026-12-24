@@ -4,6 +4,8 @@ import { dayOf } from './goals.ts'
 import type { strings } from './i18n.ts'
 import type { Hero, Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
+import { effectAt } from './works.ts'
+import { yardArt } from './yard.ts'
 import { type Filter, type Line, type Report, type Span, entryOf, linesOf } from './report.ts'
 
 const MAX_ROWS = 5
@@ -38,6 +40,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
 
   // Kept between drawings, or a click could fall on a button just replaced.
   const rows = new Map<string, ReturnType<typeof newRow>>()
+  const finished = new Map<string, HTMLElement>()
   function newRow(key: string) {
     const row = el('div')
     const img = el('img', 'portrait')
@@ -77,6 +80,21 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     const told = [
       ...report.calls.map((hero) => () =>
         draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names)),
+      ...report.built.map((one) => () => {
+        const id = `work:${one.id}:${one.level}`
+        let row = finished.get(id)
+        if (!row) {
+          row = el('div', 'deed lord')
+          const img = el('img', 'portrait')
+          img.src = yardArt(one.id)
+          img.alt = ''
+          const info = el('span', 'info')
+          info.append(el('b', '', t.ready(t.works[one.id][0], one.level)), el('small', 'dim', t.effect[one.id](effectAt(one.id, one.level))))
+          row.append(img, info)
+          finished.set(id, row)
+        }
+        return row
+      }),
       ...report.winners.map(({ hero, loots }) => () => {
         const last = loots.at(-1)!
         const lord = loots.some((loot) => loot.boss)

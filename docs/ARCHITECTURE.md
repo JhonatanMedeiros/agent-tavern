@@ -26,6 +26,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `src/protocol.ts` | Types of the requests and events between worker and screens |
 | `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
+| `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
@@ -42,7 +43,8 @@ refresh runs at a time, with at most one more waiting.
    those at work.
 2. `enrol`: give each agent its lasting hero (`ui/roster.ts`).
 3. `record`: follow each hero's task and diary, and report the tasks that just ended.
-4. `reward`, `count`, `settle`: pay victories, missions and achievements.
+4. `reward`, `count`, `raise`, `settle`, `brew`: pay victories, move the work under way, pay missions
+   and achievements, give the potions of the day.
 5. Trim to the size limit, replace the data in memory in one step, then write and publish.
 
 Between steps 2 and 5 there is no `await`, so nothing sees half-done progress.

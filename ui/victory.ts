@@ -1,10 +1,12 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
 import { el, paint } from './dom.ts'
-import { ACHIEVEMENTS, MISSIONS } from './goals.ts'
+import { ACHIEVEMENTS, MISSIONS, missionGold } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
 import { type Guild, type Loot, facesLord } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
+import { type Built, effectAt } from './works.ts'
+import { yardArt } from './yard.ts'
 import { type Hall, HALLS, NOBLE_LEVEL, TAVERN_LEVEL, guildLevel, hallArt, hallOf, monsterArt } from './world.ts'
 
 const SHOW_MS = 4_000
@@ -13,7 +15,12 @@ const MAX_WAITING = 6
 export type Win = { loot: Loot; hero: Hero; level: number | null; skill: string | null }
 export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number }
 export type Move = { kind: 'hall'; hall: Hall }
-export type News = Win | Prize | Move
+export type Raised = Built & { kind: 'work' }
+export type News = Win | Prize | Move | Raised
+
+/** Works finished since the last state. */
+export const newWorks = (before: Guild, after: Guild): Raised[] =>
+  (after.built ?? []).slice(before.built?.length ?? 0).map((one) => ({ ...one, kind: 'work' }))
 
 /** The guild moving up to a better hall. */
 export function newHall(before: Journal, after: Journal): Move[] {
@@ -26,7 +33,7 @@ export function newPrizes(before: Guild, after: Guild): Prize[] {
   const claimed = before.daily && before.daily.day === after.daily?.day ? before.daily.claimed : []
   return [
     ...MISSIONS.filter((one) => after.daily?.claimed.includes(one.id) && !claimed.includes(one.id)).map(
-      (one) => ({ kind: 'mission' as const, id: one.id, gold: one.gold })
+      (one) => ({ kind: 'mission' as const, id: one.id, gold: missionGold(after, one.gold) })
     ),
     ...ACHIEVEMENTS.filter((one) => after.done?.includes(one.id) && !before.done?.includes(one.id)).map(
       (one) => ({ kind: 'achievement' as const, id: one.id, gold: one.gold })
@@ -76,6 +83,17 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       root.replaceChildren(picture, text)
       announce(win)
       setTimeout(next, SHOW_MS * 1.5)
+      return
+    }
+    if ('kind' in win && win.kind === 'work') {
+      const picture = el('img', 'medal')
+      picture.src = yardArt(win.id)
+      picture.alt = ''
+      const text = el('span', 'spoils')
+      text.append(el('b', 'levelup', t.ready(t.works[win.id][0], win.level)), el('span', '', t.effect[win.id](effectAt(win.id, win.level))))
+      root.replaceChildren(picture, text)
+      announce(win)
+      setTimeout(next, SHOW_MS)
       return
     }
     if ('kind' in win) {

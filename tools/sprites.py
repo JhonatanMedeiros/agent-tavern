@@ -1,6 +1,6 @@
 """Turns the generated art in mockup/assets into the plugin's images. Needs Pillow."""
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageFilter
 
 root = Path(__file__).resolve().parent.parent
 source, target = root / 'mockup' / 'assets', root / 'assets'
@@ -238,3 +238,21 @@ if (source / 'medals.png').exists():
 for name in ('tavern_night', 'tavern_hut', 'tavern_noble', 'tavern_hut_night', 'tavern_noble_night'):
     if (source / f'{name}.png').exists():
         Image.open(source / f'{name}.png').convert('RGB').save(target / f'{name.replace("_", "-")}.webp', quality=88)
+if (source / 'yard.png').exists():
+    Image.open(source / 'yard.png').convert('RGB').save(target / 'yard.webp', quality=86)
+if (source / 'works.png').exists():
+    sheet = keyed('works.png')
+    pixels = sheet.load()
+    # The smoke took a tinge from the background, and so did the edges.
+    for y in range(sheet.height):
+        for x in range(sheet.width):
+            r, g, b, a = pixels[x, y]
+            if a and min(r, b) - g > 8:
+                pixels[x, y] = (g, g, g, a if min(r, b) - g < 45 else a // 3)
+    # One pixel off the rim, where the pink is left.
+    sheet.putalpha(sheet.getchannel('A').filter(ImageFilter.MinFilter(3)))
+    width, height = sheet.width // 3, sheet.height // 2
+    for index, name in enumerate('forge library stable garden bell site'.split()):
+        x, y = index % 3 * width, index // 3 * height
+        cell = sheet.crop((x, y, x + width, y + height))
+        icon(lifted(cell, separate(cell, 1)[0]), 380, f'work-{name}')

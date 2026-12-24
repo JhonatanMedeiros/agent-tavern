@@ -2,6 +2,13 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.21.0
+
+- The guild has a yard, between the hall and the map, with five plots to build on: a forge, a library,
+  a stable, a garden and a bell tower. Each has three levels.
+- Gold starts a work and finished tasks raise it, one work at a time.
+- Pets bring luck to their hero once there is a stable.
+
 ## 0.20.0
 
 - After 30 minutes away, the innkeeper tells what happened: who is calling, who won and how much gold

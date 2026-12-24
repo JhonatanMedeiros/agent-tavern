@@ -5,6 +5,7 @@ import {
   type Hero,
   type Journal,
   type TavernState,
+  MIN_TASK_MS,
   activityOf,
   level,
   moodOf,
@@ -12,7 +13,8 @@ import {
   xpOf
 } from '../ui/model.ts'
 import { cleanName } from '../ui/sheet.ts'
-import { count, settle } from '../ui/goals.ts'
+import { count, dayOf, settle } from '../ui/goals.ts'
+import { brew, build, effectOf, isWork, raise } from '../ui/works.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
 import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
@@ -146,7 +148,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const enrolled = enrol(before.roster, found)
     const heroes: Hero[] = enrolled.heroes.map((hero) => ({ ...hero, activity: null }))
     const adopted = adopt(before.journal, before.guild, heroes)
-    const next = record(adopted.journal, heroes, Date.now())
+    const next = record(adopted.journal, heroes, Date.now(), effectOf(adopted.guild, 'library'))
     let guild = adopted.guild
     const places = regionsOf(heroes, guildLevel(next.journal))
     // As they stood until now, which is what the screens showed.
@@ -156,8 +158,10 @@ export default async function activate(orca: OrcaWorkerApi) {
       const region = places.get(quest.key)
       guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region, !!raidOf(clans, quest.key))
       guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
+      // Like the missions, a work does not count quick replies.
+      if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
-    guild = settle(guild, next.journal, Date.now())
+    guild = brew(settle(guild, next.journal, Date.now()), dayOf(Date.now()))
     const save = { journal: next.journal, guild, roster: enrolled.roster }
     const fitted = store.fitFor(save, new Set(heroes.map((hero) => hero.key)))
     store.data = fitted
@@ -302,6 +306,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const bought = isItem(item) ? buy(store.data.guild, item) : isDecor(item) ? furnish(store.data.guild, item) : null
     return change(bought && settle(bought, store.data.journal, Date.now()))
   })
+  orca.panels.handle('tavern.build', async ({ work }) => change(isWork(work) ? build(store.data.guild, work) : null))
   orca.panels.handle('tavern.equip', async ({ key, item }) => {
     const hero = state.heroes.find((other) => other.key === key)
     return change(isItem(item) ? equip(store.data.guild, key, item, present(), hero?.heroClass) : null)

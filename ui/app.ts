@@ -8,8 +8,10 @@ import { strings } from './i18n.ts'
 import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
 import { play } from './sound.ts'
-import { newHall, newPrizes, newWins, victoryView } from './victory.ts'
+import { newHall, newPrizes, newWins, newWorks, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
+import { build } from './works.ts'
+import { yardView } from './yard.ts'
 import { sheetView } from './sheet.ts'
 import { clanLine, crestView } from './camp.ts'
 import { type Clan, byNeed, byRank, callNames, clanOf, clansOf, crowded, placeOf, raidOf, regionsOf, urgency } from './clans.ts'
@@ -158,6 +160,9 @@ export async function mount(root: HTMLElement) {
       open('hall')
     }
   })
+  const yard = yardView(t, {
+    build: (work) => void trade(() => orca.plugin.request('tavern.build', { work }), (g) => build(g, work))
+  })
   const board = boardView(t)
   const sheet = sheetView(t, orca.locale, {
     save: async (name, heroClass) => {
@@ -175,7 +180,7 @@ export async function mount(root: HTMLElement) {
     reset: () => void swap(() => orca.plugin.request('tavern.reset', {})),
     restore: (slot) => void swap(() => orca.plugin.request('tavern.restore', { slot }))
   })
-  const places_ = { hall: stage, map: map.root }
+  const places_ = { hall: stage, yard: yard.root, map: map.root }
   const placeButtons = (Object.keys(places_) as Place[]).map((name) => {
     const button = el('button', '', t.places[name])
     button.dataset.place = name
@@ -188,7 +193,7 @@ export async function mount(root: HTMLElement) {
   const switcher = el('div', 'switcher')
   switcher.append(...placeButtons)
   const scene = el('div', 'place')
-  scene.append(stage, map.root, switcher)
+  scene.append(stage, yard.root, map.root, switcher)
   // Changes the hero of the page where the list does not fit beside it.
   const strip = el('div', 'strip')
   const heroPage = el('div', 'page')
@@ -233,9 +238,9 @@ export async function mount(root: HTMLElement) {
   settings.append(soundBox, sheet.guildBoxes)
   nav.append(...tabButtons, purse, cog)
   tabButtons.push(cog)
-  main.append(nav, victory.root, news, report.root, strip, scene, head.root, diary.root, heroPage, shop.root, board.root, settings)
+  main.append(nav, victory.root, news, report.root, strip, scene, yard.about, head.root, diary.root, heroPage, shop.root, board.root, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, yard.root, yard.about, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -548,7 +553,11 @@ export async function mount(root: HTMLElement) {
     for (const [name, node] of Object.entries(places_)) node.hidden = name !== place
     for (const button of placeButtons) button.setAttribute('aria-pressed', String(button.dataset.place === place))
     strip.hidden = tab !== 'hero' || keyed.length < 2
-    head.root.hidden = !chosen || (tab !== 'hall' && tab !== 'hero')
+    // The yard is about buildings, not about the hero selected in the hall.
+    const outside = tab === 'hall' && place === 'yard'
+    yard.about.hidden = !outside
+    if (outside) yard.render(guild)
+    head.root.hidden = !chosen || outside || (tab !== 'hall' && tab !== 'hero')
     head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now)
     sheet.form.hidden = !chosen || !editing
     for (const button of tabButtons) {
@@ -573,7 +582,7 @@ export async function mount(root: HTMLElement) {
     if (tab === 'board') board.render(guild, journal)
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 
-    diary.root.hidden = !selected || tab !== 'hall'
+    diary.root.hidden = !selected || outside || tab !== 'hall'
     if (!diary.root.hidden) diary.render({ heroes: agents, journal, guild }, selected, names, now)
   }
 
@@ -582,7 +591,7 @@ export async function mount(root: HTMLElement) {
     if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newHall(journal, state.journal)])
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newHall(journal, state.journal)])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')

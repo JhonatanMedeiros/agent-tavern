@@ -1,6 +1,7 @@
 /** What the innkeeper has to tell: the time away from the tavern, and the diary of the whole guild. Pure rules. */
 import { type Entry, type Hero, type Journal, moodOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
+import type { Built } from './works.ts'
 
 /** `seen`: the last sign of someone at a screen. `from` and `until`: an absence whose report is still open. */
 export type Visit = { seen: number; from?: number; until?: number }
@@ -35,6 +36,8 @@ export type Report = {
   others: number
   wins: number
   gold: number
+  /** Works finished meanwhile. */
+  built: Built[]
 }
 
 /** Null when nothing happened: a call from before does not count as news. */
@@ -43,7 +46,8 @@ export function reportOf({ heroes, guild }: Pick<Known, 'heroes' | 'guild'>, { f
     .filter((hero) => moodOf(hero.state) === 'help' && hero.stateStartedAt <= until)
     .sort((a, b) => a.stateStartedAt - b.stateStartedAt)
   const loots = guild.log.filter((loot) => loot.at > from && loot.at <= until)
-  if (!loots.length && !calls.some((hero) => hero.stateStartedAt > from)) return null
+  const built = (guild.built ?? []).filter((one) => one.at > from && one.at <= until)
+  if (!loots.length && !built.length && !calls.some((hero) => hero.stateStartedAt > from)) return null
   const winners = heroes
     .map((hero) => ({ hero, loots: loots.filter((loot) => loot.hero === hero.key) }))
     .filter((one) => one.loots.length)
@@ -53,7 +57,8 @@ export function reportOf({ heroes, guild }: Pick<Known, 'heroes' | 'guild'>, { f
     winners,
     others: loots.length - winners.reduce((sum, one) => sum + one.loots.length, 0),
     wins: loots.length,
-    gold: loots.reduce((sum, loot) => sum + loot.gold, 0)
+    gold: loots.reduce((sum, loot) => sum + loot.gold, 0),
+    built
   }
 }
 

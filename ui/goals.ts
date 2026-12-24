@@ -1,6 +1,7 @@
 /** Daily missions and achievements. Pure rules; the worker settles them after each victory. */
 import { type Journal, MIN_TASK_MS, level, xpOf } from './model.ts'
 import { type Guild, type ItemId, type Loot, ITEMS } from './rpg.ts'
+import { effectOf } from './works.ts'
 
 export type Tally = { wins: number; bosses: number; dragons: number; earned: number }
 export type Daily = { day: string; wins: number; workedMs: number; heroes: string[]; claimed: string[] }
@@ -10,6 +11,8 @@ export const MISSIONS = [
   { id: 'minutes', target: 30, gold: 60, value: (day: Daily) => Math.floor(day.workedMs / 60_000) },
   { id: 'heroes', target: 2, gold: 40, value: (day: Daily) => day.heroes.length }
 ] as const
+/** What a daily mission pays, with the help of the bell tower. */
+export const missionGold = (guild: Guild, gold: number) => Math.round((gold * (100 + effectOf(guild, 'bell'))) / 100)
 export type MissionId = (typeof MISSIONS)[number]['id']
 
 type Feats = { tally: Tally; top: number; heroes: number; items: number }
@@ -87,7 +90,7 @@ export function settle(guild: Guild, journal: Journal, now: number): Guild {
   const missions = MISSIONS.filter((one) => !day.claimed.includes(one.id) && one.value(day) >= one.target)
   const have = guild.done ?? []
   const feats_ = ACHIEVEMENTS.filter((one) => !have.includes(one.id) && one.value(feats) >= one.target)
-  const gold = [...missions, ...feats_].reduce((sum, one) => sum + one.gold, 0)
+  const gold = missions.reduce((sum, one) => sum + missionGold(guild, one.gold), 0) + feats_.reduce((sum, one) => sum + one.gold, 0)
   if (!gold) return guild
   return {
     ...guild,
