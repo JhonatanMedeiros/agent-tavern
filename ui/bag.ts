@@ -5,9 +5,13 @@ import { type DecorId, type Guild, type ItemId, type Slot, DECOR, DECOR_IDS, ITE
 
 export type BagActions = { buy(item: ItemId | DecorId): void; equip(item: ItemId): void; unequip(slot: Slot): void }
 
+const SECTIONS = ['gear', 'relics', 'decor'] as const
+type Section = (typeof SECTIONS)[number]
+
 export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
   const root = el('div', 'bag')
   let shown = ''
+  let section: Section = 'gear'
 
   const icon = (id: ItemId) => {
     const item = ITEMS[id] as { only?: string }
@@ -41,7 +45,7 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
 
   function render(guild: Guild, hero: { key: string; name: string; xp: number; heroClass: HeroClass } | null, present: string[]) {
     // Rebuilt only on a change, so a refresh never swallows a click.
-    const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, guild.decor, hero, present])
+    const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, guild.decor, hero, present, section])
     if (signature === shown) return
     shown = signature
 
@@ -73,37 +77,46 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
     pack.append(el('b', '', t.backpack), slots.childElementCount ? slots : el('span', 'dim', t.emptyBag))
     if (slots.childElementCount) pack.append(el('span', 'dim', t.bagHint))
 
-    const shop = el('div', 'box')
-    shop.append(el('b', '', t.shop))
-    for (const id of ITEM_IDS) {
-      const ware = el('div', 'ware')
-      const text = el('span', 'info')
-      text.append(el('b', '', t.items[id]), el('span', 'dim', effect(id)))
-      const price = el('button', 'price', `🪙 ${ITEMS[id].price}`)
-      price.disabled = guild.gold < ITEMS[id].price
-      price.onclick = () => actions.buy(id)
-      ware.append(icon(id), text, price)
-      shop.append(ware)
+    const shop = el('div', 'box shop')
+    const tabs = el('div', 'sections')
+    for (const name of SECTIONS) {
+      const button = el('button', name === section ? 'tab selected' : 'tab', t.sections[name])
+      button.dataset.section = name
+      button.onclick = () => {
+        section = name
+        render(guild, hero, present)
+      }
+      tabs.append(button)
     }
-
-    const tavern = el('div', 'box')
-    tavern.append(el('b', '', t.decorTitle))
-    for (const id of DECOR_IDS) {
-      const ware = el('div', 'ware')
-      const img = el('img')
-      img.src = `../assets/decor-${id}.webp`
-      img.alt = ''
-      const text = el('span', 'info')
-      text.append(el('b', '', t.decor[id]))
-      const placed = !!guild.decor?.includes(id)
-      const price = el('button', 'price', placed ? t.inTavern : `🪙 ${DECOR[id]}`)
-      price.disabled = placed || guild.gold < DECOR[id]
-      price.onclick = () => actions.buy(id)
-      ware.append(img, text, price)
-      tavern.append(ware)
+    const wares = el('div', 'wares')
+    const ware = (image: HTMLImageElement, name: string, about: string, label: string, disabled: boolean, buy: () => void) => {
+      const card = el('div', 'ware')
+      const price = el('button', 'price', label)
+      price.disabled = disabled
+      price.onclick = buy
+      card.append(image, el('b', '', name), el('span', 'dim', about), price)
+      wares.append(card)
     }
+    if (section === 'decor') {
+      for (const id of DECOR_IDS) {
+        const img = el('img')
+        img.src = `../assets/decor-${id}.webp`
+        img.alt = ''
+        const placed = !!guild.decor?.includes(id)
+        const label = placed ? t.inTavern : `🪙 ${DECOR[id]}`
+        ware(img, t.decor[id], '', label, placed || guild.gold < DECOR[id], () => actions.buy(id))
+      }
+    } else {
+      for (const id of ITEM_IDS) {
+        const relic = !!(ITEMS[id] as { only?: HeroClass }).only
+        if (relic !== (section === 'relics')) continue
+        const { price } = ITEMS[id]
+        ware(icon(id), t.items[id], effect(id), `🪙 ${price}`, guild.gold < price, () => actions.buy(id))
+      }
+    }
+    shop.append(el('b', '', t.shop), tabs, wares)
 
-    root.replaceChildren(gear, pack, shop, tavern)
+    root.replaceChildren(gear, pack, shop)
   }
 
   return { root, render }

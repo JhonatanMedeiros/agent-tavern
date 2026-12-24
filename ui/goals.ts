@@ -15,16 +15,16 @@ export type MissionId = (typeof MISSIONS)[number]['id']
 type Feats = { tally: Tally; top: number; heroes: number; items: number }
 
 export const ACHIEVEMENTS = [
-  { id: 'first', gold: 25, done: (f: Feats) => f.tally.wins >= 1 },
-  { id: 'veteran', gold: 100, done: (f: Feats) => f.tally.wins >= 25 },
-  { id: 'legend', gold: 300, done: (f: Feats) => f.tally.wins >= 100 },
-  { id: 'boss', gold: 50, done: (f: Feats) => f.tally.bosses >= 1 },
-  { id: 'dragon', gold: 50, done: (f: Feats) => f.tally.dragons >= 1 },
-  { id: 'adept', gold: 80, done: (f: Feats) => f.top >= 4 },
-  { id: 'master', gold: 200, done: (f: Feats) => f.top >= 8 },
-  { id: 'company', gold: 100, done: (f: Feats) => f.heroes >= 4 },
-  { id: 'collector', gold: 100, done: (f: Feats) => f.items >= 5 },
-  { id: 'rich', gold: 150, done: (f: Feats) => f.tally.earned >= 1000 }
+  { id: 'first', gold: 25, target: 1, value: (f: Feats) => f.tally.wins },
+  { id: 'veteran', gold: 100, target: 25, value: (f: Feats) => f.tally.wins },
+  { id: 'legend', gold: 300, target: 100, value: (f: Feats) => f.tally.wins },
+  { id: 'boss', gold: 50, target: 1, value: (f: Feats) => f.tally.bosses },
+  { id: 'dragon', gold: 50, target: 1, value: (f: Feats) => f.tally.dragons },
+  { id: 'adept', gold: 80, target: 4, start: 1, value: (f: Feats) => f.top },
+  { id: 'master', gold: 200, target: 8, start: 1, value: (f: Feats) => f.top },
+  { id: 'company', gold: 100, target: 4, value: (f: Feats) => f.heroes },
+  { id: 'collector', gold: 100, target: 5, value: (f: Feats) => f.items },
+  { id: 'rich', gold: 150, target: 1000, value: (f: Feats) => f.tally.earned }
 ] as const
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id']
 
@@ -69,25 +69,28 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   return { ...guild, careers, tally: total, daily: { ...day, wins: day.wins + (real ? 1 : 0), workedMs: day.workedMs + workedMs, heroes } }
 }
 
-/** Pays, once each, the missions and achievements that are now met. */
-export function settle(guild: Guild, journal: Journal, now: number): Guild {
-  const day = today(guild, now)
-  const total = tally(guild, journal)
-  const feats: Feats = {
-    tally: total,
+export function featsOf(guild: Guild, journal: Journal): Feats {
+  return {
+    tally: tally(guild, journal),
     top: Math.max(1, ...Object.values(journal).map((hero) => level(xpOf(hero)).level)),
     heroes: Object.values(journal).filter((hero) => hero.quests > 0).length,
     items: Object.values(guild.owned).filter((copies) => copies! > 0).length
   }
+}
+
+/** Pays, once each, the missions and achievements that are now met. */
+export function settle(guild: Guild, journal: Journal, now: number): Guild {
+  const day = today(guild, now)
+  const feats = featsOf(guild, journal)
   const missions = MISSIONS.filter((one) => !day.claimed.includes(one.id) && one.value(day) >= one.target)
   const have = guild.done ?? []
-  const feats_ = ACHIEVEMENTS.filter((one) => !have.includes(one.id) && one.done(feats))
+  const feats_ = ACHIEVEMENTS.filter((one) => !have.includes(one.id) && one.value(feats) >= one.target)
   const gold = [...missions, ...feats_].reduce((sum, one) => sum + one.gold, 0)
   if (!gold) return guild
   return {
     ...guild,
     gold: guild.gold + gold,
-    tally: total,
+    tally: feats.tally,
     daily: { ...day, claimed: [...day.claimed, ...missions.map((one) => one.id)] },
     done: [...have, ...feats_.map((one) => one.id)]
   }

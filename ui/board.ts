@@ -1,15 +1,27 @@
 import { el } from './dom.ts'
-import { ACHIEVEMENTS, MISSIONS, today } from './goals.ts'
+import { ACHIEVEMENTS, MISSIONS, featsOf, today } from './goals.ts'
 import type { strings } from './i18n.ts'
+import type { Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
 
 export function boardView(t: ReturnType<typeof strings>) {
   const root = el('div', 'bag')
   let shown = ''
 
-  function render(guild: Guild) {
+  function progress(name: string, note: string, share: number, done: boolean) {
+    const row = el('div', done ? 'goal done' : 'goal')
+    const bar = el('span', 'bar')
+    const fill = el('i')
+    fill.style.width = `${done ? 100 : share * 100}%`
+    bar.append(fill)
+    row.append(el('b', '', name), el('span', 'dim', note), bar)
+    return row
+  }
+
+  function render(guild: Guild, journal: Journal) {
     const day = today(guild, Date.now())
-    const signature = JSON.stringify([day, guild.done])
+    const feats = featsOf(guild, journal)
+    const signature = JSON.stringify([day, guild.done, feats])
     if (signature === shown) return
     shown = signature
 
@@ -18,28 +30,36 @@ export function boardView(t: ReturnType<typeof strings>) {
     for (const mission of MISSIONS) {
       const value = Math.min(mission.target, mission.value(day))
       const done = day.claimed.includes(mission.id)
-      const row = el('div', done ? 'goal done' : 'goal')
-      const bar = el('span', 'bar')
-      const fill = el('i')
-      fill.style.width = `${(value / mission.target) * 100}%`
-      bar.append(fill)
       const note = done ? `✓ +${mission.gold} 🪙` : `${value}/${mission.target} · ${mission.gold} 🪙`
-      row.append(el('b', '', t.missions[mission.id]), el('span', 'dim', note), bar)
-      missions.append(row)
+      missions.append(progress(t.missions[mission.id], note, value / mission.target, done))
     }
 
-    const feats = el('div', 'box')
     const have = guild.done ?? []
-    feats.append(el('b', '', `${t.achievementsTitle} · ${have.length}/${ACHIEVEMENTS.length}`))
-    for (const achievement of ACHIEVEMENTS) {
+    const rows = ACHIEVEMENTS.map((achievement) => {
       const done = have.includes(achievement.id)
+      const value = Math.min(achievement.target, achievement.value(feats))
       const [name, how] = t.achievements[achievement.id]
-      const row = el('div', done ? 'goal done' : 'goal locked')
-      row.append(el('b', '', `${done ? '🎖️' : '🔒'} ${name}`), el('span', 'dim', `${how} · ${achievement.gold} 🪙`))
-      feats.append(row)
+      // Every hero starts at level 1, which is no progress towards a higher one.
+      const start = 'start' in achievement ? achievement.start : 0
+      const share = (value - start) / (achievement.target - start)
+      const note = done
+        ? `${how} · ✓ +${achievement.gold} 🪙`
+        : `${how} · ${value}/${achievement.target} · ${achievement.gold} 🪙`
+      const row = progress(`${done ? '🎖️ ' : ''}${name}`, note, share, done)
+      return { row, done, share }
+    })
+    const list = el('div', 'box')
+    list.append(el('b', '', `${t.achievementsTitle} · ${have.length}/${ACHIEVEMENTS.length}`))
+    list.append(...rows.filter((one) => !one.done).sort((a, b) => b.share - a.share).map((one) => one.row))
+    if (have.length) {
+      // Stays open across redraws, which happen as the numbers move.
+      const finished = el('details')
+      finished.open = !!root.querySelector('details[open]')
+      finished.append(el('summary', '', t.finished(have.length)), ...rows.filter((one) => one.done).map((one) => one.row))
+      list.append(finished)
     }
 
-    root.replaceChildren(missions, feats)
+    root.replaceChildren(missions, list)
   }
 
   return { root, render }

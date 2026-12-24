@@ -8,7 +8,7 @@ const query = new URLSearchParams(location.search)
 if (query.has('narrow')) {
   const frame = document.createElement('iframe')
   frame.style.cssText = `width:${query.get('narrow')}px;height:1300px;border:0`
-  frame.src = `index.html?tab=${query.get('tab')}`
+  frame.src = `index.html?tab=${query.get('tab')}&lang=${query.get('lang') ?? 'en'}`
   document.body.replaceChildren(frame)
 } else await run()
 
@@ -153,6 +153,7 @@ async function run() {
     check('turns sounds on', speaker().textContent === '🔊' && stored.save.guild.sound === true)
     await tab('board')
     check('shows missions and achievements', visible().length === 0 && $$('.goal').length === 13)
+    check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
     check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))
     await tab('battle')
     check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
@@ -220,6 +221,9 @@ async function run() {
     await tab('bag')
     await click(price('Iron sword'))
     check('the demo shop spends demo gold', gold() === 380)
+    await click($('[data-section=relics]'))
+    check('lists the relics apart', $$('.ware').length === 6)
+    await click($('[data-section=decor]'))
     await click(price('Red rug'))
     check('a decoration appears in the hall', gold() === 180 && $('.stage .decor.rug') !== null)
     check('and is bought only once', price('Red rug').disabled)

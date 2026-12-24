@@ -6,6 +6,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .main { flex: 3 1 480px; min-width: 0; max-width: 1248px; display: flex; flex-direction: column; gap: 6px; }
 .stage { position: relative; width: 100%; aspect-ratio: 3 / 2; container-type: inline-size; }
 .bg { width: 100%; height: 100%; display: block; }
+.world { position: absolute; inset: 0; }
 .side { flex: 1 1 250px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
 
@@ -75,8 +76,7 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .slot:disabled { cursor: default; }
 .slot img, .ware img { width: 100%; height: 100%; object-fit: contain; }
 .count { position: absolute; right: 2px; bottom: 0; font-size: 10px; }
-.ware { display: flex; align-items: center; gap: 8px; }
-.ware img { width: 34px; height: 34px; flex: none; }
+.ware { display: flex; align-items: center; }
 .price { background: none; border: 2px solid #f0c35a; color: #f0c35a; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
 .price:disabled { opacity: .4; cursor: default; }
 
@@ -142,7 +142,6 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .decor.rug { translate: -50% -50%; filter: brightness(.85); }
 .goal { display: flex; flex-direction: column; }
 .goal.done > b { color: #9be28f; }
-.goal.locked { opacity: .55; }
 
 .portrait { height: 120px; align-self: center; }
 label { display: flex; flex-direction: column; gap: 2px; color: #9aa0bd; }
@@ -150,3 +149,30 @@ input, select { font: inherit; color: #f1ead8; background: #0b1020; border: 2px 
 .history { max-height: 260px; overflow-y: auto; overflow-wrap: anywhere; }
 .history p { margin: 0 0 4px; }
 .danger { border-color: #ff6b5a; color: #ff9a7a; }
+
+.bag > .shop { grid-column: 1 / -1; }
+.sections { display: flex; flex-wrap: wrap; gap: 6px; }
+.wares { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.ware { flex-direction: column; text-align: center; gap: 3px; background: #0b1020; border-radius: 6px; padding: 8px 4px; }
+.ware img { width: 56px; height: 56px; }
+.ware .price { margin-top: auto; }
+.goal .bar { display: block; }
+.goal.done > .bar i { background: #9be28f; }
+summary { cursor: pointer; color: #9aa0bd; }
+details[open] > summary { margin-bottom: 6px; }
+details > .goal { margin-bottom: 6px; }
+
+/* A side panel: the hall is zoomed in, tabs are icons and each agent takes one line. */
+@media (max-width: 420px) {
+  .words { display: none; }
+  .sections .tab { font-size: 11px; }
+  .stage { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; }
+  .world { inset: auto; width: 132%; aspect-ratio: 3 / 2; left: -16%; top: -12%; }
+  .sprite:not(.selected, .help) :is(.tag, .bubble) { display: none; }
+  .card { padding: 4px 8px; }
+  .card :is(.face, .quest, .bar) { display: none; }
+  .card .info { flex-direction: row; align-items: baseline; gap: 6px; }
+  .card .head { display: contents; }
+  .card .info > .dim { order: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .card .mood { order: 2; }
+}

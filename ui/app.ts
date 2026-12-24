@@ -60,7 +60,10 @@ export async function mount(root: HTMLElement) {
   const background = el('img', 'bg')
   background.src = '../assets/tavern.webp'
   background.alt = ''
-  stage.append(background)
+  // Everything in the hall is placed on the picture, so a narrow panel can zoom into both at once.
+  const world = el('div', 'world')
+  world.append(background)
+  stage.append(world)
   const side = el('div', 'side')
   const cards = el('div', 'cards')
   const notice = el('p', 'notice')
@@ -120,7 +123,12 @@ export async function mount(root: HTMLElement) {
   })
   const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root, board: board.root, hero: sheet.root }
   const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
-    const button = el('button', 'tab', t.tabs[name])
+    const button = el('button', 'tab')
+    // The label is "icon words"; a narrow panel keeps only the icon.
+    const [symbol, ...words] = t.tabs[name].split(' ')
+    button.append(el('span', '', symbol), el('span', 'words', ` ${words.join(' ')}`))
+    button.title = words.join(' ')
+    button.setAttribute('aria-label', button.title)
     button.onclick = () => {
       tab = name
       render()
@@ -175,7 +183,7 @@ export async function mount(root: HTMLElement) {
       selected = key
       render()
     }
-    stage.append(sprite)
+    world.append(sprite)
     v = { sprite, body, bubble, tag }
     views.set(key, v)
     return v
@@ -224,7 +232,7 @@ export async function mount(root: HTMLElement) {
         // Heroes pass in front or behind by where their feet are; all walk over the rug.
         img.style.zIndex = id === 'rug' ? '0' : String(Math.round(y))
         decorations.set(id, img)
-        stage.append(img)
+        world.append(img)
       }
     }
   }
@@ -272,6 +280,7 @@ export async function mount(root: HTMLElement) {
         v.body.dress(agent.heroClass)
         v.sprite.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
         v.sprite.classList.toggle('selected', key === selected)
+        v.sprite.classList.toggle('help', mood === 'help')
         v.bubble.textContent = agent.activity ? t.activity[agent.activity] : t.bubble[mood]
         v.bubble.classList.toggle('alert', mood === 'help')
         v.tag.textContent = agent.name
@@ -318,7 +327,7 @@ export async function mount(root: HTMLElement) {
       bag.render(guild, hero, agents.map((agent) => agent.key))
     }
 
-    if (tab === 'board') board.render(guild)
+    if (tab === 'board') board.render(guild, journal)
     if (tab === 'hero') sheet.render(who ?? null, journal, guild, demo, backups)
 
     diaryTitle.hidden = diary.hidden = !selected
