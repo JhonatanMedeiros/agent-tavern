@@ -24,25 +24,33 @@ const POLL_MS = 10_000
 // How long a finished tool stays on show, and a running one if its end is never reported.
 const ACTIVITY_MS = 30_000
 const RUNNING_MS = 30 * 60_000
+const MAX_RUNNING = 20
 const MAX_WORKSPACES = 40
 const STATUS_ITEM = 'tavern-status'
 
 let timer: ReturnType<typeof setInterval> | undefined
+let drawing: ReturnType<typeof setTimeout> | undefined
 
 export default async function activate(orca: OrcaWorkerApi) {
   let state: TavernState = { heroes: [], journal: {}, guild: newGuild(), truncated: false }
-  const activities = new Map<string, { activity: Activity; until: number }>()
+  type Seen = { activity: Activity; until: number }
+  // Per terminal: the tools under way, and the last one that ended.
+  const tools = new Map<string, { running: Seen[]; last?: Seen }>()
   let synced = false
   // Only the worker writes, and changes memory first, so two writers never race.
-  const store = await openStore(orca.storage)
+  const store = await openStore(orca.storage, (message) => orca.log(message))
   state.guild = store.data.guild
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
-    const seen = hero.terminalId ? activities.get(hero.terminalId) : undefined
-    const fresh = seen && hero.state === 'working' && Date.now() < seen.until
-    return { ...hero, activity: fresh ? seen.activity : null }
+    const seen = hero.terminalId ? tools.get(hero.terminalId) : undefined
+    if (!seen || hero.state !== 'working') return { ...hero, activity: null }
+    const now = Date.now()
+    const shown = seen.running.filter((one) => now < one.until).at(-1) ?? (seen.last && now < seen.last.until ? seen.last : null)
+    return { ...hero, activity: shown?.activity ?? null }
   }
+
+  const fits = (message: unknown) => new TextEncoder().encode(JSON.stringify(message)).length <= MAX_MESSAGE_BYTES
 
   /** What panels get: every hero's standing, and as much of the diaries on screen as fits. */
   function view(): TavernState {
@@ -56,9 +64,11 @@ export default async function activate(orca: OrcaWorkerApi) {
         ])
       )
       sent = { ...state, journal, backups: store.backups() }
-      if (new TextEncoder().encode(JSON.stringify(sent)).length <= MAX_MESSAGE_BYTES) break
+      if (fits(sent)) return sent
     }
-    return sent
+    // Last resort: only those on screen.
+    const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
+    return { ...sent, journal }
   }
 
   function publish() {
@@ -126,11 +136,15 @@ export default async function activate(orca: OrcaWorkerApi) {
       guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
     }
     guild = settle(guild, next.journal, Date.now())
-    store.data = { journal: next.journal, guild, roster: enrolled.roster }
-    const changed = enrolled.changed || adopted.changed || next.changed || guild !== adopted.guild
+    const save = { journal: next.journal, guild, roster: enrolled.roster }
+    const fitted = store.fitFor(save, new Set(heroes.map((hero) => hero.key)))
+    store.data = fitted
+    const changed = fitted !== save || enrolled.changed || adopted.changed || next.changed || guild !== adopted.guild
+    // A finished turn has no tool left running, whether or not its end was reported.
+    for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
     const previous = state.heroes
-    state = { heroes, journal: next.journal, guild, truncated }
+    state = { heroes, journal: fitted.journal, guild: fitted.guild, truncated }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -160,15 +174,38 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.events.on('agent.status.changed', () => void refresh())
 
-  function toolSeen(event: { terminalId?: string; tool: string }, lasts: number) {
-    if (!event.terminalId) return
-    activities.set(event.terminalId, { activity: activityOf(event.tool), until: Date.now() + lasts })
-    // Orca waits on the hook before a tool, so the drawing is left for afterwards.
-    queueMicrotask(publish)
+  // Orca waits on the hook before a tool, so the drawing waits for its own turn.
+  function redraw() {
+    drawing ??= setTimeout(() => {
+      drawing = undefined
+      try {
+        publish()
+      } catch (error) {
+        orca.log(`redraw failed: ${error instanceof Error ? error.message : error}`)
+      }
+    }, 0)
   }
-  // Returns nothing, always: this plugin watches tools and never refuses one.
-  orca.hooks.on('agent.tool.before', (event) => toolSeen(event, RUNNING_MS))
-  orca.hooks.on('agent.tool.after', (event) => toolSeen(event, ACTIVITY_MS))
+  function toolsOf(terminalId: string) {
+    let seen = tools.get(terminalId)
+    if (!seen) tools.set(terminalId, (seen = { running: [] }))
+    return seen
+  }
+  // Both return nothing, always: this plugin watches tools and never refuses one.
+  orca.hooks.on('agent.tool.before', (event) => {
+    if (!event.terminalId) return
+    const seen = toolsOf(event.terminalId)
+    seen.running = [...seen.running, { activity: activityOf(event.tool), until: Date.now() + RUNNING_MS }].slice(-MAX_RUNNING)
+    redraw()
+  })
+  orca.hooks.on('agent.tool.after', (event) => {
+    if (!event.terminalId) return
+    const seen = toolsOf(event.terminalId)
+    const activity = activityOf(event.tool)
+    const ended = seen.running.map((one) => one.activity).lastIndexOf(activity)
+    if (ended >= 0) seen.running.splice(ended, 1)
+    seen.last = { activity, until: Date.now() + ACTIVITY_MS }
+    redraw()
+  })
 
   orca.panels.handle('tavern.state', async () => {
     await refresh()
@@ -216,7 +253,7 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   orca.panels.handle('tavern.reset', async () => {
     // Without a copy of what is there, nothing is erased.
-    if (Object.keys(store.data.journal).length) await store.keep('reset')
+    await store.keepBeforeReset()
     store.data = { journal: {}, guild: { ...newGuild(), sound: store.data.guild.sound }, roster: newRoster() }
     await store.write()
     await reload()
@@ -250,10 +287,14 @@ export default async function activate(orca: OrcaWorkerApi) {
   })
 
   clearInterval(timer)
+  clearTimeout(drawing)
+  drawing = undefined
   timer = setInterval(() => void refresh(), POLL_MS)
   void refresh()
 }
 
 export function deactivate() {
   clearInterval(timer)
+  clearTimeout(drawing)
+  drawing = undefined
 }

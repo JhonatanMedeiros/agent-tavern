@@ -133,7 +133,8 @@ export function record(journal: Journal, agents: Agent[], now: number) {
   const next: Journal = { ...journal }
   let changed = false
   for (const agent of agents) {
-    const session = keyOf(agent)
+    // The demo's heroes come with their session already named.
+    const session = keyOf(agent) ?? (agent as Partial<Hero>).session
     const key = (agent as Partial<Hero>).key ?? session
     if (!session || !key) continue
     const hero = next[key] ?? { entries: [], quests: 0, seen: now }

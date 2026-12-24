@@ -25,7 +25,7 @@ async function run() {
   const stored = {}
   // For a picture of the furnished hall; the worker reads it as progress from an older version.
   if (query.get('scene') === 'decor') {
-    const decor = ['rug', 'plant', 'trophy', 'armor', 'aquarium', 'dog']
+    const decor = ['rug', 'plant', 'trophy', 'suit', 'aquarium', 'dog']
     stored.guild = { gold: 100, owned: {}, equipped: {}, log: [], decor }
   }
   const calls = []
@@ -194,6 +194,13 @@ async function run() {
     check('keeps a safety copy', copy() !== undefined)
     // Let earlier banners finish, so that any shown from here on is new.
     for (let i = 0; i < 1_000 && !$('.victory').hidden; i++) await wait()
+    // A state from before the restore may arrive while it is still being made.
+    const stale = await handlers['tavern.state']({})
+    const restore = handlers['tavern.restore']
+    handlers['tavern.restore'] = async (input) => {
+      listeners['tavern.changed'](structuredClone(stale))
+      return restore(input)
+    }
     await click(copy().querySelector('button'))
     await click(copy().querySelector('button'))
     for (let i = 0; i < 20 && !card('claude').textContent.includes('Sir Reads-a-lot'); i++) await wait()
@@ -206,6 +213,10 @@ async function run() {
     check('says the tavern is empty', $('.notice').textContent.includes('empty') && !$$('.card').length && !$$('.sprite').length)
     await click($$('.side > button.demo')[1])
     check('plays a demo', $$('.card').length === 3)
+    await click(card('claude'))
+    check('the demo heroes have a diary', $('.side .diary').textContent.includes('Set out'))
+    await tab('battle')
+    check('the demo heroes fight', !$('.fighter.foe').hidden)
     await tab('bag')
     await click(price('Iron sword'))
     check('the demo shop spends demo gold', gold() === 380)

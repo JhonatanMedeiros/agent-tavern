@@ -157,6 +157,7 @@ export async function mount(root: HTMLElement) {
   let guild: Guild = newGuild()
   let demo = false
   let loaded = false
+  let swapping = false
   let backups: Backup[] = []
   let failed = false
   let selected: string | null = null
@@ -336,7 +337,8 @@ export async function mount(root: HTMLElement) {
   }
 
   function show(state: TavernState) {
-    if (demo) return
+    // While progress is being replaced, what arrives may still be the old one.
+    if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
       victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild)])
@@ -379,8 +381,10 @@ export async function mount(root: HTMLElement) {
 
   // Progress replaced as a whole is not news to announce.
   async function swap(request: () => Promise<unknown>) {
-    loaded = false
+    swapping = true
     await request().catch(() => {})
+    swapping = false
+    loaded = false
     await refresh()
   }
 

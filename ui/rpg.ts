@@ -42,7 +42,7 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id)
 
 // Things for the tavern itself: bought once, shown from then on, no effect on fights.
-export const DECOR = { rug: 200, plant: 150, trophy: 500, armor: 800, aquarium: 1200, dog: 1500 }
+export const DECOR = { rug: 200, plant: 150, trophy: 500, suit: 800, aquarium: 1200, dog: 1500 }
 export type DecorId = keyof typeof DECOR
 export const DECOR_IDS = Object.keys(DECOR) as DecorId[]
 export const isDecor = (id: unknown): id is DecorId => typeof id === 'string' && Object.hasOwn(DECOR, id)

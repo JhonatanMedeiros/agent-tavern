@@ -11,7 +11,7 @@ export const DECOR_SPOTS = {
   rug: [31, 71, 15],
   plant: [15, 65, 6.5],
   trophy: [79, 67, 5.5],
-  armor: [23, 61, 6],
+  suit: [23, 61, 6],
   aquarium: [64, 79, 9],
   dog: [32, 60, 8]
 } as const

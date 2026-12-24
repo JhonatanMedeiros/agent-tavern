@@ -8,7 +8,7 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
   const posts: number[] = []
   const logs: string[] = []
   // Failures to inject, for the keys that hold the gold.
-  const faults = { set: 0 }
+  const faults = { set: 0, daily: false }
   const hooks: Record<string, (event: unknown) => unknown> = {}
   const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
   await activate({
@@ -26,6 +26,7 @@ export async function start(world: World, stored: Record<string, unknown> = {}) 
       set: async (key: string, value: unknown) => {
         await new Promise((done) => setTimeout(done, 5))
         if (faults.set > 0 && (key === 'guild' || key === 'save') && faults.set--) throw new Error('disk full')
+        if (faults.daily && key === 'backup.daily') throw new Error('quota')
         if (size(value) > 256 * 1024) throw new Error(`value over 256 KiB: ${key}`)
         stored[key] = structuredClone(value)
       },

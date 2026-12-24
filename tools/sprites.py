@@ -208,4 +208,4 @@ for region in ('mine', 'tower', 'ruins', 'swamp'):
 if (source / 'relics.png').exists():
     grid('relics.png', [f'item-{name}' for name in 'archstaff anvil windbow oathblade psalter signet'.split()], 96)
 if (source / 'decor.png').exists():
-    grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy armor aquarium dog'.split()], 260)
+    grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy suit aquarium dog'.split()], 260)

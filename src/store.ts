@@ -9,7 +9,7 @@ import { type Roster, newRoster } from '../ui/roster.ts'
 import { type Guild, newGuild } from '../ui/rpg.ts'
 
 export type Save = { journal: Journal; guild: Guild; roster: Roster }
-export const BACKUP_SLOTS = ['daily', 'reset', 'restore', 'upgrade'] as const
+export const BACKUP_SLOTS = ['daily', 'reset', 'earlier', 'restore', 'upgrade'] as const
 export type BackupSlot = (typeof BACKUP_SLOTS)[number]
 export type Backup = { slot: BackupSlot; at: number; heroes: number; gold: number }
 type Stored = { at: number; save: Save }
@@ -18,20 +18,55 @@ type Stored = { at: number; save: Save }
 const MAX_BYTES = 220 * 1024
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
 
-/** Gives up diary lines, oldest heroes first, until the save fits. Levels and items stay. */
-export function fit(save: Save): Save {
-  if (bytes(save) <= MAX_BYTES) return save
+/**
+ * Makes the save fit: diary lines go first, oldest heroes first. Only if that is not enough do whole
+ * heroes go, the longest unseen first and never one in `present`. Sizes are tallied piece by piece.
+ */
+export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save {
+  let size = bytes(save)
+  if (size <= MAX_BYTES) return save
   const journal = { ...save.journal }
   const stale = Object.keys(journal).sort((a, b) => journal[a]!.seen - journal[b]!.seen)
   for (const keep of [8, 3, 0]) {
     for (const key of stale) {
-      journal[key] = { ...journal[key]!, entries: keep ? journal[key]!.entries.slice(-keep) : [] }
-      if (bytes({ ...save, journal }) <= MAX_BYTES) return { ...save, journal }
+      const entries = keep ? journal[key]!.entries.slice(-keep) : []
+      size -= bytes(journal[key]!.entries) - bytes(entries)
+      journal[key] = { ...journal[key]!, entries }
+      if (size <= MAX_BYTES) return { ...save, journal }
     }
   }
+
   const sessions = Object.fromEntries(Object.entries(save.roster.sessions).slice(-50))
-  return { ...save, journal, roster: { ...save.roster, sessions } }
+  const heroes = { ...save.roster.heroes }
+  const careers = { ...save.guild.careers }
+  const equipped = { ...save.guild.equipped }
+  const parts: Record<string, unknown>[] = [journal, heroes, careers, equipped]
+  const trimmed = (): Save => ({ journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions } })
+  size = bytes(trimmed())
+  const known = new Set(parts.flatMap(Object.keys))
+  const gone = [...known].filter((key) => !present.has(key)).sort((a, b) => (journal[a]?.seen ?? 0) - (journal[b]?.seen ?? 0))
+  for (const key of gone) {
+    if (size <= MAX_BYTES) break
+    for (const part of parts) {
+      // The key, its quotes, a colon and a comma go with the value.
+      if (part[key] !== undefined) size -= bytes(part[key]) + bytes(key) + 2
+      delete part[key]
+    }
+    for (const [session, hero] of Object.entries(sessions)) {
+      if (hero !== key) continue
+      size -= bytes(session) + bytes(hero) + 2
+      delete sessions[session]
+    }
+  }
+  return trimmed()
 }
+
+/** Nothing a player would miss: no task finished, nothing bought, the starting gold. */
+const untouched = ({ journal, guild }: Save) =>
+  Object.values(journal).every((hero) => !hero.quests && !hero.xp) &&
+  guild.gold === newGuild().gold &&
+  !Object.keys(guild.owned).length &&
+  !guild.decor?.length
 
 const summary = (slot: BackupSlot, { at, save }: Stored): Backup => ({
   slot,
@@ -40,7 +75,7 @@ const summary = (slot: BackupSlot, { at, save }: Stored): Backup => ({
   gold: save.guild.gold
 })
 
-export async function openStore(storage: OrcaWorkerApi['storage']) {
+export async function openStore(storage: OrcaWorkerApi['storage'], log: (message: string) => void = () => {}) {
   const read = async <T>(key: string) => (await storage.get(key)) as T | null
   const put = (key: string, value: unknown) => storage.set(key, value as never)
   const kept = new Map<BackupSlot, Backup>()
@@ -78,14 +113,19 @@ export async function openStore(storage: OrcaWorkerApi['storage']) {
   // Writes run one at a time; a failed one leaves `dirty` set, so the next refresh tries again.
   let chain = Promise.resolve()
   let dirty = false
+  // Heroes on screen, which a save too large to keep everyone must not drop.
+  let present: ReadonlySet<string> = new Set()
   function write(): Promise<void> {
     dirty = true
     const attempt = chain.then(async () => {
       if (!dirty) return
       // The first write of a day keeps what the day started with.
-      if (written && days.get('daily') !== dayOf(Date.now())) await keep('daily', written)
+      if (written && days.get('daily') !== dayOf(Date.now())) {
+        // Without its copy the day's progress is still worth saving.
+        await keep('daily', written).catch((error) => log(`daily copy failed: ${error instanceof Error ? error.message : error}`))
+      }
       dirty = false
-      const next = fit(data)
+      const next = fit(data, present)
       try {
         await put('save', next)
         written = next
@@ -109,9 +149,22 @@ export async function openStore(storage: OrcaWorkerApi['storage']) {
       return dirty
     },
     write,
+    /** Cuts `next` to size before it is shown, so memory and disk agree. */
+    fitFor(next: Save, onScreen: ReadonlySet<string>): Save {
+      present = onScreen
+      return fit(next, present)
+    },
     backups: () => [...kept.values()].sort((a, b) => b.at - a.at),
-    /** Keeps the current progress under `slot`. */
-    keep: (slot: BackupSlot) => keep(slot, data),
+    /** Keeps what an erase is about to remove, moving the copy of the erase before out of its way. */
+    async keepBeforeReset() {
+      if (untouched(data)) return
+      const previous = await read<Stored>('backup.reset')
+      if (previous) {
+        await put('backup.earlier', previous)
+        kept.set('earlier', summary('earlier', previous))
+      }
+      await keep('reset', data)
+    },
     /** Goes back to a copy, keeping what is being replaced. */
     async restore(slot: BackupSlot): Promise<boolean> {
       const stored = await read<Stored>(`backup.${slot}`)
