@@ -76,7 +76,7 @@ export function level(quests: number): { level: number; xp: number } {
 }
 
 /** Time spent working in the quest under way; waiting for an answer is not work. */
-function workedMs(entries: Entry[], end: number): number {
+export function workedMs(entries: Entry[], end: number): number {
   let total = 0
   for (let i = entries.length - 1; i >= 0 && entries[i]!.mood !== 'rest'; i--) {
     if (entries[i]!.mood === 'adventure') total += (entries[i + 1]?.at ?? end) - entries[i]!.at

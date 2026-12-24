@@ -87,7 +87,7 @@ async function run() {
     lines.push(`FAIL ${message}`)
   }
   const check = (name, ok) => (ok ? lines.push(`ok ${name}`) : fail(name))
-  const visible = () => ['.stage', '.map', '.battle', '.bag'].filter((selector) => !$(selector).hidden)
+  const visible = () => ['.stage', '.map', '.battle', '.main > .bag'].filter((selector) => !$(selector).hidden)
   const card = (type) => $$('.card').find((node) => node.textContent.includes(`· ${type} ·`))
   const gold = () => Number($('.purse').textContent.replace(/\D/g, ''))
   const price = (name) => $$('.ware').find((node) => node.textContent.includes(name)).querySelector('.price')
@@ -145,6 +145,9 @@ async function run() {
     const speaker = () => $$('nav .tab').at(-1)
     await click(speaker())
     check('turns sounds on', speaker().textContent === '🔊' && stored.guild.sound === true)
+    await tab('board')
+    check('shows missions and achievements', visible().length === 0 && $$('.goal').length === 13)
+    check('unlocks the first achievement', $('.goal.done') !== null && stored.guild.done.includes('first'))
     await tab('battle')
     check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
     check('the resting hero has no monster', $('.fighter.foe').hidden)

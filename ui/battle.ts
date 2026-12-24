@@ -1,9 +1,9 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
-import { type Hero, type Journal, type HeroClass, level, moodOf } from './model.ts'
+import { type Hero, type Journal, type HeroClass, level, moodOf, workedMs } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import type { RegionId } from './world.ts'
-import { type Guild, fight, monsterFor, questStart, stats } from './rpg.ts'
+import { type Guild, BOSS_MS, fight, monsterFor, questStart, stats } from './rpg.ts'
 
 export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   const root = el('div', 'battle')
@@ -56,7 +56,11 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
       const monster = monsterFor(`${agent.key}:${start.id}`)
       const src = `../assets/monster-${monster}.webp`
       if (foe.img.getAttribute('src') !== src) foe.img.src = src
-      foe.name.textContent = t.monsters[monster]
+      const entries = journal[agent.key]!.entries
+      const boss = workedMs(entries, Date.now()) >= BOSS_MS
+      foe.box.classList.toggle('boss', boss)
+      foe.img.className = `tint-${region}`
+      foe.name.textContent = t.foe(region, monster, boss)
       const hp = fight(Date.now() - start.at, stats(guild, agent.key, level(journal[agent.key]!.quests).level))
       foe.fill.style.width = `${hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
@@ -89,7 +93,7 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     log.replaceChildren(
       ...(wins.length
         ? wins.map((loot) =>
-            el('p', '', t.won(t.monsters[loot.monster], loot.gold, loot.item ? t.items[loot.item] : null, loot.potion))
+            el('p', '', t.won(t.theFoe(loot.region, loot.monster, loot.boss), loot.gold, loot.item ? t.items[loot.item] : null, loot.potion))
           )
         : [el('p', 'dim', t.noWins)])
     )

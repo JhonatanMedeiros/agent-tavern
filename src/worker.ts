@@ -9,6 +9,8 @@ import {
   moodOf,
   record
 } from '../ui/model.ts'
+import { count, settle } from '../ui/goals.ts'
+import { assign, guildLevel } from '../ui/world.ts'
 import { type Placed, type Roster, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { type Guild, SLOTS, buy, equip, isItem, newGuild, reward, unequip } from '../ui/rpg.ts'
 
@@ -96,13 +98,17 @@ export default async function activate(orca: OrcaWorkerApi) {
     guild = adopted.guild
     const next = record(adopted.journal, heroes, Date.now())
     if (next.changed || adopted.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
-    if (next.finished.length || adopted.changed) {
-      for (const quest of next.finished) {
-        const heroLevel = level(next.journal[quest.key]?.quests ?? 0).level
-        guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs)
-      }
-      await orca.storage.set(GUILD_KEY, guild)
+    const places = assign(heroes.map((hero) => hero.workspaceId), guildLevel(next.journal))
+    for (const quest of next.finished) {
+      const heroLevel = level(next.journal[quest.key]?.quests ?? 0).level
+      const region = places.get(heroes.find((hero) => hero.key === quest.key)!.workspaceId)
+      guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region)
+      guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
     }
+    const settled = settle(guild, next.journal, Date.now())
+    const paid = settled !== guild
+    guild = settled
+    if (next.finished.length || adopted.changed || paid) await orca.storage.set(GUILD_KEY, guild)
     const previous = state.heroes
     state = { heroes, journal: next.journal, guild, truncated }
     publish()
@@ -164,10 +170,11 @@ export default async function activate(orca: OrcaWorkerApi) {
   const present = () => state.heroes.map((hero) => hero.key)
 
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...guild, sound: on === true }))
-  orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) ? buy(guild, item) : null))
-  orca.panels.handle('tavern.equip', async ({ key, item }) =>
-    change(isItem(item) ? equip(guild, key, item, present()) : null)
-  )
+  orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) && buy(guild, item) ? settle(buy(guild, item)!, state.journal, Date.now()) : null))
+  orca.panels.handle('tavern.equip', async ({ key, item }) => {
+    const hero = state.heroes.find((other) => other.key === key)
+    return change(isItem(item) ? equip(guild, key, item, present(), hero?.heroClass) : null)
+  })
   orca.panels.handle('tavern.unequip', async ({ key, slot }) =>
     change(SLOTS.includes(slot) && present().includes(key) ? unequip(guild, key, slot) : null)
   )

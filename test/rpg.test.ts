@@ -36,7 +36,8 @@ test('pays for the time worked', () => {
   const gold = (ms: number) => reward(newGuild(), 'a', 'seed', 1, 1, ms).gold - 100
   const base = MONSTERS[monsterFor('seed')]
   assert.equal(gold(1_000), Math.round(base * 0.2))
-  assert.equal(gold(3_600_000), base * 3)
+  assert.equal(gold(15 * 60_000), base * 3)
+  assert.equal(gold(3_600_000), base * 6)
 })
 
 test('sells only what the guild can pay for', () => {

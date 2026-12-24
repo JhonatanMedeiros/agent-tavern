@@ -1,9 +1,10 @@
 import { bagView } from './bag.ts'
+import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
 import { el, walker } from './dom.ts'
 import { strings } from './i18n.ts'
 import { play } from './sound.ts'
-import { newWins, victoryView } from './victory.ts'
+import { newPrizes, newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { assign, guildLevel } from './world.ts'
 import { type Guild, buy, equip, newGuild, unequip } from './rpg.ts'
@@ -78,7 +79,7 @@ export async function mount(root: HTMLElement) {
     equip: (item) =>
       void trade(
         () => orca.plugin.request('tavern.equip', { key: selected!, item }),
-        (g) => equip(g, selected!, item, agents.map((agent) => agent.key))
+        (g) => equip(g, selected!, item, agents.map((agent) => agent.key), agents.find((agent) => agent.key === selected)?.heroClass)
       ),
     unequip: (slot) =>
       void trade(() => orca.plugin.request('tavern.unequip', { key: selected!, slot }), (g) => unequip(g, selected!, slot))
@@ -94,7 +95,8 @@ export async function mount(root: HTMLElement) {
       render()
     }
   })
-  const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root }
+  const board = boardView(t)
+  const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root, board: board.root }
   const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
     const button = el('button', 'tab', t.tabs[name])
     button.onclick = () => {
@@ -113,12 +115,12 @@ export async function mount(root: HTMLElement) {
     if (!demo) void orca.plugin.request('tavern.sound', { on }).catch(() => refresh())
   }
   const victory = victoryView(t, (win) => {
-    if (guild.sound) play(win.level ? 'level' : 'victory')
+    if (guild.sound) play('kind' in win || win.level ? 'level' : 'victory')
   })
   nav.append(...tabButtons, purse, soundButton)
-  main.append(nav, victory.root, stage, map.root, battle.root, bag.root)
+  main.append(nav, victory.root, stage, map.root, battle.root, bag.root, board.root)
   // Until the first answer arrives only the hall shows.
-  map.root.hidden = battle.root.hidden = bag.root.hidden = goButton.hidden = diary.hidden = true
+  map.root.hidden = battle.root.hidden = bag.root.hidden = board.root.hidden = goButton.hidden = diary.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -265,9 +267,12 @@ export async function mount(root: HTMLElement) {
     map.render(agents, heroes, places, journal)
     if (tab === 'battle') battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))
     if (tab === 'bag') {
-      const hero = who && selected ? { key: selected, name: who.name, quests: journal[selected]?.quests ?? 0 } : null
+      const hero =
+        who && selected ? { key: selected, name: who.name, quests: journal[selected]?.quests ?? 0, heroClass: who.heroClass } : null
       bag.render(guild, hero, agents.map((agent) => agent.key))
     }
+
+    if (tab === 'board') board.render(guild)
 
     diaryTitle.hidden = diary.hidden = !selected
     if (selected) {
@@ -288,7 +293,7 @@ export async function mount(root: HTMLElement) {
     if (demo) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push(newWins({ guild, journal }, state, portuguese))
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild)])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')
@@ -353,7 +358,7 @@ export async function mount(root: HTMLElement) {
   orca.plugin.on('tavern.changed', show)
   setInterval(() => {
     step++
-    if (tab !== 'bag' && agents.some((agent) => agent.state === 'working')) render()
+    if (tab !== 'bag' && tab !== 'board' && agents.some((agent) => agent.state === 'working')) render()
   }, WANDER_MS)
   await refresh()
 }

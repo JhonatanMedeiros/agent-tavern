@@ -1,6 +1,6 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
-import { level } from './model.ts'
+import { type HeroClass, level } from './model.ts'
 import { type Guild, type ItemId, type Slot, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
 
 export type BagActions = { buy(item: ItemId): void; equip(item: ItemId): void; unequip(slot: Slot): void }
@@ -10,16 +10,18 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
   let shown = ''
 
   const icon = (id: ItemId) => {
-    const img = el('img')
-    img.src = `../assets/item-${id}.webp`
+    const item = ITEMS[id] as { icon?: string; only?: string }
+    const img = el('img', item.only ? 'relic' : '')
+    img.src = `../assets/item-${item.icon ?? id}.webp`
     img.alt = t.items[id]
     return img
   }
 
   function effect(id: ItemId): string {
-    const item = ITEMS[id] as { attack?: number; defense?: number; luck?: number; gold?: number }
+    const item = ITEMS[id] as { attack?: number; defense?: number; luck?: number; gold?: number; only?: HeroClass }
     if (id === 'hp') return t.potion
     return [
+      item.only && t.onlyFor(t.classes[item.only]),
       item.attack && `+${item.attack} ${t.attack}`,
       item.defense && `+${item.defense} ${t.defense}`,
       item.luck && `+${item.luck} ${t.luck}`,
@@ -37,7 +39,7 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
     return button
   }
 
-  function render(guild: Guild, hero: { key: string; name: string; quests: number } | null, present: string[]) {
+  function render(guild: Guild, hero: { key: string; name: string; quests: number; heroClass: HeroClass } | null, present: string[]) {
     // Rebuilt only on a change, so a refresh never swallows a click.
     const signature = JSON.stringify([guild.gold, guild.owned, guild.equipped, hero, present])
     if (signature === shown) return
@@ -64,7 +66,8 @@ export function bagView(t: ReturnType<typeof strings>, actions: BagActions) {
     for (const id of ITEM_IDS) {
       const count = spare(guild, id, present)
       if (count < 1) continue
-      const wearable = hero && ITEMS[id].slot !== 'potion'
+      const only = (ITEMS[id] as { only?: HeroClass }).only
+      const wearable = hero && ITEMS[id].slot !== 'potion' && (!only || only === hero.heroClass)
       slots.append(slot(id, `${t.items[id]} — ${effect(id)}`, wearable ? () => actions.equip(id) : undefined, count))
     }
     pack.append(el('b', '', t.backpack), slots.childElementCount ? slots : el('span', 'dim', t.emptyBag))

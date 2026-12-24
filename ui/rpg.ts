@@ -1,11 +1,22 @@
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
-import { type Entry, hash } from './model.ts'
+import type { AchievementId, Daily, Tally } from './goals.ts'
+import { type Entry, type HeroClass, hash } from './model.ts'
+import type { RegionId } from './world.ts'
 import { type Bonus, TIERS } from './skills.ts'
 
 export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book'] as const
 export type Slot = (typeof SLOTS)[number]
 
-type Item = { slot: Slot | 'potion'; price: number; attack?: number; defense?: number; luck?: number; gold?: number }
+type Item = {
+  slot: Slot | 'potion'
+  price: number
+  attack?: number
+  defense?: number
+  luck?: number
+  gold?: number
+  only?: HeroClass
+  icon?: string
+}
 
 export const ITEMS = {
   sword: { slot: 'weapon', price: 120, attack: 6 },
@@ -17,7 +28,14 @@ export const ITEMS = {
   armor: { slot: 'body', price: 220, defense: 6 },
   ring: { slot: 'ring', price: 250, luck: 5 },
   book: { slot: 'book', price: 300, gold: 10 },
-  hp: { slot: 'potion', price: 40 }
+  hp: { slot: 'potion', price: 40 },
+  // Relics: one per class, the best each can carry.
+  archstaff: { slot: 'weapon', price: 900, attack: 18, only: 'mage', icon: 'staff' },
+  anvil: { slot: 'weapon', price: 900, attack: 14, defense: 6, only: 'smith', icon: 'hammer' },
+  windbow: { slot: 'weapon', price: 900, attack: 16, luck: 5, only: 'ranger', icon: 'bow' },
+  oathblade: { slot: 'weapon', price: 900, attack: 15, defense: 5, only: 'knight', icon: 'sword' },
+  psalter: { slot: 'book', price: 900, defense: 8, gold: 20, only: 'healer', icon: 'book' },
+  signet: { slot: 'ring', price: 900, attack: 6, luck: 15, only: 'rogue', icon: 'ring' }
 } satisfies Record<string, Item>
 
 export type ItemId = keyof typeof ITEMS
@@ -32,17 +50,31 @@ const DROPS: ItemId[] = ['hp', 'hp', 'hp', 'boots', 'sword', 'helmet']
 const DROP_PERCENT = 20
 const POTION_PERCENT = 50
 const MAX_LOG = 20
+// A task this long faces a boss: double gold and a sure item.
+export const BOSS_MS = 20 * 60_000
 // A victory pays in full after this much work, a quick reply a fifth, a long task up to triple.
 const FULL_PAY_MS = 5 * 60_000
 
 export type Gear = Partial<Record<Slot, ItemId>>
-export type Loot = { at: number; hero: string; monster: MonsterId; gold: number; item: ItemId | null; potion: boolean }
+export type Loot = {
+  at: number
+  hero: string
+  monster: MonsterId
+  gold: number
+  item: ItemId | null
+  potion: boolean
+  boss?: boolean
+  region?: RegionId
+}
 export type Guild = {
   gold: number
   owned: Partial<Record<ItemId, number>>
   equipped: { [heroKey: string]: Gear }
   log: Loot[]
   sound?: boolean
+  tally?: Tally
+  daily?: Daily
+  done?: AchievementId[]
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })
@@ -78,19 +110,20 @@ export function fight(elapsedMs: number, power: { attack: number; defense: numbe
   }
 }
 
-export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_PAY_MS): Guild {
+export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1, workedMs = FULL_PAY_MS, region?: RegionId): Guild {
+  const boss = workedMs >= BOSS_MS
   const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
   const potion = (guild.owned.hp ?? 0) > 0
   const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)
   const effort = Math.min(3, Math.max(0.2, workedMs / FULL_PAY_MS))
-  const gold = Math.round((MONSTERS[monster] * percent * effort) / 100)
-  const lucky = hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, effort)
+  const gold = Math.round((MONSTERS[monster] * percent * effort * (boss ? 2 : 1)) / 100)
+  const lucky = boss || hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, effort)
   const item = lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null
   const owned = { ...guild.owned }
   if (potion) owned.hp = owned.hp! - 1
   if (item) owned[item] = (owned[item] ?? 0) + 1
-  const log = [...guild.log, { at, hero, monster, gold, item, potion }].slice(-MAX_LOG)
+  const log = [...guild.log, { at, hero, monster, gold, item, potion, boss, region }].slice(-MAX_LOG)
   return { ...guild, gold: guild.gold + gold, owned, log }
 }
 
@@ -106,9 +139,9 @@ export function spare(guild: Guild, id: ItemId, present: string[]): number {
   return (guild.owned[id] ?? 0) - worn
 }
 
-export function equip(guild: Guild, hero: string, id: ItemId, present: string[]): Guild | null {
-  const { slot } = ITEMS[id]
-  if (slot === 'potion' || !present.includes(hero) || spare(guild, id, present) < 1) return null
+export function equip(guild: Guild, hero: string, id: ItemId, present: string[], heroClass?: HeroClass): Guild | null {
+  const { slot, only }: Item = ITEMS[id]
+  if ((only && only !== heroClass) || slot === 'potion' || !present.includes(hero) || spare(guild, id, present) < 1) return null
   // Gear of heroes who left goes back to the backpack.
   const equipped = { ...guild.equipped, [hero]: { ...guild.equipped[hero], [slot]: id } }
   // Heroes keep their gear while away, unless the only copy is wanted here.

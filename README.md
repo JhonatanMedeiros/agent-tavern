@@ -10,6 +10,9 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adv
 - Battle tab: while an agent works, its hero fights a monster; finishing the task wins gold (more for longer work) and sometimes an item.
 - Map tab: each workspace takes a region of the island, with its own arena. Ruins and swamp open at hero levels 5 and 10.
 - Skills: each class learns a new one at levels 2, 4 and 8, each with a bonus.
+- Each region breeds its own monsters; a task of 20 minutes or more faces a boss, for double gold and a sure item.
+- Board tab: three daily missions and ten achievements, each paying gold once.
+- A relic for each class.
 - Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.
 - Go to a hero's terminal (or workspace, for native chats); the status bar counter jumps to one that needs you.
 - Optional notification when an agent needs you (off by default).

@@ -1,14 +1,30 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
 import { el } from './dom.ts'
+import { ACHIEVEMENTS, MISSIONS } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Hero, type Journal, level } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
 
 const SHOW_MS = 4_000
-const MAX_WAITING = 4
+const MAX_WAITING = 6
 
 export type Win = { loot: Loot; hero: Hero; level: number | null; skill: string | null }
+export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number }
+export type News = Win | Prize
+
+/** Missions and achievements paid since the last state. */
+export function newPrizes(before: Guild, after: Guild): Prize[] {
+  const claimed = before.daily && before.daily.day === after.daily?.day ? before.daily.claimed : []
+  return [
+    ...MISSIONS.filter((one) => after.daily?.claimed.includes(one.id) && !claimed.includes(one.id)).map(
+      (one) => ({ kind: 'mission' as const, id: one.id, gold: one.gold })
+    ),
+    ...ACHIEVEMENTS.filter((one) => after.done?.includes(one.id) && !before.done?.includes(one.id)).map(
+      (one) => ({ kind: 'achievement' as const, id: one.id, gold: one.gold })
+    )
+  ]
+}
 
 const id = (loot: Loot) => `${loot.hero}:${loot.at}:${loot.gold}`
 
@@ -30,11 +46,11 @@ export function newWins(
   })
 }
 
-export function victoryView(t: ReturnType<typeof strings>, announce: (win: Win) => void) {
+export function victoryView(t: ReturnType<typeof strings>, announce: (news: News) => void) {
   const root = el('div', 'victory')
   root.hidden = true
   root.setAttribute('role', 'status')
-  const waiting: Win[] = []
+  const waiting: News[] = []
   let busy = false
 
   function next() {
@@ -42,12 +58,24 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (win: Win) 
     busy = !!win
     root.hidden = !win
     if (!win) return
-    const monster = el('img', 'fallen')
+    if ('kind' in win) {
+      const title =
+        win.kind === 'mission'
+          ? `📜 ${t.missions[win.id as 'wins']}`
+          : `🎖️ ${t.achievements[win.id as 'first'][0]}`
+      const prize = el('span', 'spoils')
+      prize.append(el('b', '', title), el('span', 'coins', `+${win.gold} 🪙`))
+      root.replaceChildren(prize)
+      announce(win)
+      setTimeout(next, SHOW_MS)
+      return
+    }
+    const monster = el('img', `fallen tint-${win.loot.region ?? 'forest'}`)
     monster.src = `../assets/monster-${win.loot.monster}.webp`
     monster.alt = ''
     const text = el('span', 'spoils')
     text.append(
-      el('b', '', `🏆 ${t.beat(win.hero.name, t.monsters[win.loot.monster])}`),
+      el('b', '', `🏆 ${t.beat(win.hero.name, t.theFoe(win.loot.region, win.loot.monster, win.loot.boss))}`),
       el('span', 'coins', `+${win.loot.gold} 🪙`)
     )
     if (win.loot.item) text.append(el('span', '', t.found(t.items[win.loot.item])))
@@ -58,7 +86,7 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (win: Win) 
     setTimeout(next, SHOW_MS)
   }
 
-  function push(wins: Win[]) {
+  function push(wins: News[]) {
     // Only the latest few: a long absence should not replay for a minute.
     waiting.push(...wins)
     waiting.splice(0, waiting.length - MAX_WAITING)

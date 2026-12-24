@@ -1,6 +1,29 @@
+import type { MonsterId } from './rpg.ts'
+import type { RegionId } from './world.ts'
+
+// Each region has its own breed of the four monsters.
+type Breed = Record<MonsterId, string>
+
+const enFoes: Record<RegionId, Breed> = {
+  forest: { slime: 'Slime', goblin: 'Goblin', golem: 'Stone Golem', dragon: 'Red Dragon' },
+  mine: { slime: 'Ore Slime', goblin: 'Kobold', golem: 'Crystal Golem', dragon: 'Cave Wyrm' },
+  tower: { slime: 'Arcane Ooze', goblin: 'Imp', golem: 'Rune Golem', dragon: 'Star Drake' },
+  ruins: { slime: 'Dust Jelly', goblin: 'Tomb Robber', golem: 'Ancient Guardian', dragon: 'Bone Drake' },
+  swamp: { slime: 'Bog Slime', goblin: 'Marsh Goblin', golem: 'Mud Golem', dragon: 'Swamp Wyvern' }
+}
+
+// Portuguese names each monster with its article.
+const ptFoes: Record<RegionId, Breed> = {
+  forest: { slime: 'a Gosma', goblin: 'o Goblin', golem: 'o Golem de Pedra', dragon: 'o Dragão Vermelho' },
+  mine: { slime: 'a Gosma de Minério', goblin: 'o Kobold', golem: 'o Golem de Cristal', dragon: 'a Serpe das Cavernas' },
+  tower: { slime: 'o Lodo Arcano', goblin: 'o Diabrete', golem: 'o Golem Rúnico', dragon: 'o Draco Estelar' },
+  ruins: { slime: 'a Geleia de Pó', goblin: 'o Ladrão de Tumbas', golem: 'o Guardião Antigo', dragon: 'o Draco de Ossos' },
+  swamp: { slime: 'a Gosma do Brejo', goblin: 'o Goblin do Pântano', golem: 'o Golem de Lama', dragon: 'a Serpe do Pântano' }
+}
+
 const en = {
   guild: 'The Guild',
-  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop' },
+  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop', board: '📜 Board' },
   regions: { tavern: 'Tavern', forest: 'Forest', mine: 'Mine', tower: 'Tower', ruins: 'Ruins', swamp: 'Swamp' },
   resting: (count: number) => `${count} resting`,
   locked: (level: number) => `opens at level ${level}`,
@@ -15,14 +38,29 @@ const en = {
   learned: (skill: string) => `New skill: ${skill}`,
   soundOn: 'Turn sounds on',
   soundOff: 'Turn sounds off',
+  foe: (region: RegionId = 'forest', monster: MonsterId, boss?: boolean) =>
+    `${boss ? '👑 ' : ''}${enFoes[region][monster]}`,
+  theFoe: (region: RegionId = 'forest', monster: MonsterId, boss?: boolean) =>
+    `${boss ? '👑 ' : ''}${enFoes[region][monster]}`,
+  onlyFor: (heroClass: string) => `${heroClass} only`,
+  dailyTitle: "Today's missions",
+  achievementsTitle: 'Achievements',
+  missions: { wins: 'Finish 5 tasks', minutes: 'Work for 30 minutes', heroes: 'Win with 2 different heroes' },
+  achievements: {
+    first: ['First blood', 'Win a fight'], veteran: ['Veteran guild', 'Win 25 fights'], legend: ['Living legend', 'Win 100 fights'],
+    boss: ['Giant slayer', 'Beat a boss with a 20 minute task'], dragon: ['Dragon slayer', 'Beat a dragon'],
+    adept: ['Adept', 'Take a hero to level 4'], master: ['Master', 'Take a hero to level 8'],
+    company: ['Full company', 'Win with 4 heroes'], collector: ['Collector', 'Own 5 different items'],
+    rich: ['Deep coffers', 'Earn 1000 gold from fights']
+  },
   fightLog: 'Victories',
   noWins: 'No victories yet. One comes each time this agent finishes a task.',
   noFight: (name: string) => `${name} is not fighting right now.`,
   won: (monster: string, gold: number, item: string | null, potion: boolean) =>
     `Beat the ${monster}: +${gold} gold${potion ? ' (potion used)' : ''}${item ? `, found ${item}` : ''}`,
-  monsters: { slime: 'Slime', goblin: 'Goblin', golem: 'Stone Golem', dragon: 'Red Dragon' },
   items: { sword: 'Iron sword', bow: 'Hunting bow', hammer: 'War hammer', staff: 'Old staff', boots: 'Leather boots',
-    helmet: 'Iron helmet', armor: 'Leather armor', ring: 'Ruby ring', book: 'Grimoire', hp: 'Health potion' },
+    helmet: 'Iron helmet', armor: 'Leather armor', ring: 'Ruby ring', book: 'Grimoire', hp: 'Health potion',
+    archstaff: 'Archmage staff', anvil: 'Anvil breaker', windbow: 'Wind bow', oathblade: 'Oath blade', psalter: 'Holy psalter', signet: 'Shadow signet' },
   slots: { head: 'Head', body: 'Body', weapon: 'Weapon', feet: 'Feet', ring: 'Ring', book: 'Book' },
   attack: 'attack', defense: 'defense', luck: 'luck', gold: 'gold',
   potion: 'Used on the next victory: +50% gold',
@@ -55,12 +93,9 @@ const en = {
   activity: { read: '📖 reading', forge: '🔨 forging', run: '⚔ fighting bugs', search: '🔭 exploring', other: '✨ casting' }
 }
 
-// Portuguese names a monster with its article; only the slime is feminine.
-const article = (monster: string) => `${monster === 'Gosma' ? 'a' : 'o'} ${monster}`
-
 const pt: typeof en = {
   guild: 'A Guilda',
-  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja' },
+  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja', board: '📜 Mural' },
   regions: { tavern: 'Taverna', forest: 'Floresta', mine: 'Mina', tower: 'Torre', ruins: 'Ruínas', swamp: 'Pântano' },
   resting: (count) => `${count} descansando`,
   locked: (level) => `abre no nível ${level}`,
@@ -69,21 +104,35 @@ const pt: typeof en = {
   skillsOf: (name) => `Habilidades de ${name} (automáticas)`,
   learns: (level) => `nível ${level}`,
   uses: ['editar arquivos', 'ler e buscar', 'rodar comandos', ''],
-  beat: (name, monster) => `${name} venceu ${article(monster)}!`,
+  beat: (name, monster) => `${name} venceu ${monster}!`,
   found: (item) => `Achou: ${item}`,
   levelUp: (level) => `⭐ Nível ${level}!`,
   learned: (skill) => `Nova habilidade: ${skill}`,
   soundOn: 'Ligar os sons',
   soundOff: 'Desligar os sons',
+  foe: (region = 'forest', monster, boss) => `${boss ? '👑 ' : ''}${ptFoes[region][monster].slice(2)}`,
+  theFoe: (region = 'forest', monster, boss) =>
+    boss ? ptFoes[region][monster].replace(' ', ' 👑 ') : ptFoes[region][monster],
+  onlyFor: (heroClass) => `só ${heroClass}`,
+  dailyTitle: 'Missões de hoje',
+  achievementsTitle: 'Conquistas',
+  missions: { wins: 'Termine 5 tarefas', minutes: 'Trabalhe 30 minutos', heroes: 'Vença com 2 heróis diferentes' },
+  achievements: {
+    first: ['Primeiro sangue', 'Vença uma luta'], veteran: ['Guilda veterana', 'Vença 25 lutas'], legend: ['Lenda viva', 'Vença 100 lutas'],
+    boss: ['Mata-gigantes', 'Vença um chefe com uma tarefa de 20 minutos'], dragon: ['Mata-dragões', 'Vença um dragão'],
+    adept: ['Adepto', 'Leve um herói ao nível 4'], master: ['Mestre', 'Leve um herói ao nível 8'],
+    company: ['Companhia completa', 'Vença com 4 heróis'], collector: ['Colecionador', 'Tenha 5 itens diferentes'],
+    rich: ['Cofres cheios', 'Ganhe 1000 de ouro em lutas']
+  },
   fightLog: 'Vitórias',
   noWins: 'Nenhuma vitória ainda. Vem uma a cada tarefa que este agente terminar.',
   noFight: (name) => `${name} não está lutando agora.`,
   won: (monster, gold, item, potion) =>
-    `Venceu ${article(monster)}: +${gold} de ouro${potion ? ' (usou poção)' : ''}${item ? `, achou ${item}` : ''}`,
-  monsters: { slime: 'Gosma', goblin: 'Goblin', golem: 'Golem de Pedra', dragon: 'Dragão Vermelho' },
+    `Venceu ${monster}: +${gold} de ouro${potion ? ' (usou poção)' : ''}${item ? `, achou ${item}` : ''}`,
   items: { sword: 'Espada de ferro', bow: 'Arco de caça', hammer: 'Martelo de guerra', staff: 'Cajado antigo',
     boots: 'Botas de couro', helmet: 'Elmo de ferro', armor: 'Armadura de couro', ring: 'Anel de rubi', book: 'Grimório',
-    hp: 'Poção de vida' },
+    hp: 'Poção de vida',
+    archstaff: 'Cajado do arquimago', anvil: 'Quebra-bigornas', windbow: 'Arco dos ventos', oathblade: 'Lâmina do juramento', psalter: 'Saltério sagrado', signet: 'Sinete das sombras' },
   slots: { head: 'Cabeça', body: 'Corpo', weapon: 'Arma', feet: 'Pés', ring: 'Anel', book: 'Livro' },
   attack: 'ataque', defense: 'defesa', luck: 'sorte', gold: 'ouro',
   potion: 'Usada na próxima vitória: +50% de ouro',
