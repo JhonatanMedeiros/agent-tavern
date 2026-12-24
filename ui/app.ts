@@ -1,7 +1,9 @@
 import { bagView } from './bag.ts'
 import { battleView } from './battle.ts'
-import { el } from './dom.ts'
+import { el, walker } from './dom.ts'
 import { strings } from './i18n.ts'
+import { play } from './sound.ts'
+import { newWins, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { assign, guildLevel } from './world.ts'
 import { type Guild, buy, equip, newGuild, unequip } from './rpg.ts'
@@ -20,7 +22,6 @@ import {
 
 const MAX_SPRITES = 12
 const WANDER_MS = 4_000
-const WALK_MS = 2_400
 
 const demoHeroes = (): Hero[] => {
   const now = Date.now()
@@ -46,7 +47,7 @@ const demoHeroes = (): Hero[] => {
   ]
 }
 
-type View = { sprite: HTMLButtonElement; img: HTMLImageElement; bubble: HTMLElement; tag: HTMLElement; walking?: number }
+type View = { sprite: HTMLButtonElement; body: ReturnType<typeof walker>; bubble: HTMLElement; tag: HTMLElement }
 
 export async function mount(root: HTMLElement) {
   const t = strings(orca.locale)
@@ -70,7 +71,8 @@ export async function mount(root: HTMLElement) {
   const purse = el('span', 'purse')
   type Tab = keyof typeof t.tabs
   let tab: Tab = 'hall'
-  const battle = battleView(t, orca.locale.toLowerCase().startsWith('pt'))
+  const portuguese = orca.locale.toLowerCase().startsWith('pt')
+  const battle = battleView(t, portuguese)
   const bag = bagView(t, {
     buy: (item) => void trade(() => orca.plugin.request('tavern.buy', { item }), (g) => buy(g, item)),
     equip: (item) =>
@@ -102,8 +104,19 @@ export async function mount(root: HTMLElement) {
     button.dataset.tab = name
     return button
   })
-  nav.append(...tabButtons, purse)
-  main.append(nav, stage, map.root, battle.root, bag.root)
+  const soundButton = el('button', 'tab')
+  soundButton.onclick = () => {
+    const on = !guild.sound
+    guild = { ...guild, sound: on }
+    if (on) play('coin')
+    render()
+    if (!demo) void orca.plugin.request('tavern.sound', { on }).catch(() => refresh())
+  }
+  const victory = victoryView(t, (win) => {
+    if (guild.sound) play(win.level ? 'level' : 'victory')
+  })
+  nav.append(...tabButtons, purse, soundButton)
+  main.append(nav, victory.root, stage, map.root, battle.root, bag.root)
   // Until the first answer arrives only the hall shows.
   map.root.hidden = battle.root.hidden = bag.root.hidden = goButton.hidden = diary.hidden = true
   app.append(main, side)
@@ -119,6 +132,7 @@ export async function mount(root: HTMLElement) {
   let journal: Journal = {}
   let guild: Guild = newGuild()
   let demo = false
+  let loaded = false
   let failed = false
   let selected: string | null = null
   let step = 0
@@ -128,16 +142,15 @@ export async function mount(root: HTMLElement) {
     if (v) return v
     const sprite = el('button', 'sprite')
     const bubble = el('span', 'bubble')
-    const img = el('img')
-    img.alt = ''
     const tag = el('span', 'tag')
-    sprite.append(bubble, img, tag)
+    sprite.append(bubble, tag)
+    const body = walker(sprite)
     sprite.onclick = () => {
       selected = key
       render()
     }
     stage.append(sprite)
-    v = { sprite, img, bubble, tag }
+    v = { sprite, body, bubble, tag }
     views.set(key, v)
     return v
   }
@@ -174,19 +187,8 @@ export async function mount(root: HTMLElement) {
     // Working heroes wander; the others stay where you can find them.
     const [x, y] = spots[(slot + (mood === 'adventure' ? step : 0)) % spots.length]!
     const jitter = slot >= spots.length ? (hash(key) % 7) - 3 : 0
-    const left = `${x + jitter}%`
-    const top = `${y}%`
-    const { style, classList } = v.sprite
-    if (style.left === left && style.top === top) return
-    if (style.left) {
-      classList.toggle('flip', x + jitter > parseFloat(style.left))
-      classList.add('walk')
-      clearTimeout(v.walking)
-      v.walking = window.setTimeout(() => classList.remove('walk'), WALK_MS)
-    }
-    style.left = left
-    style.top = top
-    style.zIndex = String(y)
+    v.body.go(x + jitter, y)
+    v.sprite.style.zIndex = String(y)
   }
 
   function render() {
@@ -219,7 +221,7 @@ export async function mount(root: HTMLElement) {
       const src = `../assets/${agent.heroClass}.webp`
       if (onStage.has(key)) {
         const v = view(key)
-        if (v.img.getAttribute('src') !== src) v.img.src = src
+        v.body.dress(agent.heroClass)
         v.sprite.setAttribute('aria-label', `${agent.name}: ${t.mood[mood]}`)
         v.sprite.classList.toggle('selected', key === selected)
         v.bubble.textContent = agent.activity ? t.activity[agent.activity] : t.bubble[mood]
@@ -255,6 +257,9 @@ export async function mount(root: HTMLElement) {
     for (const [name, node] of Object.entries(views_)) node.hidden = name !== tab
     for (const button of tabButtons) button.classList.toggle('selected', button.dataset.tab === tab)
     purse.textContent = `🪙 ${guild.gold}`
+    soundButton.textContent = guild.sound ? '🔊' : '🔇'
+    soundButton.setAttribute('aria-label', guild.sound ? t.soundOff : t.soundOn)
+    soundButton.title = soundButton.getAttribute('aria-label')!
     const who = selected ? heroes.get(selected) : undefined
     // Drawn even when hidden, so heroes are already on their way when the map opens.
     map.render(agents, heroes, places, journal)
@@ -281,6 +286,16 @@ export async function mount(root: HTMLElement) {
 
   function show(state: TavernState) {
     if (demo) return
+    // The first state is history, not news.
+    if (loaded) {
+      victory.push(newWins({ guild, journal }, state, portuguese))
+      const calls = state.heroes.some((hero) => {
+        const before = agents.find((other) => other.key === hero.key)
+        return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')
+      })
+      if (calls && state.guild.sound) play('help')
+    }
+    loaded = true
     agents = state.heroes
     journal = state.journal
     guild = state.guild

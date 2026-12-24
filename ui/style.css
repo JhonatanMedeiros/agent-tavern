@@ -11,12 +11,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .sprite { position: absolute; height: 17%; translate: -50% -100%; padding: 0; border: 0; background: none;
   transition: left 2.4s linear, top 2.4s linear; }
-.sprite img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #0009); transform-origin: bottom;
+.sprite > img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #0009); transform-origin: bottom;
   animation: breathe 1.6s infinite alternate; }
-.sprite.walk img { animation: walk .34s infinite alternate; }
-.sprite.flip img { scale: -1 1; }
-.sprite.selected img { filter: drop-shadow(0 0 5px #f0c35a); }
-@keyframes walk { from { translate: 0 0; rotate: -3deg; } to { translate: 0 -5%; rotate: 3deg; } }
+.sprite.selected > img, .sprite.selected .legs { filter: drop-shadow(0 0 5px #f0c35a); }
 @keyframes breathe { to { transform: scaleY(1.025); } }
 .tag, .bubble { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; padding: 0 5px; border-radius: 4px;
   font-size: clamp(8px, 1.6cqw, 12px); }
@@ -46,7 +43,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .sprite { transition: none; }
-  .sprite img { animation: none !important; }
+  .sprite > img, .legs img { animation: none !important; }
 }
 
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -94,7 +91,7 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pin.fight { border-color: #8fd0ff; }
 .pin.help { border-color: #ffcf4a; animation: pulse 1s infinite alternate; }
 .token { position: absolute; translate: -50% -100%; height: 11%; padding: 0; border: 0; background: none; transition: left 2.4s, top 2.4s; }
-.token img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #000a); }
+.token > img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #000a); }
 @keyframes pulse { to { box-shadow: 0 0 14px #ffcf4a; } }
 @media (prefers-reduced-motion: reduce) { .token { transition: none; } .pin.help { animation: none; } }
 
@@ -117,3 +114,24 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .bag .slots { grid-template-columns: repeat(6, minmax(0, 40px)); gap: 4px; }
   .bag .slot { width: 100%; height: auto; aspect-ratio: 1; }
 }
+
+.main { position: relative; }
+.victory { position: absolute; z-index: 200; top: 44px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: 92%; padding: 10px 16px; background: #0b1020f2; border: 2px solid #f0c35a; border-radius: 8px;
+  box-shadow: 0 6px 24px #000a; pointer-events: none; animation: appear .3s ease-out; }
+.fallen { height: 72px; animation: fall 1.2s .4s ease-in forwards; }
+.spoils { display: flex; flex-direction: column; }
+.coins { color: #f0c35a; font-size: 18px; font-weight: 800; animation: coins 1s ease-out; }
+.levelup { color: #9be28f; }
+@keyframes appear { from { opacity: 0; transform: translateY(-12px) scale(.9); } }
+@keyframes fall { 30% { filter: brightness(2.5); } to { transform: rotate(85deg) translateY(10px); opacity: .25; filter: grayscale(1); } }
+@keyframes coins { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .victory, .fallen, .coins { animation: none; } }
+
+/* Four poses side by side, one shown at a time. The cell shape comes from tools/sprites.py. */
+.legs { display: none; height: 100%; aspect-ratio: 249 / 300; overflow: hidden; filter: drop-shadow(0 3px 2px #0009); }
+.legs img { display: block; height: 100%; width: 400%; max-width: none; animation: stride .6s steps(4) infinite; }
+.walk > .still { display: none !important; }
+.walk > .legs { display: block; }
+.flip > .still, .flip > .legs { scale: -1 1; }
+@keyframes stride { to { transform: translateX(-100%); } }

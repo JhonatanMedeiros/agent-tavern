@@ -9,6 +9,12 @@ const en = {
   skillsOf: (name: string) => `${name}'s skills (automatic)`,
   learns: (level: number) => `level ${level}`,
   uses: ['editing files', 'reading and searching', 'running commands', ''],
+  beat: (name: string, monster: string) => `${name} beat the ${monster}!`,
+  found: (item: string) => `Found: ${item}`,
+  levelUp: (level: number) => `⭐ Level ${level}!`,
+  learned: (skill: string) => `New skill: ${skill}`,
+  soundOn: 'Turn sounds on',
+  soundOff: 'Turn sounds off',
   fightLog: 'Victories',
   noWins: 'No victories yet. One comes each time this agent finishes a task.',
   noFight: (name: string) => `${name} is not fighting right now.`,
@@ -49,6 +55,9 @@ const en = {
   activity: { read: '📖 reading', forge: '🔨 forging', run: '⚔ fighting bugs', search: '🔭 exploring', other: '✨ casting' }
 }
 
+// Portuguese names a monster with its article; only the slime is feminine.
+const article = (monster: string) => `${monster === 'Gosma' ? 'a' : 'o'} ${monster}`
+
 const pt: typeof en = {
   guild: 'A Guilda',
   tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja' },
@@ -60,11 +69,17 @@ const pt: typeof en = {
   skillsOf: (name) => `Habilidades de ${name} (automáticas)`,
   learns: (level) => `nível ${level}`,
   uses: ['editar arquivos', 'ler e buscar', 'rodar comandos', ''],
+  beat: (name, monster) => `${name} venceu ${article(monster)}!`,
+  found: (item) => `Achou: ${item}`,
+  levelUp: (level) => `⭐ Nível ${level}!`,
+  learned: (skill) => `Nova habilidade: ${skill}`,
+  soundOn: 'Ligar os sons',
+  soundOff: 'Desligar os sons',
   fightLog: 'Vitórias',
   noWins: 'Nenhuma vitória ainda. Vem uma a cada tarefa que este agente terminar.',
   noFight: (name) => `${name} não está lutando agora.`,
   won: (monster, gold, item, potion) =>
-    `Venceu ${monster}: +${gold} de ouro${potion ? ' (usou poção)' : ''}${item ? `, achou ${item}` : ''}`,
+    `Venceu ${article(monster)}: +${gold} de ouro${potion ? ' (usou poção)' : ''}${item ? `, achou ${item}` : ''}`,
   monsters: { slime: 'Gosma', goblin: 'Goblin', golem: 'Golem de Pedra', dragon: 'Dragão Vermelho' },
   items: { sword: 'Espada de ferro', bow: 'Arco de caça', hammer: 'Martelo de guerra', staff: 'Cajado antigo',
     boots: 'Botas de couro', helmet: 'Elmo de ferro', armor: 'Armadura de couro', ring: 'Anel de rubi', book: 'Grimório',

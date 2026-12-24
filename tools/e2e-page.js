@@ -72,6 +72,13 @@ async function run() {
 
   if (!query.has('run')) {
     if (query.get('tab')) await tab(query.get('tab'))
+    // Two moments too short to catch by chance.
+    if (query.get('scene') === 'walk') $$('.sprite').forEach((sprite) => sprite.classList.add('walk'))
+    if (query.get('scene') === 'victory') {
+      world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
+      listeners['agent.status.changed']()
+      await wait()
+    }
     return
   }
 
@@ -103,6 +110,9 @@ async function run() {
     await change()
     check('a refresh keeps the same buttons', kept === card('claude') && kept.isConnected)
 
+    const strips = $$('.sprite .legs img')
+    for (let i = 0; i < 100 && !strips.every((img) => img.complete); i++) await wait()
+    check('loads a walking strip per hero', strips.every((img) => img.naturalWidth === img.naturalHeight * 4 * 249 / 300))
     await click(card('claude'))
     listeners['agent.tool.after']({ terminalId: 't1', tool: 'Bash' })
     await wait()
@@ -131,6 +141,10 @@ async function run() {
     const rich = gold()
     world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
     await change()
+    check('celebrates the victory', !$('.victory').hidden && $('.victory').textContent.includes('beat the'))
+    const speaker = () => $$('nav .tab').at(-1)
+    await click(speaker())
+    check('turns sounds on', speaker().textContent === '🔊' && stored.guild.sound === true)
     await tab('battle')
     check('pays a finished task', gold() > rich && $('.battle .diary').textContent.includes('Beat the'))
     check('the resting hero has no monster', $('.fighter.foe').hidden)

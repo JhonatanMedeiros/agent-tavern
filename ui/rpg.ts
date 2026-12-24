@@ -42,6 +42,7 @@ export type Guild = {
   owned: Partial<Record<ItemId, number>>
   equipped: { [heroKey: string]: Gear }
   log: Loot[]
+  sound?: boolean
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })

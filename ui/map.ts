@@ -1,4 +1,4 @@
-import { el } from './dom.ts'
+import { el, walker } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Hero, type HeroClass, type Journal, moodOf } from './model.ts'
 import { type RegionId, REGIONS, TAVERN, guildLevel } from './world.ts'
@@ -26,7 +26,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
   tavern.name.textContent = t.regions.tavern
   tavern.button.onclick = actions.home
   const pins = REGIONS.map((region) => ({ region, ...pin(region.x, region.y) }))
-  const tokens = new Map<string, HTMLButtonElement>()
+  const tokens = new Map<string, { button: HTMLButtonElement; body: ReturnType<typeof walker> }>()
 
   function render(
     agents: Hero[],
@@ -57,7 +57,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
     // Tokens stay in the page so that a change of place is a walk across the island.
     for (const [key, token] of tokens) {
       if (!agents.some((agent) => agent.key === key)) {
-        token.remove()
+        token.button.remove()
         tokens.delete(key)
       }
     }
@@ -66,24 +66,22 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
       const who = cast.get(agent.key)!
       let token = tokens.get(agent.key)
       if (!token) {
-        token = el('button', 'token')
-        token.append(el('img'))
+        const button = el('button', 'token')
+        token = { button, body: walker(button) }
         tokens.set(agent.key, token)
-        root.append(token)
+        root.append(button)
       }
+      token.body.dress(who.heroClass)
       const id = moodOf(agent.state) === 'rest' ? undefined : places.get(agent.workspaceId)
       const place = REGIONS.find((region) => region.id === id) ?? TAVERN
       const slot = crowd.get(id ?? 'tavern') ?? 0
       crowd.set(id ?? 'tavern', slot + 1)
-      token.title = `${who.name} · ${agent.workspace}`
-      token.setAttribute('aria-label', token.title)
-      const face = token.querySelector('img')!
-      const src = `../assets/${who.heroClass}.webp`
-      if (face.getAttribute('src') !== src) face.src = src
+      const { button, body } = token
+      button.title = `${who.name} · ${agent.workspace}`
+      button.setAttribute('aria-label', button.title)
       // Side by side above the pin, alternating left and right.
-      token.style.left = `${place.x + Math.ceil(slot / 2) * (slot % 2 ? 4 : -4)}%`
-      token.style.top = `${place.y - 4}%`
-      token.onclick = () => actions.visit(agent.key)
+      body.go(place.x + Math.ceil(slot / 2) * (slot % 2 ? 4 : -4), place.y - 4)
+      button.onclick = () => actions.visit(agent.key)
     }
   }
 

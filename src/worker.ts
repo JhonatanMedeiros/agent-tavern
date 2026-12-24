@@ -163,6 +163,7 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
   const present = () => state.heroes.map((hero) => hero.key)
 
+  orca.panels.handle('tavern.sound', async ({ on }) => change({ ...guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => change(isItem(item) ? buy(guild, item) : null))
   orca.panels.handle('tavern.equip', async ({ key, item }) =>
     change(isItem(item) ? equip(guild, key, item, present()) : null)

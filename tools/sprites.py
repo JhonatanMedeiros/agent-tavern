@@ -62,8 +62,75 @@ def keyed(sheet):
     return image
 
 
-if (source / 'monsters.png').exists():
-    cut('monsters.png', ['monster-slime', 'monster-goblin', 'monster-golem', 'monster-dragon'])
+def blobs(alpha):
+    """The separate shapes of a picture, as lists of pixels."""
+    width, height = alpha.size
+    solid = bytearray(1 if value > 100 else 0 for value in alpha.tobytes())
+    found = []
+    for start in range(len(solid)):
+        if not solid[start]:
+            continue
+        solid[start] = 0
+        shape, todo = [], [start]
+        while todo:
+            at = todo.pop()
+            y, x = divmod(at, width)
+            shape.append((x, y))
+            for near, ok in ((at - 1, x > 0), (at + 1, x < width - 1), (at - width, y > 0), (at + width, y < height - 1)):
+                if ok and solid[near]:
+                    solid[near] = 0
+                    todo.append(near)
+        found.append(shape)
+    return found
+
+
+def frames(sheet):
+    """Four walking poses. Their boxes can overlap, so they are told apart by shape, not by column."""
+    image = keyed(sheet)
+    shapes = sorted(blobs(image.getchannel('A')), key=len, reverse=True)
+    middle = lambda shape: sum(x for x, _ in shape) / len(shape)
+    bodies = sorted(shapes[:4], key=middle)
+    for loose in shapes[4:]:
+        if len(loose) > 40:
+            min(bodies, key=lambda body: abs(middle(body) - middle(loose))).extend(loose)
+    pixels = image.load()
+    result = []
+    for body in bodies:
+        left, top = min(x for x, _ in body), min(y for _, y in body)
+        frame = Image.new('RGBA', (max(x for x, _ in body) - left + 1, max(y for _, y in body) - top + 1))
+        out = frame.load()
+        for x, y in body:
+            out[x - left, y - top] = pixels[x, y]
+        # The head holds still while legs and cloth move, so it is what lines the poses up.
+        head = [x - left for x, y in body if y - top < frame.height * 0.35]
+        result.append((frame, sum(head) / len(head)))
+    return result
+
+
+def walks(classes, height=300):
+    strips = {}
+    for hero in classes:
+        poses = frames(f'walk_{hero}.png')
+        if hero == 'smith':
+            poses[2] = poses[0]  # the third pose lost its hammer
+        scale = height / max(frame.height for frame, _ in poses)
+        strips[hero] = [(f.resize((round(f.width * scale), round(f.height * scale)), Image.LANCZOS), x * scale) for f, x in poses]
+    # One cell shape for every class, so a single CSS rule fits them all.
+    half = max(max(x, f.width - x) for poses in strips.values() for f, x in poses)
+    width = round(half * 2) + 2
+    for hero, poses in strips.items():
+        strip = Image.new('RGBA', (width * 4, height))
+        for i, (frame, head) in enumerate(poses):
+            strip.paste(frame, (i * width + round(width / 2 - head), height - frame.height))
+        strip.save(target / f'walk-{hero}.webp', quality=88)
+    print(f'walk cell: {width} / {height}')
+
+
+classes = ['mage', 'smith', 'ranger', 'knight', 'healer', 'rogue']
+if all((source / f'walk_{hero}.png').exists() for hero in classes):
+    walks(classes)
+if (source / 'monsters2.png').exists():
+    cut('monsters2.png', ['monster-slime', 'monster-goblin', 'monster-golem', 'monster-dragon'])
 if (source / 'items.png').exists():
     sheet = keyed('items.png')
     width, height = sheet.width // 4, sheet.height // 3

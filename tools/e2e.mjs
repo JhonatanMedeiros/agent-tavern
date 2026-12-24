@@ -55,6 +55,10 @@ for (const tab of ['hall', 'map', 'battle', 'bag']) {
   await chrome('1100,900', `--screenshot=${join(out, `${tab}.png`)}`, `${url}?tab=${tab}&lang=pt`)
   await chrome('900,1300', `--screenshot=${join(out, `narrow-${tab}.png`)}`, `${url}?tab=${tab}&narrow=340`)
 }
+// Short budgets, so the banner and the steps are still there when the picture is taken.
+for (const scene of ['walk', 'victory']) {
+  await chrome('1100,900', '--virtual-time-budget=2000', `--screenshot=${join(out, `${scene}.png`)}`, `${url}?scene=${scene}&lang=pt`)
+}
 server.close()
 console.log(report)
 console.log(`screenshots: ${out}`)
