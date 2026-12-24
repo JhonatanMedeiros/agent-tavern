@@ -78,7 +78,11 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .rest:not(.walk) > .bubble { bottom: 76%; }
 .bubble.alert { background: var(--help); color: var(--ink); font-weight: 800; font-size: clamp(12px, 2cqw, 15px); }
 /* Names only where they are asked for; the list has them all. */
-.sprite:not(.selected, .help, .leader, :hover, :focus-visible) .tag { visibility: hidden; }
+/* Names lie over the heroes, but under those who call (from 72 on), whose sign must stay whole. */
+.world > .tag { z-index: 71; pointer-events: none; transition: left 2.4s linear, top 2.4s linear; }
+.sprite:not(.selected, .help, .leader, :hover, :focus-visible) + .tag { visibility: hidden; }
+.sprite:is(.help, .selected) + .tag { z-index: 130; }
+.sprite:is(:hover, :focus-visible) + .tag { z-index: 141; }
 .sprite:is(:hover, :focus-visible) { z-index: 140 !important; }
 
 /* Everyone, by what they need */
@@ -295,7 +299,7 @@ details > .feat { margin-bottom: 6px; }
 @media (max-width: 370px) { nav .tab:not(.cog) .symbol { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sprite, .token { transition: none; }
+  .sprite, .world > .tag, .token { transition: none; }
   .sprite > .still, .legs img, .fighter img, .mate { animation: none !important; }
   .pin.help, .victory, .fallen, .coins { animation: none; }
   .strike { animation: none; opacity: 1; }

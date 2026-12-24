@@ -331,7 +331,12 @@ async function run() {
     await click(calls_()[0].querySelector('.go'))
     check('answers the most urgent call', calls.some(([method, params]) => method === 'terminal.focus' && params.terminalId === 'clan-term3'))
     check('counts those outside', $$('.sprite').length === 12 && $('.more').textContent.includes('+18'))
-    check('the leaders in the hall carry their crest', $$('.sprite.leader .crest:not([hidden])').length === 3)
+    check('the leaders in the hall carry their crest', $$('.sprite.leader + .tag .crest:not([hidden])').length === 3)
+    const layer = (node) => Number(getComputedStyle(node).zIndex)
+    const over = (tags, sprites) => Math.min(...$$(tags).map(layer)) > Math.max(...$$(sprites).map(layer))
+    check('no hero covers the name of a caller', over('.sprite.help + .tag', '.sprite'))
+    check('other names give way to callers only', over('.world > .tag', '.sprite:not(.help)') && over('.sprite.help', '.sprite:not(.help, .selected) + .tag'))
+    check('names stay under their heroes', $$('.sprite').every((node) => node.style.left === node.nextElementSibling.style.left && node.style.top === node.nextElementSibling.style.top))
     await click($('[data-place=map]'))
     const tokens = $$('.token').length
     check('the map shows camps, not everyone', tokens >= 6 && tokens <= 12 && $$('.pin .number').filter(seenNode).length === 3)

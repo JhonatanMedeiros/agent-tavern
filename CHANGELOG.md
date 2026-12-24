@@ -2,6 +2,11 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.19.2
+
+- In a full hall, nobody covers the name of a hero who calls, and other names give way only to
+  callers.
+
 ## 0.19.1
 
 - The noble hall turns to night too.

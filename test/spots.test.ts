@@ -48,3 +48,11 @@ test('spots are far enough apart for heroes not to cover each other', () => {
     for (const [bx, by] of all.slice(0, i)) assert.ok(Math.hypot((ax - bx) / 7, (ay - by) / 8) >= 1, `${ax},${ay} ${bx},${by}`)
   }
 })
+
+test('the first four who call do not stand on the name of another', () => {
+  const first = SPOTS.help.slice(0, 4)
+  for (const [ax, ay] of first) {
+    // A name is about 8% of the hall wide and 3% high, under the feet; a hero is 17% high.
+    for (const [bx, by] of first) assert.ok(by <= ay || by - 17 >= ay + 3 || Math.abs(ax - bx) >= 7.5, `${bx},${by} on ${ax},${ay}`)
+  }
+})

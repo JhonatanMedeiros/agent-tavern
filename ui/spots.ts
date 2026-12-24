@@ -18,9 +18,10 @@ export const DECOR_SPOTS = {
 
 // Where a hero's feet can be: clear of tables and decorations, and all far enough apart that no two
 // heroes cover each other. Those who need you stand in front, those at rest along the walls.
+// The first four who call have room for their names too.
 export const SPOTS: Record<Mood, [number, number][]> = {
   adventure: [[56, 53.5], [34, 67], [51, 66.5], [37, 56.5], [57, 61.7], [49, 53.5]],
-  help: [[42, 83.5], [59, 76], [42.5, 72.5], [70, 72.5], [29.5, 79], [51.5, 85.5]],
+  help: [[42, 83.5], [59, 76], [29.5, 79], [70, 72.5], [42.5, 72.5], [51.5, 85.5]],
   rest: [[26.5, 70.5], [74, 58], [18.5, 64], [82, 64], [27.5, 59], [64, 55]]
 }
 

@@ -62,7 +62,7 @@ const demoHeroes = (): Hero[] => {
   ]
 }
 
-type View = { sprite: HTMLButtonElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
+type View = { sprite: HTMLButtonElement; tag: HTMLElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
 
 export async function mount(root: HTMLElement) {
   const t = strings(orca.locale)
@@ -243,15 +243,17 @@ export async function mount(root: HTMLElement) {
     const tag = el('span', 'tag')
     const crest = crestView()
     const name = el('span')
+    // Beside the hero, not inside, so that it can lie over those who stand in front.
+    tag.ariaHidden = 'true'
     tag.append(crest.root, name)
-    sprite.append(bubble, tag)
+    sprite.append(bubble)
     const body = walker(sprite)
     sprite.onclick = () => {
       selected = key
       render()
     }
-    world.append(sprite)
-    v = { sprite, body, bubble, name, crest }
+    world.append(sprite, tag)
+    v = { sprite, tag, body, bubble, name, crest }
     views.set(key, v)
     return v
   }
@@ -409,6 +411,7 @@ export async function mount(root: HTMLElement) {
     for (const [key, v] of views) {
       if (!onStage.has(key)) {
         v.sprite.remove()
+        v.tag.remove()
         views.delete(key)
       }
     }
@@ -453,6 +456,7 @@ export async function mount(root: HTMLElement) {
       const [x, y] = spots[index]!
       v.body.go(x, y)
       v.sprite.style.zIndex = String(Math.round(y))
+      Object.assign(v.tag.style, { left: `${x}%`, top: `${y}%` })
     }
     const kin = crowd ? clanOf(heroes.get(selected!)!).id : ''
     for (const { key, agent } of keyed) {
