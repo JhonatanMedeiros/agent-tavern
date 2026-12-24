@@ -1,0 +1,73 @@
+# Architecture
+
+## Pieces
+
+```
+Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ panel or editor (ui/)
+                          │    ▲                                │
+                          │    └──────── requests ──────────────┘
+                          ▼
+                     plugin storage
+```
+
+- **Worker** (`src/worker.ts`): the only part that talks to Orca and the only one that writes. It
+  lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
+- **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
+  keep no progress of their own; they draw what the worker sends and ask it for changes.
+- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `world.ts`): pure
+  functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
+
+## Files
+
+| Path | Holds |
+| --- | --- |
+| `orca-plugin.json` | Manifest: contributions, capabilities, version |
+| `src/store.ts` | The single writer of storage, size trimming and safety copies |
+| `src/protocol.ts` | Types of the requests and events between worker and screens |
+| `ui/app.ts` | The page: tabs, tavern stage, cards, demo |
+| `ui/{battle,map,bag,board,sheet,victory}.ts` | One view each |
+| `ui/i18n.ts` | All visible text, English and Portuguese |
+| `ui/style.css` | All styling |
+| `assets/` | Images used at run time |
+| `tools/` | End to end test and art slicing |
+| `test/` | Unit and worker tests |
+
+## One refresh
+
+The worker refreshes on `agent.status.changed`, every 10 seconds, and when a screen asks. Only one
+refresh runs at a time, with at most one more waiting.
+
+1. List up to 40 active workspaces and their agents.
+2. `enrol`: give each agent its lasting hero (`ui/roster.ts`).
+3. `record`: follow each hero's task and diary, and report the tasks that just ended.
+4. `reward`, `count`, `settle`: pay victories, missions and achievements.
+5. Trim to the size limit, replace the data in memory in one step, then write and publish.
+
+Between steps 2 and 5 there is no `await`, so nothing sees half-done progress.
+
+## Activity
+
+The `agent.tool.before` and `agent.tool.after` hooks tell what a terminal agent is doing. Only a
+category is kept (`read`, `forge`, `run`, `search`, `other`), in memory. Orca **waits** on the
+`before` hook: its handler returns nothing and defers the redraw.
+
+## Storage
+
+One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it or none. Orca limits
+a value to 256 KiB; `fit` keeps it under 220 KiB by trimming diary lines first and only then
+dropping the heroes unseen the longest.
+
+Safety copies are kept under `backup.daily`, `backup.reset`, `backup.earlier`, `backup.restore` and
+`backup.upgrade`.
+
+Old saves must keep loading. Add fields as optional, or migrate in `openStore`.
+
+## Screens
+
+Messages to a screen are limited to 256 KiB, so the worker sends diary lines only for heroes on
+screen, and fewer of them when needed.
+
+Views rebuild only when their data changes, and card and sprite elements are reused: replacing a
+button under the pointer loses the click.
+
+Positions in the tavern and on the map are percentages of the background picture.

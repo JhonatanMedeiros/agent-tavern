@@ -1,49 +1,100 @@
 # Agent Tavern
 
-An [Orca](https://github.com/stablyai/orca) plugin that shows your agents as adventurers in a guild tavern.
+An [Orca](https://github.com/stablyai/orca) plugin that shows your AI agents as adventurers in a
+guild tavern. You see at a glance who is working, who needs you and who is done, and the work they
+finish turns into XP, gold and gear.
 
-- Every agent Orca detects, in every workspace, is a hero: on a quest, asking for your help, or resting.
-- Heroes of agents running in an Orca terminal show what they are doing (reading, forging, exploring).
-- Heroes last: one per agent in each workspace, whichever session is playing, with its name, class, level and gear.
-- A diary per hero, written even while the tavern is closed, and a level that grows with each quest.
-- Heroes walk between places, and a victory shows the monster falling, the gold and any level or skill gained. Sounds are off until you turn them on.
-- Battle tab: while an agent works, its hero fights a monster; finishing the task wins gold and XP by the time worked, and sometimes an item. Replies under a minute do not count for missions.
-- Map tab: each workspace takes a region of the island, with its own arena. Ruins and swamp open at hero levels 5 and 10.
-- Skills: each class learns a new one at levels 2, 4 and 8, each with a bonus.
-- Each region breeds its own monsters; a task of 20 minutes or more faces a boss, for double gold and a sure item.
-- Board tab: three daily missions and ten achievements, each paying gold once.
-- A relic for each class, and six decorations to buy for the tavern.
-- Hero tab: rename a hero, pick the class, see deeds and history, or erase all progress.
-- Safety copies: the start of each day, and whatever was there before erasing or restoring, can be brought back.
-- Backpack and shop: buy gear and hand it to heroes. Gear changes attack, defense, luck and gold.
-- Go to a hero's terminal (or workspace, for native chats); the status bar counter jumps to one that needs you.
+![The tavern with three heroes](docs/images/tavern.webp)
+
+| Battle | Map | Shop |
+| --- | --- | --- |
+| ![A hero fighting a monster](docs/images/battle.webp) | ![The island map](docs/images/map.webp) | ![The tavern shop](docs/images/shop.webp) |
+
+_Screenshots come from the automated test, with simulated agents._
+
+## Features
+
+**Following your agents**
+
+- Every agent Orca detects, in every workspace, is a hero: on a quest, asking for your help, or
+  resting.
+- Heroes of agents running in an Orca terminal show what they are doing (reading, forging,
+  exploring) while the tool runs.
+- Jump to a hero's terminal, or to its workspace for native chats. The status bar counter jumps to
+  one that needs you.
 - Optional notification when an agent needs you (off by default).
-- Right sidebar panel, or a full tab: create a **New Agent Tavern** file (`.tavern`).
-- English and Portuguese, following Orca's language.
+- A diary per hero, written even while the tavern is closed.
+
+**The game**
+
+- Heroes last: one per agent in each workspace, whichever session is playing, with its name, class,
+  level and gear.
+- While an agent works its hero fights a monster. Finishing the task wins XP and gold by the time
+  worked, and sometimes an item.
+- Six classes with skills unlocked by level, gear, relics, potions and tavern decorations.
+- An island map with a region per workspace, daily missions and achievements.
+
+The exact numbers are in [docs/GAME.md](docs/GAME.md).
+
+**Keeping progress**
+
+- Safety copies of the start of each day, and of what was there before erasing or restoring.
+
+## Install
+
+Requires Orca 1.4.320 or newer with plugins turned on (Settings → Plugins). There is no build step
+and nothing to install from npm.
+
+```sh
+git clone https://github.com/JhonatanMedeiros/agent-tavern.git
+orca plugin dev load ./agent-tavern
+```
+
+On Linux, outside Orca's own terminals, the command is `orca-ide`. A bare `orca` there is usually
+the GNOME screen reader.
+
+The first load fails with `approval_required` and prints what the plugin asks for, together with the
+command to approve it. Read it before approving.
+
+## Use
+
+- Open **Agent Tavern** in the right sidebar, or create a **New Agent Tavern** file (`.tavern`) for
+  a full tab.
+- Start an agent in any workspace and its hero walks in.
+- **Show a demo** appears when no agent is running.
+- The interface follows Orca's language: English or Portuguese.
 
 ## Privacy and access
 
 The plugin has a worker, which Orca treats as **full access**: it is not sandboxed. Its code uses
-only Orca's plugin API, with no network, processes or file access. It reads agents and workspaces,
-focuses terminals when you ask, and stores its diary (task titles included) in its own storage.
-From tool calls it keeps only the category of the tool, never its input or output. Orca consults
-it before each tool call of a terminal agent, a point where a plugin may refuse; this one never does.
+only Orca's plugin API, with no network, processes or file access.
+
+| It can | Why |
+| --- | --- |
+| Read agents and workspaces | To draw the heroes |
+| Show a terminal or workspace | Only when you click "Go to" or run the command |
+| Store data in its own storage | Progress and diaries, task titles included |
+| Read its setting and show notifications | For the optional notification |
+
+From tool calls it keeps only the category of the tool, never its input or output. Orca consults the
+plugin before each tool call of a terminal agent, a point where a plugin may refuse; this one never
+does.
 
 ## Limits
 
 - At most 40 active workspaces and 12 heroes on stage (all of them appear in the list).
 - Agents running outside Orca are not seen.
+- What a hero is doing is only known for agents in Orca terminals, not native chats.
 - The fight is decoration driven by time: only the agent finishing its task ends it.
 
-## Develop
+## Documentation
 
-```sh
-orca plugin dev watch .   # on Linux outside Orca's terminals the command is orca-ide
-npm test
-npm run e2e               # clicks through the panel in headless Chrome, with a pretend Orca
-orca plugin check .
-python3 tools/sprites.py  # rebuilds assets/ from the source art (needs Pillow)
-```
+- [Game rules](docs/GAME.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Guide for AI agents](AGENTS.md)
+- [Changelog](CHANGELOG.md)
+- [Security](SECURITY.md)
 
 ## Art
 

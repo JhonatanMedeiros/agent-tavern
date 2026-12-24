@@ -1,0 +1,131 @@
+# Game rules
+
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts` and `ui/world.ts`. If
+this page and the code disagree, the code is right; please fix the page.
+
+## Heroes
+
+There is one hero per agent type in each workspace. A second agent of the same type, running at the
+same time, gets a hero of its own. Names and classes are picked automatically and can be changed in
+the Hero tab.
+
+Classes: Mage, Smith, Ranger, Knight, Healer, Rogue.
+
+| State in Orca | In the tavern |
+| --- | --- |
+| Working | On a quest |
+| Waiting or blocked | Needs you |
+| Done | Resting |
+
+## Tasks and time
+
+A task starts when an agent starts working and ends when it is done. Only time working counts:
+waiting for your answer does not, and neither does a stretch longer than 3 minutes that the plugin
+did not see (Orca closed or asleep).
+
+**Effort** is the time worked divided by 5 minutes, never below 0.2 or above 3.
+
+## XP and levels
+
+A finished task gives `20 × effort` XP. Each level takes 100 XP.
+
+## Fights
+
+While a task is open the hero fights a monster. The health bars only show the passing of time; the
+fight ends when the task does.
+
+| Monster | Base gold | Chance |
+| --- | --- | --- |
+| Slime | 20 | 3 in 9 |
+| Goblin | 25 | 3 in 9 |
+| Golem | 35 | 2 in 9 |
+| Dragon | 60 | 1 in 9 |
+
+A task of **20 minutes or more** faces a boss.
+
+**Gold** = base × (100% + gold bonus + 50% if a potion is used) × effort, doubled for a boss.
+
+**Item drop**: (20 + 2 × luck)%, scaled down when effort is below 1. A boss always drops one. Drops
+are a potion (3 in 6), boots, sword or helmet.
+
+A **potion** is used on the next victory of at least 1 minute.
+
+## Stats and skills
+
+Attack starts at `5 + 2 × level`, defense at `2 + level`. Gear and skills add to them.
+
+| Level | Skill slot | Bonus | Used while the agent |
+| --- | --- | --- | --- |
+| 1 | First | none | edits files (and by default) |
+| 2 | Second | +2 defense | reads or searches |
+| 4 | Third | +3 attack | runs commands |
+| 8 | Fourth | +5 luck, +10% gold | |
+
+Skill names differ per class; see `ui/skills.ts`.
+
+## Shop
+
+You start with 100 gold. Gear is shared by the guild: a copy can be worn by one hero at a time.
+
+| Gear | Slot | Effect | Price |
+| --- | --- | --- | --- |
+| Leather boots | Feet | +3 defense | 90 |
+| Iron sword | Weapon | +6 attack | 120 |
+| Iron helmet | Head | +4 defense | 150 |
+| Leather armor | Body | +6 defense | 220 |
+| Ruby ring | Ring | +5 luck | 250 |
+| Grimoire | Book | +10% gold | 300 |
+| Hunting bow | Weapon | +9 attack | 350 |
+| War hammer | Weapon | +11 attack | 600 |
+| Old staff | Weapon | +14 attack | 1000 |
+| Health potion | | +50% gold, once | 40 |
+
+Relics cost 2500 each and only one class can wear each:
+
+| Relic | Class | Effect |
+| --- | --- | --- |
+| Archmage staff | Mage | +18 attack |
+| Anvil breaker | Smith | +14 attack, +6 defense |
+| Wind bow | Ranger | +16 attack, +5 luck |
+| Oath blade | Knight | +15 attack, +5 defense |
+| Holy psalter | Healer | +8 defense, +20% gold |
+| Shadow signet | Rogue | +6 attack, +15 luck |
+
+Decorations are bought once, appear in the tavern and do not affect fights: potted fern (150), red
+rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog (1500).
+
+## Map
+
+| Region | Opens at hero level |
+| --- | --- |
+| Forest, Mine, Tower | 1 |
+| Ruins | 5 |
+| Swamp | 10 |
+
+Each workspace takes a region. Every region has its own arena and its own four monsters.
+
+## Daily missions
+
+| Mission | Reward |
+| --- | --- |
+| Finish 5 tasks | 60 |
+| Work for 30 minutes | 60 |
+| Win with 2 different heroes | 40 |
+
+Tasks shorter than 1 minute pay XP and gold but do not count towards finishing tasks or winning with
+different heroes.
+
+## Achievements
+
+| Achievement | Goal | Reward |
+| --- | --- | --- |
+| First blood | Win a fight | 25 |
+| Veteran guild | Win 25 fights | 100 |
+| Living legend | Win 100 fights | 300 |
+| Giant slayer | Beat a boss | 50 |
+| Dragon slayer | Beat a dragon | 50 |
+| Adept | Take a hero to level 4 | 80 |
+| Master | Take a hero to level 8 | 200 |
+| Full company | Win with 4 heroes | 100 |
+| Collector | Own 5 different items | 100 |
+| Deep coffers | Earn 1000 gold from fights | 150 |
