@@ -67,7 +67,7 @@ export async function mount(root: HTMLElement) {
   const purse = el('span', 'purse')
   type Tab = keyof typeof t.tabs
   let tab: Tab = 'hall'
-  const battle = battleView(t)
+  const battle = battleView(t, orca.locale.toLowerCase().startsWith('pt'))
   const bag = bagView(t, {
     buy: (item) => void trade(() => orca.plugin.request('tavern.buy', { item }), (g) => buy(g, item)),
     equip: (item) =>

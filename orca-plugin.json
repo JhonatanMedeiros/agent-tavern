@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agent-tavern",
   "name": "Agent Tavern",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "All your agents as adventurers in a guild tavern: live status, what they are doing, and a diary of each one.",
   "license": "MIT",
   "repository": "https://github.com/JhonatanMedeiros/agent-tavern",

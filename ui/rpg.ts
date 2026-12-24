@@ -1,5 +1,6 @@
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
 import { type Entry, hash } from './model.ts'
+import { type Bonus, TIERS } from './skills.ts'
 
 export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book'] as const
 export type Slot = (typeof SLOTS)[number]
@@ -54,8 +55,9 @@ export const monsterFor = (seed: string): MonsterId => ODDS[hash(seed) % ODDS.le
 
 export function stats(guild: Guild, hero: string, heroLevel: number) {
   const total = { attack: 5 + heroLevel * 2, defense: 2 + heroLevel, luck: 0, gold: 0 }
-  for (const id of Object.values(guild.equipped[hero] ?? {})) {
-    const item: Item = ITEMS[id]
+  const worn = Object.values(guild.equipped[hero] ?? {}).map((id) => ITEMS[id] as Bonus)
+  const learned = TIERS.filter((tier) => heroLevel >= tier.level).map((tier) => tier.bonus)
+  for (const item of [...worn, ...learned]) {
     total.attack += item.attack ?? 0
     total.defense += item.defense ?? 0
     total.luck += item.luck ?? 0
@@ -73,8 +75,8 @@ export function fight(elapsedMs: number, power: { attack: number; defense: numbe
   }
 }
 
-export function reward(guild: Guild, hero: string, seed: string, at: number): Guild {
-  const power = stats(guild, hero, 1)
+export function reward(guild: Guild, hero: string, seed: string, at: number, heroLevel = 1): Guild {
+  const power = stats(guild, hero, heroLevel)
   const monster = monsterFor(seed)
   const potion = (guild.owned.hp ?? 0) > 0
   const percent = 100 + power.gold + (potion ? POTION_PERCENT : 0)

@@ -6,6 +6,7 @@ import {
   type TavernState,
   activityOf,
   keyOf,
+  level,
   moodOf,
   record
 } from '../ui/model.ts'
@@ -89,7 +90,10 @@ export default async function activate(orca: OrcaWorkerApi) {
     const next = record(stored, heroes, Date.now())
     if (next.changed) await orca.storage.set(JOURNAL_KEY, next.journal)
     if (next.finished.length) {
-      for (const quest of next.finished) guild = reward(guild, quest.key, quest.seed, Date.now())
+      for (const quest of next.finished) {
+        const heroLevel = level(next.journal[quest.key]?.quests ?? 0).level
+        guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel)
+      }
       await orca.storage.set(GUILD_KEY, guild)
     }
     const previous = state.heroes

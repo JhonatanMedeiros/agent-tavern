@@ -97,3 +97,13 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .token img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #000a); }
 @keyframes pulse { to { box-shadow: 0 0 14px #ffcf4a; } }
 @media (prefers-reduced-motion: reduce) { .token { transition: none; } .pin.help { animation: none; } }
+
+.skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill { display: flex; flex-direction: column; border: 2px solid #4b557e; border-radius: 6px; padding: 3px 8px; }
+.skill small { font-size: 10px; }
+.skill.on { border-color: #f0c35a; background: #2a3252; }
+.skill.locked { opacity: .45; }
+.strike { position: absolute; left: 64%; top: 30%; translate: -50% 0; white-space: nowrap; font-weight: 800; color: #ffe27a;
+  text-shadow: 0 2px 0 #000; font-size: clamp(10px, 2.2cqw, 18px); opacity: 0; animation: rise 1.4s infinite; }
+@keyframes rise { 0%, 30% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160%); } }
+@media (prefers-reduced-motion: reduce) { .strike { animation: none; opacity: 1; } }

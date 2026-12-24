@@ -1,10 +1,11 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf } from './model.ts'
+import { SKILLS, TIERS, skillFor } from './skills.ts'
 import type { RegionId } from './world.ts'
 import { type Guild, fight, monsterFor, questStart, stats } from './rpg.ts'
 
-export function battleView(t: ReturnType<typeof strings>) {
+export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
   const root = el('div', 'battle')
   const scene = el('div', 'scene')
   const background = el('img', 'bg')
@@ -23,9 +24,12 @@ export function battleView(t: ReturnType<typeof strings>) {
   }
   const hero = fighter('ally')
   const foe = fighter('foe')
-  scene.append(background, banner, hero.box, foe.box)
+  const strike = el('span', 'strike')
+  scene.append(background, banner, hero.box, foe.box, strike)
+  const skills = el('div', 'skills')
+  const skillsTitle = el('b', 'diary-title')
   const log = el('div', 'diary')
-  root.append(scene, el('b', 'diary-title', `⚔ ${t.fightLog}`), log)
+  root.append(scene, skillsTitle, skills, el('b', 'diary-title', `⚔ ${t.fightLog}`), log)
 
   function render(
     agent: Hero | undefined,
@@ -40,6 +44,8 @@ export function battleView(t: ReturnType<typeof strings>) {
     const fighting = !!agent && !!who && !!start && moodOf(agent.state) !== 'rest'
     hero.box.hidden = !who
     foe.box.hidden = !fighting
+    strike.hidden = !fighting || agent.state !== 'working'
+    skills.hidden = skillsTitle.hidden = !who
     scene.classList.toggle('fighting', fighting && agent.state === 'working')
     if (who && agent) {
       const src = `../assets/${who.heroClass}.webp`
@@ -59,6 +65,25 @@ export function battleView(t: ReturnType<typeof strings>) {
     } else {
       hero.fill.style.width = '100%'
       banner.textContent = who ? t.noFight(who.name) : t.empty
+    }
+    if (who && agent) {
+      const heroLevel = level(journal[agent.key]?.quests ?? 0).level
+      const active = skillFor(agent.activity, heroLevel)
+      const names = SKILLS[who.heroClass].map(([icon, en, pt]) => `${icon} ${portuguese ? pt : en}`)
+      skillsTitle.textContent = t.skillsOf(who.name)
+      skills.replaceChildren(
+        ...TIERS.map((tier, i) => {
+          const locked = heroLevel < tier.level
+          const chip = el('div', `skill${locked ? ' locked' : fighting && i === active ? ' on' : ''}`)
+          const bonus = Object.entries(tier.bonus).map(([stat, value]) => `+${value}${stat === 'gold' ? '%' : ''} ${t[stat as 'gold']}`)
+          const note = locked ? [t.learns(tier.level), ...bonus] : [...bonus, ...(tier.on.length ? [t.uses[i]!] : [])]
+          chip.append(el('b', '', names[i]!), el('small', 'dim', note.join(' · ')))
+          return chip
+        })
+      )
+      const damage = stats(guild, agent.key, heroLevel).attack
+      const text = `${names[active]} -${damage}`
+      if (strike.textContent !== text) strike.textContent = text
     }
     const wins = guild.log.filter((loot) => loot.hero === agent?.key).slice(-5).reverse()
     log.replaceChildren(
