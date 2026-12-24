@@ -3,7 +3,7 @@ import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
 import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
-import { headView } from './head.ts'
+import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
 import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
@@ -120,6 +120,8 @@ export async function mount(root: HTMLElement) {
   let tab: Tab = 'hall'
   let place: Place = 'hall'
   let editing = false
+  // The workspace open in Orca.
+  let here: string | null = null
   // One column: the list is a page of its own, and a line in it opens the hero.
   const stacked = matchMedia('(max-width: 765px)')
   const portuguese = orca.locale.toLowerCase().startsWith('pt')
@@ -495,7 +497,7 @@ export async function mount(root: HTMLElement) {
       const waited = now - agent.stateStartedAt
       const calling = crowd && mood === 'help'
       const style = !crowd ? '' : calling ? ` call urgent-${urgency(waited)}` : ' member'
-      c.card.className = `card ${mood}${style}${chosen ? ' selected' : ''}`
+      c.card.className = `card ${mood}${style}${chosen ? ' selected' : ''}${agent.workspaceId === here ? ' here' : ''}`
       c.pick.setAttribute('aria-pressed', String(chosen))
       for (const img of [c.img, c.small]) wear(img, src)
       c.name.textContent = leaders.has(key) && !calling ? t.leads(name) : name
@@ -508,10 +510,12 @@ export async function mount(root: HTMLElement) {
       const clan = t.clan(clanOf(agent).name)
       c.quest.textContent = !crowd ? quest : calling && title ? title : placeOf(agent)
       c.where.textContent = `${!crowd ? where : calling && title ? `${clan} · ${placeOf(agent)}` : clan} · ${agent.agent ?? '?'}`
-      c.pick.title = `${crowd && title ? `${title}\n` : ''}${c.quest.textContent}\n${c.where.textContent}`
+      c.pick.title = `${crowd && title ? `${title}\n` : ''}${c.quest.textContent}\n${c.where.textContent}${agent.workspaceId === here ? `\n${t.here}` : ''}`
       c.goButton.hidden = demo || (crowd && !calling)
-      c.goButton.textContent = calling ? t.answer : t.goShort
-      c.goButton.title = agent.terminalId ? t.go : t.goWorkspace
+      const way = wayTo(t, agent, here, calling)
+      c.goButton.textContent = way.short
+      c.goButton.title = way.long
+      c.goButton.classList.toggle('arrived', way.arrived)
       c.goButton.setAttribute('aria-label', `${c.goButton.title}: ${name}`)
       c.face.className = `face ${mood}${chosen ? ' selected' : ''}`
       c.face.title = name
@@ -545,7 +549,7 @@ export async function mount(root: HTMLElement) {
     news.hidden = notice.hidden && demoButton.hidden
 
     const away = demo ? null : absence(visit, now)
-    report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild }, away) : null, away, journal, names, now)
+    report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild }, away) : null, away, journal, names, now, here)
 
     app.dataset.tab = tab
     side.hidden = !keyed.length
@@ -558,7 +562,7 @@ export async function mount(root: HTMLElement) {
     yard.about.hidden = !outside
     if (outside) yard.render(guild)
     head.root.hidden = !chosen || outside || (tab !== 'hall' && tab !== 'hero')
-    head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now)
+    head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now, here)
     sheet.form.hidden = !chosen || !editing
     for (const button of tabButtons) {
       const here = button.dataset.tab === tab
@@ -685,6 +689,13 @@ export async function mount(root: HTMLElement) {
     spot = here
   })
 
+  // The first one comes at once, with the workspace already open.
+  orca.on('workspace.changed', ({ context }) => {
+    const next = context?.workspaceId ?? null
+    if (next === here) return
+    here = next
+    render()
+  })
   orca.plugin.on('tavern.changed', show)
   setInterval(() => {
     step++

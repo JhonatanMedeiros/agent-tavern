@@ -2,6 +2,11 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.21.3
+
+- The tavern knows which workspace is open: its heroes carry a pin, and the button of one with nowhere
+  left to go says "Here" instead of "Go".
+
 ## 0.21.2
 
 - The shop asks before selling something the guild already has, and a double click no longer buys two.

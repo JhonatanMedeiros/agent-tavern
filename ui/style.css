@@ -62,6 +62,9 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 /* Buttons: wood to act, gold for what matters most, green buys, red erases. */
 .demo, .price, .pill { padding: 6px 12px; border: 1px solid var(--wood-light); border-radius: 6px; background: var(--wood); color: #fbe9c3; font-weight: 700; }
 .main-action, .card.help .go { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+/* Already there: the button says so instead of calling for a click. */
+:is(.main-action, .card .go, .deed .go).arrived { background: none; border-color: var(--wood-line); color: var(--dim); }
+.card.here .pick b::after { content: ' 📍' / ''; font-size: 11px; }
 .price { padding: 4px 12px; white-space: nowrap; background: #2f662b; border-color: #5a9a53; }
 .price.asking { white-space: normal; background: var(--gold); border-color: var(--gold); color: var(--ink); }
 .demo.danger { background: #8f3322; border-color: #c9614b; }

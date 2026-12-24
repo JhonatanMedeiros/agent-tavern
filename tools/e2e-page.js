@@ -119,6 +119,11 @@ async function run() {
   }
   window.orca = {
     locale: query.get('lang') ?? 'en',
+    // Orca tells a new listener which workspace is open.
+    on: (name, handler) => {
+      listeners[name] = handler
+      if (name === 'workspace.changed') handler({ context: { workspaceId: query.get('here') ?? 'elsewhere', branch: '', displayName: '', terminals: [] } })
+    },
     plugin: {
       request: async (name, input) => structuredClone(json(await handlers[name](input))),
       on: (name, handler) => (listeners[name] = handler)
@@ -246,6 +251,21 @@ async function run() {
     check('remembers the map', visible().join() === '.map')
     await click($$('.pin')[0])
     check('the tavern pin goes home', visible().join() === '.stage')
+
+    const way = (type) => card(type).querySelector('.go')
+    const stand = async (workspaceId) => {
+      listeners['workspace.changed']({ context: workspaceId && { workspaceId, branch: '', displayName: '', terminals: [] } })
+      await wait()
+    }
+    check('nobody is here at first', !$('.card.here') && way('codex').textContent === 'Go')
+    await stand('b')
+    check('says which hero is in the open workspace', $$('.card.here').length === 1 && card('codex').classList.contains('here') && way('codex').textContent === 'Here')
+    await pick('codex')
+    check('and so does the hero at a glance', $('.hero-head .main-action').textContent === 'You are here')
+    await stand('a')
+    check('a terminal can still be reached from its workspace', card('claude').classList.contains('here') && way('claude').textContent === 'Go' && way('codex').textContent === 'Go')
+    await stand(null)
+    check('and nobody is here with no workspace open', !$('.card.here'))
 
     await pick('claude')
     await tab('hero')

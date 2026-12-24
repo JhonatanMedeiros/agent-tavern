@@ -1,6 +1,7 @@
 /** The innkeeper's corner: what happened while you were away, and the diary of the guild. */
 import { arrange, el, heroArt, paint, wear } from './dom.ts'
 import { dayOf } from './goals.ts'
+import { wayTo } from './head.ts'
 import type { strings } from './i18n.ts'
 import type { Hero, Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
@@ -54,7 +55,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     row.append(img, info, go)
     return { row, img, what, about, go }
   }
-  function draw(id: string, hero: Hero, kind: string, what: string, about: string, names: Names) {
+  function draw(id: string, hero: Hero, kind: string, what: string, about: string, names: Names, here: string | null) {
     let r = rows.get(id)
     if (!r) rows.set(id, (r = newRow(hero.key)))
     const name = names.get(hero.key) ?? hero.name
@@ -62,13 +63,15 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     wear(r.img, heroArt(hero.heroClass, kind === 'help' ? 'help' : null))
     r.what.replaceChildren(el('b', '', name), ` ${what}`)
     r.about.textContent = about
-    r.go.textContent = kind === 'help' ? t.answer : t.goShort
-    r.go.title = hero.terminalId ? t.go : t.goWorkspace
+    const way = wayTo(t, hero, here, kind === 'help')
+    r.go.textContent = way.short
+    r.go.title = way.long
+    r.go.classList.toggle('arrived', way.arrived)
     r.go.setAttribute('aria-label', `${r.go.title}: ${name}`)
     return r.row
   }
 
-  function render(report: Report | null, span: Span | null, journal: Journal, names: Names, now: number) {
+  function render(report: Report | null, span: Span | null, journal: Journal, names: Names, now: number, here: string | null) {
     root.hidden = !report || !span
     if (!report || !span) return
     const first = report.calls[0]
@@ -79,7 +82,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     calls.textContent = String(report.calls.length)
     const told = [
       ...report.calls.map((hero) => () =>
-        draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names)),
+        draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names, here)),
       ...report.built.map((one) => () => {
         const id = `work:${one.id}:${one.level}`
         let row = finished.get(id)
@@ -102,7 +105,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
         const worked = loots.reduce((all, loot) => all + (loot.workedMs ?? 0), 0)
         const items = loots.flatMap((loot) => (loot.item ? [t.items[loot.item]] : []))
         const about = [entryOf(journal, last)?.quest ?? hero.workspace, worked >= 60_000 && t.time(worked), items.length && t.found(items.join(', '))]
-        return draw(`won:${hero.key}`, hero, lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names)
+        return draw(`won:${hero.key}`, hero, lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names, here)
       })
     ]
     arrange(list, told.slice(0, MAX_ROWS).map((one) => one()))

@@ -5,6 +5,16 @@ import { type Hero, type Journal, XP_PER_LEVEL, level, moodOf, xpOf } from './mo
 
 export type HeadActions = { go(): void; edit(): void }
 
+/** What the button that leads to a hero says. A native chat has no terminal, so in its workspace there is nowhere left to go. */
+export function wayTo(t: ReturnType<typeof strings>, hero: Hero, here: string | null, calling = false) {
+  const arrived = !hero.terminalId && hero.workspaceId === here
+  return {
+    arrived,
+    long: arrived ? t.here : hero.terminalId ? t.go : t.goWorkspace,
+    short: arrived ? t.hereShort : calling ? t.answer : t.goShort
+  }
+}
+
 export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
   const root = el('div', 'box hero-head')
   const portrait = el('img', 'portrait')
@@ -31,7 +41,7 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
   go.onclick = actions.go
   root.append(portrait, text, go)
 
-  function render(hero: Hero | undefined, called: string, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number) {
+  function render(hero: Hero | undefined, called: string, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number, here: string | null) {
     if (!hero) return
     const src = `../assets/${hero.heroClass}.webp`
     if (portrait.getAttribute('src') !== src) portrait.src = src
@@ -44,7 +54,9 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
     where.textContent = place
     about.textContent = `${t.classes[hero.heroClass]} · ${hero.agent ?? '?'} · ${t.level} ${progress.level} · ${progress.xp}/${XP_PER_LEVEL} XP`
     fill.style.width = `${(progress.xp / XP_PER_LEVEL) * 100}%`
-    go.textContent = hero.terminalId ? t.go : t.goWorkspace
+    const way = wayTo(t, hero, here)
+    go.textContent = way.long
+    go.classList.toggle('arrived', way.arrived)
     go.hidden = demo
   }
 

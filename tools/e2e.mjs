@@ -81,6 +81,8 @@ const jobs = [
   shot('900,1300', 'narrow-yard', 'tab=yard&scene=yard&narrow=340'),
   shot('1100,900', 'noble', 'level=8'),
   shot('1100,900', 'noble-night', 'level=8&scene=night'),
+  shot('1100,900', 'here', 'here=b'),
+  shot('900,1300', 'narrow-here', 'here=b&narrow=340'),
   // The question goes away after five seconds.
   shot('1100,900', 'pets', 'tab=shop&scene=yard-pets', '--virtual-time-budget=3000'),
   shot('900,1300', 'narrow-pets', 'tab=shop&scene=yard-pets&narrow=340', '--virtual-time-budget=3000'),
