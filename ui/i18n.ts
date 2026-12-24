@@ -1,6 +1,11 @@
 const en = {
   guild: 'The Guild',
-  tabs: { hall: '🍺 Tavern', battle: '⚔️ Battle', bag: '🎒 Backpack & shop' },
+  tabs: { hall: '🍺 Tavern', map: '🗺️ Map', battle: '⚔️ Battle', bag: '🎒 Backpack & shop' },
+  regions: { tavern: 'Tavern', forest: 'Forest', mine: 'Mine', tower: 'Tower', ruins: 'Ruins', swamp: 'Swamp' },
+  resting: (count: number) => `${count} resting`,
+  locked: (level: number) => `opens at level ${level}`,
+  fighting: 'in battle',
+  free: 'quiet',
   fightLog: 'Victories',
   noWins: 'No victories yet. One comes each time this agent finishes a task.',
   noFight: (name: string) => `${name} is not fighting right now.`,
@@ -42,7 +47,12 @@ const en = {
 
 const pt: typeof en = {
   guild: 'A Guilda',
-  tabs: { hall: '🍺 Taverna', battle: '⚔️ Combate', bag: '🎒 Mochila e loja' },
+  tabs: { hall: '🍺 Taverna', map: '🗺️ Mapa', battle: '⚔️ Combate', bag: '🎒 Mochila e loja' },
+  regions: { tavern: 'Taverna', forest: 'Floresta', mine: 'Mina', tower: 'Torre', ruins: 'Ruínas', swamp: 'Pântano' },
+  resting: (count) => `${count} descansando`,
+  locked: (level) => `abre no nível ${level}`,
+  fighting: 'em combate',
+  free: 'tranquilo',
   fightLog: 'Vitórias',
   noWins: 'Nenhuma vitória ainda. Vem uma a cada tarefa que este agente terminar.',
   noFight: (name) => `${name} não está lutando agora.`,

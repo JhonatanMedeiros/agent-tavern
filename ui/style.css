@@ -84,3 +84,16 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .price:disabled { opacity: .4; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) { .fighter img { animation: none !important; } }
+
+.pin { position: absolute; translate: -50% 0; max-width: 30%; background: #0b1020e6; border: 2px solid #4b557e; border-radius: 6px;
+  padding: 2px 6px; font-size: clamp(8px, 1.6cqw, 12px); }
+.pin b, .pin small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pin small { color: #b7bcd4; }
+.pin:disabled { cursor: default; }
+.pin.locked { opacity: .7; }
+.pin.fight { border-color: #8fd0ff; }
+.pin.help { border-color: #ffcf4a; animation: pulse 1s infinite alternate; }
+.token { position: absolute; translate: -50% -100%; height: 11%; padding: 0; border: 0; background: none; transition: left 2.4s, top 2.4s; }
+.token img { display: block; height: 100%; filter: drop-shadow(0 3px 2px #000a); }
+@keyframes pulse { to { box-shadow: 0 0 14px #ffcf4a; } }
+@media (prefers-reduced-motion: reduce) { .token { transition: none; } .pin.help { animation: none; } }

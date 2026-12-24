@@ -2,6 +2,8 @@ import { bagView } from './bag.ts'
 import { battleView } from './battle.ts'
 import { el } from './dom.ts'
 import { strings } from './i18n.ts'
+import { mapView } from './map.ts'
+import { assign, guildLevel } from './world.ts'
 import { type Guild, buy, equip, newGuild, unequip } from './rpg.ts'
 import { SPOTS } from './spots.ts'
 import {
@@ -76,7 +78,18 @@ export async function mount(root: HTMLElement) {
     unequip: (slot) =>
       void trade(() => orca.plugin.request('tavern.unequip', { key: selected!, slot }), (g) => unequip(g, selected!, slot))
   })
-  const views_ = { hall: stage, battle: battle.root, bag: bag.root }
+  const map = mapView(t, {
+    visit: (key) => {
+      selected = key
+      tab = 'battle'
+      render()
+    },
+    home: () => {
+      tab = 'hall'
+      render()
+    }
+  })
+  const views_ = { hall: stage, map: map.root, battle: battle.root, bag: bag.root }
   const tabButtons = (Object.keys(views_) as Tab[]).map((name) => {
     const button = el('button', 'tab', t.tabs[name])
     button.onclick = () => {
@@ -87,7 +100,7 @@ export async function mount(root: HTMLElement) {
     return button
   })
   nav.append(...tabButtons, purse)
-  main.append(nav, stage, battle.root, bag.root)
+  main.append(nav, stage, map.root, battle.root, bag.root)
   app.append(main, side)
   root.append(app)
 
@@ -218,7 +231,10 @@ export async function mount(root: HTMLElement) {
     for (const button of tabButtons) button.classList.toggle('selected', button.dataset.tab === tab)
     purse.textContent = `🪙 ${guild.gold}`
     const who = selected ? heroes.get(selected) : undefined
-    if (tab === 'battle') battle.render(chosen, who, journal, guild)
+    const places = assign(agents.map((agent) => agent.workspaceId), guildLevel(journal))
+    // Drawn even when hidden, so heroes are already on their way when the map opens.
+    map.render(agents, heroes, places, journal)
+    if (tab === 'battle') battle.render(chosen, who, journal, guild, chosen && places.get(chosen.workspaceId))
     if (tab === 'bag') {
       const hero = who && selected ? { key: selected, name: who.name, quests: journal[selected]?.quests ?? 0 } : null
       bag.render(guild, hero, agents.map((agent) => agent.key))

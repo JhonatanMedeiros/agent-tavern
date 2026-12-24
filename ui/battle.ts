@@ -1,13 +1,13 @@
 import type { strings } from './i18n.ts'
 import { el } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf } from './model.ts'
+import type { RegionId } from './world.ts'
 import { type Guild, fight, monsterFor, questStart, stats } from './rpg.ts'
 
 export function battleView(t: ReturnType<typeof strings>) {
   const root = el('div', 'battle')
   const scene = el('div', 'scene')
   const background = el('img', 'bg')
-  background.src = '../assets/battle-forest.webp'
   background.alt = ''
   const banner = el('div', 'banner')
   const fighter = (side: string) => {
@@ -31,8 +31,11 @@ export function battleView(t: ReturnType<typeof strings>) {
     agent: Hero | undefined,
     who: { name: string; heroClass: HeroClass } | undefined,
     journal: Journal,
-    guild: Guild
+    guild: Guild,
+    region: RegionId = 'forest'
   ) {
+    const arena = `../assets/battle-${region}.webp`
+    if (background.getAttribute('src') !== arena) background.src = arena
     const start = agent ? questStart(journal[agent.key]?.entries ?? []) : null
     const fighting = !!agent && !!who && !!start && moodOf(agent.state) !== 'rest'
     hero.box.hidden = !who

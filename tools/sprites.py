@@ -73,5 +73,6 @@ if (source / 'items.png').exists():
             continue
         x, y = index % 4 * width, index // 4 * height
         icon(sheet.crop((x, y, x + width, y + height)), 96, f'item-{name}')
-if (source / 'battle_forest.png').exists():
-    Image.open(source / 'battle_forest.png').convert('RGB').save(target / 'battle-forest.webp', quality=86)
+for name, output in [('worldmap', 'worldmap')] + [(f'battle_{r}', f'battle-{r}') for r in ('forest', 'mine', 'tower', 'ruins', 'swamp')]:
+    if (source / f'{name}.png').exists():
+        Image.open(source / f'{name}.png').convert('RGB').save(target / f'{output}.webp', quality=86)
