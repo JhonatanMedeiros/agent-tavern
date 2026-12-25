@@ -1,5 +1,10 @@
 # Agent Tavern
 
+[![PR checks](https://github.com/JhonatanMedeiros/agent-tavern/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/JhonatanMedeiros/agent-tavern/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Orca 1.4.320 or newer](https://img.shields.io/badge/Orca-%E2%89%A51.4.320-purple)](orca-plugin.json)
+[![Latest release](https://img.shields.io/github/v/release/JhonatanMedeiros/agent-tavern)](https://github.com/JhonatanMedeiros/agent-tavern/releases/latest)
+
 An [Orca](https://github.com/stablyai/orca) plugin that shows your AI agents as adventurers in a
 guild tavern. You see at a glance who is working, who needs you and who is done, and the work they
 finish turns into XP, gold and gear.

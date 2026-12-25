@@ -66,3 +66,15 @@ copy characters or art from existing games.
   people will notice.
 
 Contributions are released under the [MIT license](LICENSE).
+
+## Automation
+
+CI runs on pull requests. It scans the history with Gitleaks, checks the plugin against Orca
+1.4.320, runs TypeScript and both test suites, and keeps Chrome screenshots for seven days.
+When raising the minimum Orca version, update the CLI archive checksum and matching source
+commit in `tools/check-orca.sh` and the README badge.
+
+To preview release notes before tagging, run `node tools/release-notes.mjs vX.Y.Z` with the
+manifest version. Pushing a new version tag runs the same checks and creates a GitHub Release
+from the matching changelog entry. The Orca community catalog can pick up tags independently
+of GitHub Releases, so verify the PR checks before pushing a tag.
