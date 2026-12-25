@@ -14,8 +14,8 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
   lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
 - **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
   keep no progress of their own; they draw what the worker sends and ask it for changes.
-- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `world.ts`): pure
-  functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
+- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `legends.ts`, `world.ts`):
+  pure functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
 
 ## Files
 
@@ -28,6 +28,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
 | `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
+| `ui/legends.ts`, `ui/gallery.ts` | Heroes who left: rules and view |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |
@@ -42,6 +43,7 @@ refresh runs at a time, with at most one more waiting.
 1. List up to 40 active workspaces and their agents. With more, keep those that need someone, then
    those at work.
 2. `enrol`: give each agent its lasting hero (`ui/roster.ts`).
+   `follow` then notes who left and whose workspace is gone (`ui/legends.ts`).
 3. `record`: follow each hero's task and diary, and report the tasks that just ended.
 4. `reward`, `count`, `raise`, `settle`, `brew`: pay victories, move the work under way, pay missions
    and achievements, give the potions of the day.
@@ -60,6 +62,9 @@ category is kept (`read`, `forge`, `run`, `search`, `other`), in memory. Orca **
 One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it or none. Orca limits
 a value to 256 KiB; `fit` keeps it under 220 KiB by trimming diary lines first and only then
 dropping the heroes unseen the longest.
+
+`roster.trails` remembers where each hero worked and when it left. A workspace counts as removed only
+when Orca's list is complete and has others of the same host.
 
 `visit` holds when someone was last at a screen and the absence still to be told (`ui/report.ts`). It
 is not progress, so copies and restores leave it alone.

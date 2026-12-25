@@ -1,5 +1,6 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
 import type { Backup } from '../src/store.ts'
+import type { Gone } from './legends.ts'
 import type { Visit } from './report.ts'
 import type { Guild } from './rpg.ts'
 
@@ -217,6 +218,8 @@ export type Hero = Agent & {
   workspace: string
   /** Its project, shared by every workspace of the same one. */
   clan?: { id: string; name: string }
+  /** Its last return from an absence, and when that began. */
+  back?: { at: number; left: number }
   activity: Activity | null
 }
 
@@ -228,5 +231,7 @@ export type TavernState = {
   /** Workspaces there was no room for, and how many of them wait for an answer. */
   leftOut?: { count: number; calling: number }
   visit?: Visit
+  /** Heroes who left. */
+  gone?: Gone[]
   backups?: Backup[]
 }

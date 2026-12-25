@@ -1,4 +1,5 @@
 /** What the innkeeper has to tell: the time away from the tavern, and the diary of the whole guild. Pure rules. */
+import { type Gone, type Trip, newTrips } from './legends.ts'
 import { type Entry, type Hero, type Journal, MIN_TASK_MS, moodOf } from './model.ts'
 import type { Guild, Loot } from './rpg.ts'
 import type { Built } from './works.ts'
@@ -38,10 +39,13 @@ export type Report = {
   gold: number
   /** Works finished meanwhile. */
   built: Built[]
+  /** Farewells and returns: they are told, but are not news enough for a report of their own. */
+  trips: Trip[]
+  returns: Hero[]
 }
 
 /** Null when nothing happened: a call from before does not count as news. */
-export function reportOf({ heroes, guild }: Pick<Known, 'heroes' | 'guild'>, { from, until }: Span): Report | null {
+export function reportOf({ heroes, guild, gone = [] }: Pick<Known, 'heroes' | 'guild'> & { gone?: Gone[] }, { from, until }: Span): Report | null {
   const calls = heroes
     .filter((hero) => moodOf(hero.state) === 'help' && hero.stateStartedAt <= until)
     .sort((a, b) => a.stateStartedAt - b.stateStartedAt)
@@ -58,7 +62,10 @@ export function reportOf({ heroes, guild }: Pick<Known, 'heroes' | 'guild'>, { f
     others: loots.length - winners.reduce((sum, one) => sum + one.loots.length, 0),
     wins: loots.length,
     gold: loots.reduce((sum, loot) => sum + loot.gold, 0),
-    built
+    built,
+    trips: newTrips(gone.filter((one) => one.left <= from).map((one) => ({ ...one, ended: one.ended! <= from ? one.ended : undefined })), gone.filter((one) => one.left <= until))
+      .sort((a, b) => Number(b.kind === 'legend') - Number(a.kind === 'legend')),
+    returns: heroes.filter(({ back }) => back && back.at > from && back.at <= until)
   }
 }
 

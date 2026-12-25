@@ -1,12 +1,13 @@
 /** Heroes that last: one per agent in each workspace, whichever session is playing them. Pure rules. */
 import { type Agent, type HeroClass, type Journal, CLASSES, NAMES, cast, keyOf, xpOf } from './model.ts'
+import type { Trail } from './legends.ts'
 import type { Guild } from './rpg.ts'
 
 const MAX_SESSIONS = 300
 const MAX_ENTRIES = 30
 
 export type Look = { name: string; heroClass: HeroClass }
-export type Roster = { heroes: { [heroKey: string]: Look }; sessions: { [session: string]: string } }
+export type Roster = { heroes: { [heroKey: string]: Look }; sessions: { [session: string]: string }; trails?: { [heroKey: string]: Trail } }
 export const newRoster = (): Roster => ({ heroes: {}, sessions: {} })
 
 export type Placed = Agent & { workspaceId: string }
@@ -29,7 +30,7 @@ function free<T>(all: readonly T[], preferred: T, used: T[]): T {
  * session whose hero is already on duty is left out rather than becoming a second character.
  */
 export function enrol<T extends Placed>(roster: Roster, agents: T[]) {
-  const next: Roster = { heroes: { ...roster.heroes }, sessions: { ...roster.sessions } }
+  const next: Roster = { ...roster, heroes: { ...roster.heroes }, sessions: { ...roster.sessions } }
   const present = agents.flatMap((agent) => {
     const session = keyOf(agent)
     return session ? [{ agent, session }] : []

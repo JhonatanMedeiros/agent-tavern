@@ -16,6 +16,7 @@ import { cleanName } from '../ui/sheet.ts'
 import { count, dayOf, settle } from '../ui/goals.ts'
 import { brew, build, effectOf, isWork, raise } from '../ui/works.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
+import { type Sight, follow, goneOf } from '../ui/legends.ts'
 import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { arrive, reportOf } from '../ui/report.ts'
@@ -30,6 +31,8 @@ const ACTIVITY_MS = 30_000
 const RUNNING_MS = 30 * 60_000
 const MAX_RUNNING = 20
 const MAX_WORKSPACES = 40
+// Diary lines sent of a hero who left.
+const LAST_LINES = 3
 // Which workspaces are kept when there are more than that.
 const URGENT = ['permission', 'working', 'active', 'done']
 const STATUS_ITEM = 'tavern-status'
@@ -61,20 +64,21 @@ export default async function activate(orca: OrcaWorkerApi) {
   /** What panels get: every hero's standing, and as much of the diaries on screen as fits. */
   function view(): TavernState {
     const present = new Set(state.heroes.map((hero) => hero.key))
+    const left = new Set(state.gone?.map((hero) => hero.key))
     let sent = state
     for (const lines of [30, 8, 2, 0]) {
       const journal = Object.fromEntries(
-        Object.entries(state.journal).map(([key, hero]) => [
-          key,
-          { ...hero, entries: present.has(key) && lines ? hero.entries.slice(-lines) : [] }
-        ])
+        Object.entries(state.journal).map(([key, hero]) => {
+          const shown = present.has(key) ? lines : left.has(key) ? Math.min(lines, LAST_LINES) : 0
+          return [key, { ...hero, entries: shown ? hero.entries.slice(-shown) : [] }]
+        })
       )
       sent = { ...state, journal, backups: store.backups(), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
     // Last resort: only those on screen.
     const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
-    return { ...sent, journal }
+    return { ...sent, journal, gone: [] }
   }
 
   function publish() {
@@ -98,6 +102,14 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   async function collect() {
     const { workspaces, truncated } = await orca.host.call('workspace.list', { includeStatus: true })
+    const rows: Sight['rows'] = new Map()
+    for (const workspace of workspaces) {
+      // The home folder is listed as "~", which names nothing.
+      const parts = new Set([workspace.project, workspace.name].filter((part) => part && part !== '~'))
+      const place = [...parts].join(' · ') || 'home'
+      const clan = workspace.project && workspace.project !== '~' ? workspace.project : place
+      rows.set(workspace.id, { host: workspace.hostId ?? 'local', place, clan })
+    }
     const live = workspaces.filter((workspace) => workspace.status?.state !== 'inactive')
     // Where someone was at work at the last look, so that the end of a task is not missed.
     const watched = new Set(state.heroes.filter((hero) => hero.state !== 'done').map((hero) => hero.workspaceId))
@@ -108,6 +120,7 @@ export default async function activate(orca: OrcaWorkerApi) {
         .sort((a, b) => rank(a) - rank(b) || (b.status?.lastActivityAt ?? 0) - (a.status?.lastActivityAt ?? 0))
         .slice(0, MAX_WORKSPACES)
     )
+    const unseen = new Set(live.filter((one) => !kept.has(one)).map((one) => one.id))
     const found: (Placed & Pick<Hero, 'workspace' | 'clan'>)[] = []
     // In Orca's own order, so that heroes do not swap places as their states change.
     for (const workspace of live.filter((one) => kept.has(one))) {
@@ -116,20 +129,19 @@ export default async function activate(orca: OrcaWorkerApi) {
         agents = (await orca.host.call('agents.list', { workspaceId: workspace.id })).agents
       } catch {
         // A workspace removed meanwhile, or a remote host that is away: keep the others.
+        unseen.add(workspace.id)
         continue
       }
-      // The home folder is listed as "~", which names nothing.
-      const parts = new Set([workspace.project, workspace.name].filter((part) => part && part !== '~'))
-      const name = [...parts].join(' · ') || 'home'
-      const project = workspace.project && workspace.project !== '~' ? workspace.project : name
+      const { place, clan: project } = rows.get(workspace.id)!
       const clan = { id: workspace.projectId ?? project, name: project }
-      for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: name, clan })
+      for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: place, clan })
     }
     const out = live.filter((one) => !kept.has(one))
     // When Orca itself cut the list, nobody knows how many are missing.
     const leftOut = truncated ? undefined : { count: out.length, calling: out.filter((one) => one.status?.state === 'permission').length }
     // Orca refuses a message with a field set to undefined, so it is there or it is not.
-    return { found, truncated: truncated || out.length > 0, ...(leftOut && { leftOut }) }
+    const sight: Sight = { rows, unseen, whole: !truncated }
+    return { found, sight, truncated: truncated || out.length > 0, ...(leftOut && { leftOut }) }
   }
 
   async function notify(previous: Hero[], next: Hero[]) {
@@ -142,11 +154,17 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
 
   async function load() {
-    const { found, ...room } = await collect()
+    const { found, sight, ...room } = await collect()
     // No awaits until the new progress is whole in memory, so nothing sees it half done.
     const before = store.data
     const enrolled = enrol(before.roster, found)
-    const heroes: Hero[] = enrolled.heroes.map((hero) => ({ ...hero, activity: null }))
+    const present = new Set(enrolled.heroes.map((hero) => hero.key))
+    const now = Date.now()
+    const followed = follow(enrolled.roster, present, sight, before.journal, now)
+    const heroes: Hero[] = enrolled.heroes.map((hero) => {
+      const back = followed.roster.trails?.[hero.key]?.back
+      return { ...hero, activity: null, ...(back && { back }) }
+    })
     const adopted = adopt(before.journal, before.guild, heroes)
     const next = record(adopted.journal, heroes, Date.now(), effectOf(adopted.guild, 'library'))
     let guild = adopted.guild
@@ -162,15 +180,15 @@ export default async function activate(orca: OrcaWorkerApi) {
       if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
     guild = brew(settle(guild, next.journal, Date.now()), dayOf(Date.now()))
-    const save = { journal: next.journal, guild, roster: enrolled.roster }
-    const fitted = store.fitFor(save, new Set(heroes.map((hero) => hero.key)))
+    const save = { journal: next.journal, guild, roster: followed.roster }
+    const fitted = store.fitFor(save, present)
     store.data = fitted
-    const changed = fitted !== save || enrolled.changed || adopted.changed || next.changed || guild !== adopted.guild
+    const changed = fitted !== save || enrolled.changed || followed.changed || adopted.changed || next.changed || guild !== adopted.guild
     // A finished turn has no tool left running, whether or not its end was reported.
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
     const previous = state.heroes
-    state = { heroes, journal: fitted.journal, guild: fitted.guild, ...room }
+    state = { heroes, journal: fitted.journal, guild: fitted.guild, gone: goneOf(fitted.roster, fitted.journal, fitted.guild, present, now), ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))

@@ -2,6 +2,14 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.22.0
+
+- Heroes no longer vanish in silence. One whose agent closed is travelling and may return; one whose
+  workspace was removed becomes a legend.
+- The hall of legends, a fourth place beside the map, has the portraits, who is on the road and a guest
+  book. A portrait tells the career, the greatest deed and the last lines of the diary.
+- Farewells, new legends and returns are announced, and the innkeeper tells them too.
+
 ## 0.21.3
 
 - The tavern knows which workspace is open: its heroes carry a pin, and the button of one with nowhere

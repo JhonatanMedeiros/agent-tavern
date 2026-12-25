@@ -1,7 +1,7 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts` and `ui/world.ts`. If
-this page and the code disagree, the code is right; please fix the page.
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts` and
+`ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
 
@@ -125,6 +125,25 @@ a building goes on working while it is improved.
 The innkeeper reports an absence of 30 minutes or more, if a task ended or someone called meanwhile.
 You are there when you move the mouse or press a key in a tavern screen; having it open is not enough.
 Only what happened with Orca open counts, and only the last 60 victories are kept.
+
+## Legends
+
+A hero leaves when its agent closes. What happens next depends on its workspace and on its work:
+
+| | Worked 10 minutes or more | Worked less |
+| --- | --- | --- |
+| The workspace still exists | Travelling | Guest book |
+| The workspace was removed | Legend, with a portrait | Guest book |
+
+- A hero who returns is the same: name, class, level and gear. A return is announced after 30 minutes away.
+- A farewell waits 1 minute, so that an agent that restarts does not cause one, and is announced only
+  for heroes who finished a task.
+- Workspaces of a machine that Orca cannot reach do not count as removed.
+- The frame follows the level: wood, bronze from 3, silver from 5, gold from 10.
+- The title comes from the first that fits: 3 dragons, 3 bosses, 10 hours of work, 50 tasks, or the class.
+- The greatest deed is the longest fight, a boss before any other.
+
+The hall lists up to 100 heroes, those with the most XP.
 
 ## Map
 

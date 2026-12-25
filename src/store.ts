@@ -41,8 +41,9 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
   const heroes = { ...save.roster.heroes }
   const careers = { ...save.guild.careers }
   const equipped = { ...save.guild.equipped }
-  const parts: Record<string, unknown>[] = [journal, heroes, careers, equipped]
-  const trimmed = (): Save => ({ journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions } })
+  const trails = { ...save.roster.trails }
+  const parts: Record<string, unknown>[] = [journal, heroes, careers, equipped, trails]
+  const trimmed = (): Save => ({ journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions, trails } })
   size = bytes(trimmed())
   const known = new Set(parts.flatMap(Object.keys))
   const gone = [...known].filter((key) => !present.has(key)).sort((a, b) => (journal[a]?.seen ?? 0) - (journal[b]?.seen ?? 0))

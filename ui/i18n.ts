@@ -29,6 +29,13 @@ function span(ms: number, now: string): string {
   return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`
 }
 
+/** A sum of work, which days would make sound shorter than it was. */
+function lasting(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return !hours ? `${minutes} min` : hours < 10 && rest ? `${hours} h ${rest} min` : `${hours} h`
+}
+
 // The lord of each region, met by a task long enough.
 const enBosses: Record<RegionId, string> = {
   forest: 'Treant King', mine: 'Forge Titan', tower: 'Archlich', ruins: 'Bone Pharaoh', swamp: 'Hydra'
@@ -41,7 +48,7 @@ const en = {
   guild: 'The Guild',
   tabs: { hall: '🍺 Guild', hero: '🧝 Hero', shop: '🛒 Shop', board: '📜 Board' },
   settings: 'Settings',
-  places: { hall: 'Hall', yard: 'Yard', map: 'Map' },
+  places: { hall: 'Hall', yard: 'Yard', map: 'Map', legends: 'Legends' },
   groups: { help: 'Need you', adventure: 'On a quest', rest: 'Resting' },
   offStage: (count: number) => `+${count} in the list`,
   outside: (count: number) => `+${count} camped outside`,
@@ -61,6 +68,7 @@ const en = {
   camped: (count: number) => `+${count} in the camp`,
   /** How long something has lasted, in the largest unit that fits. */
   time: (ms: number) => span(ms, 'now'),
+  lasting,
   moved: '⭐ The guild has moved up!',
   halls: { hut: 'The hut', tavern: 'Welcome to the tavern', noble: 'Welcome to the noble hall' },
   noTask: 'No task right now',
@@ -179,6 +187,40 @@ const en = {
   otherWork: (name: string) => `One work at a time. Under way: ${name}.`,
   workLasts: (wins: number) => `Takes ${wins} victories.`,
   ready: (name: string, level: number) => (level > 1 ? `${name}: level ${level} is ready!` : `${name}: it is ready!`),
+  noLegends: 'This wall awaits its first legend',
+  moreLegends: 'More legends',
+  travelling: 'Travelling',
+  mayReturn: (count: number) => `${count} may return`,
+  guestBook: 'Guest book',
+  namesIn: (count: number) => `${count} ${count > 1 ? 'names' : 'name'}`,
+  passedBy: (names: string, _count: number) => `${names} passed by.`,
+  workedFor: (time: string) => `${time} of work`,
+  leftAgo: (time: string) => (time === 'now' ? 'just left' : `left ${time} ago`),
+  leftOn: (day: string) => `Left on ${day}`,
+  fromTo: (from: string, to: string) => `${from} to ${to}`,
+  closeStory: 'Close the story',
+  titled: (name: string, title: string) => `${name}, ${title}`,
+  titles: {
+    dragons: 'Terror of Dragons', giants: 'Bane of Giants', tireless: 'the Flame that Never Sleeps', trusted: 'Right Hand of the Guild',
+    mage: 'the Arcane Flame', smith: 'the Iron Hand', ranger: 'the Eagle Eye', knight: 'the Wall', healer: 'Light of the Guild', rogue: 'the Shadow'
+  },
+  tasksDone: (count: number): string => (count === 1 ? 'task' : 'tasks'),
+  ofWork: 'of work',
+  bossesBeaten: (count: number): string => (count === 1 ? 'boss' : 'bosses'),
+  greatest: 'Greatest deed',
+  companion: 'Companion',
+  petStays: 'Waits in the guild backpack',
+  lastLines: 'Last lines of the diary',
+  tookRoad: (name: string) => `${name} took to the road`,
+  roomKept: 'The room is kept for a return',
+  becameLegend: (name: string) => `${name} is now a legend`,
+  onTheWall: 'The portrait is on the wall',
+  saidGoodbye: (name: string) => `${name} said goodbye`,
+  inTheBook: 'The name is in the guest book',
+  returned: (name: string) => `${name} is back!`,
+  cameBack: 'is back!',
+  after: (time: string, level: number) => `After ${time}. Level ${level}, as before.`,
+  tasks: (count: number) => `${count} ${count === 1 ? 'task' : 'tasks'}`,
   keeper: '🍺 The innkeeper tells',
   away: (time: string) => `${time} away from the tavern`,
   welcome: (calls: number, first: string) =>
@@ -225,7 +267,7 @@ const pt: typeof en = {
   guild: 'A Guilda',
   tabs: { hall: '🍺 Guilda', hero: '🧝 Herói', shop: '🛒 Loja', board: '📜 Mural' },
   settings: 'Ajustes',
-  places: { hall: 'Salão', yard: 'Pátio', map: 'Mapa' },
+  places: { hall: 'Salão', yard: 'Pátio', map: 'Mapa', legends: 'Lendas' },
   groups: { help: 'Precisam de você', adventure: 'Em aventura', rest: 'Descansando' },
   offStage: (count) => `+${count} na lista`,
   outside: (count) => `+${count} acampados lá fora`,
@@ -245,6 +287,7 @@ const pt: typeof en = {
       resting && `${resting} ${resting > 1 ? 'descansam' : 'descansa'}`].filter(Boolean).join(' · '),
   camped: (count) => `+${count} no acampamento`,
   time: (ms) => span(ms, 'agora'),
+  lasting,
   moved: '⭐ A guilda subiu de vida!',
   halls: { hut: 'A cabana', tavern: 'Bem-vindos à taverna', noble: 'Bem-vindos ao salão nobre' },
   noTask: 'Sem tarefa agora',
@@ -363,6 +406,40 @@ const pt: typeof en = {
   otherWork: (name) => `Uma obra por vez. Em andamento: ${name}.`,
   workLasts: (wins) => `Obra de ${wins} vitórias.`,
   ready: (name, level) => (level > 1 ? `${name}: nível ${level} pronto!` : `${name}: obra pronta!`),
+  noLegends: 'Esta parede espera a primeira lenda',
+  moreLegends: 'Mais lendas',
+  travelling: 'Em viagem',
+  mayReturn: (count) => `${count} ${count > 1 ? 'podem' : 'pode'} voltar`,
+  guestBook: 'Livro de visitas',
+  namesIn: (count) => `${count} ${count > 1 ? 'nomes' : 'nome'}`,
+  passedBy: (names, count) => `${names} ${count > 1 ? 'passaram' : 'passou'} por aqui.`,
+  workedFor: (time) => `${time} de trabalho`,
+  leftAgo: (time) => (time === 'agora' ? 'saiu agora' : `saiu há ${time}`),
+  leftOn: (day) => `Partiu em ${day}`,
+  fromTo: (from, to) => `${from} a ${to}`,
+  closeStory: 'Fechar a história',
+  titled: (name, title) => `${name}, ${title}`,
+  titles: {
+    dragons: 'o Terror dos Dragões', giants: 'a Ruína dos Gigantes', tireless: 'a Chama que Não Dorme', trusted: 'o Braço Direito da Guilda',
+    mage: 'a Chama Arcana', smith: 'a Mão de Ferro', ranger: 'o Olho de Águia', knight: 'a Muralha', healer: 'a Luz da Guilda', rogue: 'a Sombra'
+  },
+  tasksDone: (count) => (count === 1 ? 'tarefa' : 'tarefas'),
+  ofWork: 'de trabalho',
+  bossesBeaten: (count) => (count === 1 ? 'chefe' : 'chefes'),
+  greatest: 'Maior feito',
+  companion: 'Mascote',
+  petStays: 'Espera na mochila da guilda',
+  lastLines: 'Últimas linhas do diário',
+  tookRoad: (name) => `${name} pegou a estrada`,
+  roomKept: 'O quarto fica guardado',
+  becameLegend: (name) => `${name} virou lenda`,
+  onTheWall: 'O retrato já está na parede',
+  saidGoodbye: (name) => `${name} se despediu`,
+  inTheBook: 'O nome ficou no livro de visitas',
+  returned: (name) => `${name} voltou!`,
+  cameBack: 'voltou!',
+  after: (time, level) => `Depois de ${time}. Nível ${level}, como antes.`,
+  tasks: (count) => `${count} ${count === 1 ? 'tarefa' : 'tarefas'}`,
   keeper: '🍺 O taverneiro conta',
   away: (time) => `${time} fora da taverna`,
   welcome: (calls, first) =>

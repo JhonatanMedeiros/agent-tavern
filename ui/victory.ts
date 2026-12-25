@@ -1,7 +1,8 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
-import { el, paint } from './dom.ts'
+import { el, heroArt, paint } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS, missionGold } from './goals.ts'
 import type { strings } from './i18n.ts'
+import type { Gone, Trip } from './legends.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
 import { type Guild, type Loot, facesLord } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
@@ -16,7 +17,25 @@ export type Win = { loot: Loot; hero: Hero; level: number | null; skill: string 
 export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number }
 export type Move = { kind: 'hall'; hall: Hall }
 export type Raised = Built & { kind: 'work' }
-export type News = Win | Prize | Move | Raised
+export type Return = { kind: 'back'; hero: Hero; away: number; level: number }
+export type News = Win | Prize | Move | Raised | Trip | Return
+
+/** Heroes back from an absence worth telling. */
+export const newReturns = (before: Hero[], after: { heroes: Hero[]; journal: Journal }): Return[] =>
+  after.heroes.flatMap((hero) => {
+    const { back } = hero
+    if (!back || before.some((other) => other.key === hero.key && other.back?.at === back.at)) return []
+    return [{ kind: 'back', hero, away: back.at - back.left, level: level(xpOf(after.journal[hero.key])).level }]
+  })
+
+/** What is said of a farewell: who, and where that leaves them. */
+export function tripWords(t: ReturnType<typeof strings>, kind: Trip['kind'], hero: Gone): [string, string] {
+  const [title, note] =
+    kind === 'legend' ? [t.becameLegend(hero.name), t.onTheWall]
+    : kind === 'away' ? [t.tookRoad(hero.name), t.roomKept]
+    : [t.saidGoodbye(hero.name), t.inTheBook]
+  return [title, [hero.clan, t.tasks(hero.quests), note].filter(Boolean).join(' · ')]
+}
 
 /** Works finished since the last state. */
 export const newWorks = (before: Guild, after: Guild): Raised[] =>
@@ -93,6 +112,18 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       text.append(el('b', 'levelup', t.ready(t.works[win.id][0], win.level)), el('span', '', t.effect[win.id](effectAt(win.id, win.level))))
       root.replaceChildren(picture, text)
       announce(win)
+      setTimeout(next, SHOW_MS)
+      return
+    }
+    if ('kind' in win && 'hero' in win) {
+      const [title, note] = win.kind === 'back' ? [t.returned(win.hero.name), t.after(t.time(win.away), win.level)] : tripWords(t, win.kind, win.hero)
+      const picture = el('img', 'medal')
+      picture.src = heroArt(win.hero.heroClass)
+      picture.alt = ''
+      const text = el('span', 'spoils')
+      text.append(el('b', win.kind === 'back' ? 'levelup' : '', title), el('span', '', note))
+      root.replaceChildren(picture, text)
+      if (win.kind !== 'away' && win.kind !== 'guest') announce(win)
       setTimeout(next, SHOW_MS)
       return
     }

@@ -22,6 +22,7 @@ test('every monster, item and decoration has its drawing', () => {
     ...ACHIEVEMENTS.map((one) => `assets/medal-${one.id}.webp`),
     ...ITEM_IDS.map((id) => `assets/item-${id}.webp`),
     'assets/yard.webp',
+    'assets/legends.webp',
     ...[...WORK_IDS, 'site' as const].map((id) => yardArt(id).slice(3)),
     ...DECOR_IDS.map((id) => `assets/decor-${id}.webp`)
   ]

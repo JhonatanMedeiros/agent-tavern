@@ -353,6 +353,36 @@ details > .feat { margin-bottom: 6px; }
 .work .bar i { background: var(--quest); }
 .work .end .price { flex: none; margin-left: auto; padding: 6px 14px; }
 
+/* The hall of legends */
+.gallery { display: flex; flex-direction: column; gap: 10px; }
+.fame { position: absolute; inset: 31% 23% 33%; display: flex; justify-content: center; gap: 3.5%; }
+.fame .portrait-of { flex: 0 0 21%; }
+.frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 8px; padding: 12px 6px; border-radius: 6px; background: repeating-linear-gradient(90deg, #4a2d1a 0 46px, #3a2213 46px 48px); }
+.frames .portrait-of { width: 84px; margin: auto; }
+.portrait-of { min-width: 0; padding: 0; border: 0; background: none; text-align: center; text-shadow: 0 1px 3px #000, 0 0 4px #000; }
+.portrait-of b, .portrait-of small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(11px, 1.6cqw, 14px); }
+.portrait-of b { margin-top: 4px; color: var(--title); }
+.portrait-of small { font-size: clamp(10px, 1.4cqw, 12px); color: #e4d7b8; }
+.frame { display: block; flex: none; aspect-ratio: 5 / 6; padding: 8%; border-radius: 4px; box-shadow: 0 6px 12px #000a, inset 0 0 0 2px #0006; background: linear-gradient(135deg, #a8713f, #5a361c); }
+.frame.bronze { background: linear-gradient(135deg, #d99a62, #7d4a22); }
+.frame.silver { background: linear-gradient(135deg, #eef1f3, #7e8a92); }
+.frame.gold { background: linear-gradient(135deg, #ffe9a3, #b87a18 60%, #ffd668); }
+.frame img { display: block; width: 100%; height: 100%; padding: 6%; object-fit: contain; background: radial-gradient(circle at 50% 35%, #5d6a58, #1d211d); box-shadow: inset 0 0 12px #000c; }
+.portrait-of:hover .frame, .portrait-of[aria-pressed=true] .frame { filter: brightness(1.15); outline: 2px solid var(--gold); outline-offset: 2px; }
+.deed.away { border-color: var(--quest); }
+button.deed { width: 100%; border-width: 0 0 0 3px; text-align: left; }
+button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
+.since { flex: none; text-align: right; }
+.since small { display: block; }
+.story { border-color: var(--gold); }
+.story-head { display: flex; align-items: center; gap: 14px; }
+.story-head .frame { width: 84px; padding: 7px; }
+.story-head b { font-size: 18px; color: var(--title); }
+.story-head .pencil { align-self: flex-start; }
+.feature { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: var(--hole); }
+.feature img { width: 46px; height: 46px; object-fit: contain; flex: none; }
+.feature b { color: var(--text); }
+
 /* A side panel: the hall is zoomed in and the map keeps only what there is room for. */
 @media (max-width: 420px) {
   .tab { padding: 8px 6px; font-size: 12px; }
@@ -361,6 +391,10 @@ details > .feat { margin-bottom: 6px; }
   .pill { padding: 6px 9px; }
   .stage { aspect-ratio: 4 / 3; }
   .stage .world { inset: auto; width: 132%; aspect-ratio: 3 / 2; left: -16%; top: -12%; }
+  .legends { aspect-ratio: 4 / 3; }
+  .legends .world { inset: auto; width: 150%; aspect-ratio: 3 / 2; left: -25%; top: -20%; }
+  .fame .from { display: none; }
+  .switcher button { padding: 4px 9px; }
   .where, .pin:not(.help, .locked) small { display: none; }
   .wares { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }

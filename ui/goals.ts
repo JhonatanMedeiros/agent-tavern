@@ -1,6 +1,6 @@
 /** Daily missions and achievements. Pure rules; the worker settles them after each victory. */
 import { type Journal, MIN_TASK_MS, level, xpOf } from './model.ts'
-import { type Guild, type ItemId, type Loot, ITEMS } from './rpg.ts'
+import { type Best, type Guild, type ItemId, type Loot, ITEMS } from './rpg.ts'
 import { effectOf } from './works.ts'
 
 export type Tally = { wins: number; bosses: number; dragons: number; earned: number }
@@ -48,6 +48,17 @@ export function tally(guild: Guild, journal: Journal): Tally {
   return { wins, bosses: 0, dragons: 0, earned: 0 }
 }
 
+/** A boss before anything else, then the longest. */
+const greater = (best: Best, one: Best) =>
+  (Number(!!one.boss) - Number(!!best.boss) || (one.workedMs ?? 0) - (best.workedMs ?? 0)) > 0 ? one : best
+
+/** The greatest fight of a hero. Careers from before it was kept have only what the log remembers. */
+export function bestOf(guild: Guild, hero: string): Best | undefined {
+  const kept = guild.careers?.[hero]?.best
+  const fights: Best[] = [...(kept ? [kept] : []), ...guild.log.filter((loot) => loot.hero === hero)]
+  return fights.length ? fights.reduce(greater) : undefined
+}
+
 /** Counts one victory. `journal` already includes it. */
 export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: number): Guild {
   const before = tally(guild, journal)
@@ -64,11 +75,19 @@ export function count(guild: Guild, journal: Journal, loot: Loot, workedMs: numb
   const day = today(guild, loot.at)
   const heroes = !real || day.heroes.includes(loot.hero) ? day.heroes : [...day.heroes, loot.hero]
   const past = guild.careers?.[loot.hero] ?? { gold: 0, bosses: 0, dragons: 0, workedMs: 0 }
+  const title = journal[loot.hero]?.entries.at(-1)?.quest
+  const won: Best = { ...loot, workedMs, ...(title && { quest: title }) }
+  // The log has this very fight already: the one with its title goes first, and a tie keeps it.
+  const { at, monster, region, boss, raid, quest, workedMs: lasted } = greater(won, bestOf(guild, loot.hero) ?? won)
   const career = {
     gold: past.gold + loot.gold,
     bosses: past.bosses + (loot.boss ? 1 : 0),
     dragons: past.dragons + (dragon ? 1 : 0),
-    workedMs: past.workedMs + workedMs
+    workedMs: past.workedMs + workedMs,
+    best: {
+      at, monster, workedMs: lasted ?? 0,
+      ...(region && { region }), ...(boss && { boss }), ...(raid && { raid }), ...(quest && { quest })
+    }
   }
   const careers = { ...guild.careers, [loot.hero]: career }
   return { ...guild, careers, tally: total, daily: { ...day, wins: day.wins + (real ? 1 : 0), workedMs: day.workedMs + workedMs, heroes } }

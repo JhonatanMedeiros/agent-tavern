@@ -67,7 +67,9 @@ const MAX_LOG = 60
 // A task this long faces a boss: double gold and a sure item.
 export const BOSS_MS = 20 * 60_000
 
-export type Career = { gold: number; bosses: number; dragons: number; workedMs: number }
+export type Best = Pick<Loot, 'at' | 'monster' | 'region' | 'boss' | 'raid' | 'workedMs'> & { quest?: string }
+/** `best` is the greatest fight; it outlasts the log. */
+export type Career = { gold: number; bosses: number; dragons: number; workedMs: number; best?: Best }
 export type Gear = Partial<Record<Slot, ItemId>>
 export type Loot = {
   at: number
@@ -82,7 +84,7 @@ export type Loot = {
   raid?: boolean
   workedMs?: number
 }
-export const facesLord = (loot: Loot) => !!(loot.boss || loot.raid)
+export const facesLord = (loot: Pick<Loot, 'boss' | 'raid'>) => !!(loot.boss || loot.raid)
 export type Guild = {
   gold: number
   owned: Partial<Record<ItemId, number>>

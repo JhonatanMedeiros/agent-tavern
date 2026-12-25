@@ -3,9 +3,10 @@ import { arrange, el, heroArt, paint, wear } from './dom.ts'
 import { dayOf } from './goals.ts'
 import { wayTo } from './head.ts'
 import type { strings } from './i18n.ts'
-import type { Hero, Journal } from './model.ts'
+import { type Hero, type Journal, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
 import { effectAt } from './works.ts'
+import { tripWords } from './victory.ts'
 import { yardArt } from './yard.ts'
 import { type Filter, type Line, type Report, type Span, entryOf, linesOf } from './report.ts'
 
@@ -80,6 +81,23 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     wins.textContent = String(report.wins)
     gold.textContent = `+${report.gold}`
     calls.textContent = String(report.calls.length)
+    const farewells = report.trips.map(({ kind, hero }) => () => {
+      const id = `${kind}:${hero.key}`
+      let row = finished.get(id)
+      if (!row) {
+        row = el('div', kind === 'legend' ? 'deed lord' : 'deed away')
+        const img = el('img', 'portrait')
+        img.src = heroArt(hero.heroClass)
+        img.alt = ''
+        const info = el('span', 'info')
+        const [title, note] = tripWords(t, kind, hero)
+        info.append(el('b', '', title), el('small', 'dim', note))
+        row.append(img, info)
+        finished.set(id, row)
+      }
+      return row
+    })
+    const legends = farewells.filter((_, i) => report.trips[i]!.kind === 'legend')
     const told = [
       ...report.calls.map((hero) => () =>
         draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names, here)),
@@ -98,6 +116,9 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
         }
         return row
       }),
+      ...legends,
+      ...report.returns.map((hero) => () =>
+        draw(`back:${hero.key}`, hero, 'won', t.cameBack, t.after(t.time(hero.back!.at - hero.back!.left), level(xpOf(journal[hero.key])).level), names, here)),
       ...report.winners.map(({ hero, loots }) => () => {
         const last = loots.at(-1)!
         const lord = loots.some((loot) => loot.boss)
@@ -106,10 +127,14 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
         const items = loots.flatMap((loot) => (loot.item ? [t.items[loot.item]] : []))
         const about = [entryOf(journal, last)?.quest ?? hero.workspace, worked >= 60_000 && t.time(worked), items.length && t.found(items.join(', '))]
         return draw(`won:${hero.key}`, hero, lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names, here)
-      })
+      }),
+      // Last, and the first left out: the hall of legends has them all.
+      ...farewells.filter((_, i) => report.trips[i]!.kind !== 'legend')
     ]
     arrange(list, told.slice(0, MAX_ROWS).map((one) => one()))
-    rest.textContent = [told.length > MAX_ROWS && t.toldMore(told.length - MAX_ROWS), report.others && t.others(report.others)].filter(Boolean).join(' · ')
+    // Those who left are not in the list of heroes.
+    const more = told.length - (farewells.length - legends.length) - MAX_ROWS
+    rest.textContent = [more > 0 && t.toldMore(more), report.others && t.others(report.others)].filter(Boolean).join(' · ')
   }
 
   return { root, render }

@@ -3,6 +3,7 @@ import activate from './src/worker.js'
 import { mount } from './ui/app.js'
 import { shopView } from './ui/bag.js'
 import { strings } from './ui/i18n.js'
+import { reportView } from './ui/keeper.js'
 
 const query = new URLSearchParams(location.search)
 
@@ -80,8 +81,26 @@ async function run() {
     stored.save = {
       journal: { 'a|claude|0': past(done(90, 'Checkout tests'), done(30, 'Profile page')), 'c|antigravity|0': past(done(1500, 'Old docs'), done(70, 'Payment API')) },
       guild: { gold: 900, owned: {}, equipped: {}, log: [loot('a|claude|0', 90), loot('c|antigravity|0', 70, { boss: true, item: 'boots', gold: 150 }), loot('a|claude|0', 30), loot('gone', 20)] },
-      roster: { heroes: {}, sessions: {} }
+      roster: { heroes: { 'old|claude|0': { name: 'Odin', heroClass: 'ranger' } }, sessions: {}, trails: { 'old|claude|0': { clan: 'web-shop', place: 'web-shop', host: 'local', left: now - 60 * 60_000, ended: now - 50 * 60_000 } } }
     }
+    stored.save.journal['old|claude|0'] = past(done(100, 'Coupons'))
+    stored.save.guild.careers = { 'old|claude|0': { gold: 1, bosses: 0, dragons: 0, workedMs: 9e6 } }
+  }
+  if (query.get('scene') === 'legends') {
+    const names = [['Edric', 'knight', 1140], ['Mira', 'healer', 560], ['Odin', 'ranger', 240], ['Hilda', 'mage', 60], ['Bryn', 'smith', 30], ['Kael', 'ranger', 880], ['Zora', 'rogue', 130], ['Nerys', 'mage', 4], ['Petra', 'smith', 4]]
+    stored.save = { journal: {}, guild: { gold: 1480, owned: { owl: 1 }, equipped: {}, log: [], careers: {} }, roster: { heroes: {}, sessions: {}, trails: {} } }
+    names.forEach(([name, heroClass, xp], i) => {
+      // The first ones worked in places that are no more, the next in one that still is.
+      const key = `${i < 5 ? `gone-${i}` : 'a'}|claude|${i + 1}`
+      const at = now - (i + 1) * 5 * 60 * 60_000
+      const { journal, guild, roster } = stored.save
+      roster.heroes[key] = { name, heroClass }
+      roster.trails[key] = { place: 'web-shop · checkout', clan: 'web-shop', host: 'local', since: at - 40 * 86_400_000, left: at, ...(i < 5 && { ended: at }) }
+      const entry = (id, mood, quest, before) => ({ id, at: at - before * 60_000, mood, quest })
+      journal[key] = { quests: Math.ceil(xp / 14), xp, seen: at, open: null, entries: [entry('1', 'help', 'Invalid coupon', 90), entry('2', 'adventure', 'Checkout page', 80), entry('3', 'rest', 'Checkout page', 10)] }
+      guild.careers[key] = { gold: xp, bosses: i ? 0 : 9, dragons: 0, workedMs: xp * 100_000, best: { at, monster: 'golem', region: 'mine', boss: !i, workedMs: 112 * 60_000, quest: 'Payments API' } }
+      if (!i) guild.equipped[key] = { pet: 'owl' }
+    })
   }
   const calls = []
   const handlers = {}
@@ -149,9 +168,11 @@ async function run() {
   const tab = (name) => click($(`[data-tab=${name}]`))
 
   if (!query.has('run')) {
-    if (['map', 'yard'].includes(query.get('tab'))) await click($(`[data-place=${query.get('tab')}]`))
+    const place = $(`[data-place=${query.get('tab')}]:not([data-place=hall])`)
+    if (place) await click(place)
     if (query.get('scene') === 'yard-forge') await click($('.plot'))
-    else if (query.get('tab')) await tab(query.get('tab'))
+    else if (query.get('scene') === 'legends') await click($('.portrait-of'))
+    else if (query.get('tab') && !place) await tab(query.get('tab'))
     if (query.get('scene') === 'yard-pets') {
       const wolf = () => $$('.ware').find((node) => /wolf|lobo/i.test(node.textContent)).querySelector('.price')
       await click($('[data-section=pets]'))
@@ -173,6 +194,13 @@ async function run() {
     if (query.get('scene') === 'moved') {
       const next = await handlers['tavern.state']({})
       for (const hero of Object.values(next.journal)) hero.xp = 700
+      listeners['tavern.changed'](structuredClone(next))
+    }
+    if (['farewell', 'legend', 'return'].includes(query.get('scene'))) {
+      const next = await handlers['tavern.state']({})
+      const hero = { key: 'z', name: 'Edric', heroClass: 'knight', agent: 'claude', clan: 'web-shop', left: now, quests: 84, xp: 1140, workedMs: 9e6 }
+      if (query.get('scene') === 'return') next.heroes[0].back = { at: now, left: now - 2 * 86_400_000 }
+      else next.gone = [query.get('scene') === 'legend' ? { ...hero, ended: now } : hero]
       listeners['tavern.changed'](structuredClone(next))
     }
     if (query.get('scene') === 'victory') {
@@ -321,7 +349,7 @@ async function run() {
     check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
     check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))
     await tab('hero')
-    check('pays a finished task', gold() > rich && $('.boxes').textContent.includes('Beat the'))
+    check('pays a finished task', gold() > rich && $('.page .boxes').textContent.includes('Beat the'))
     check('the resting hero has no monster', $('.fighter.foe').hidden)
 
     await tab('hall')
@@ -352,7 +380,7 @@ async function run() {
     field().value = 'half typed'
     await change()
     check('a refresh keeps what is being typed', field().value === 'half typed')
-    check('shows the deeds', $('.boxes').textContent.includes('Tasks finished: 1'))
+    check('shows the deeds', $('.page .boxes').textContent.includes('Tasks finished: 1'))
     await tab('settings')
 
     const erase = () => $('.danger')
@@ -424,6 +452,30 @@ async function run() {
     press('Wolf pup')
     check('and buys it on a yes', orders.join() === 'wolf,wolf')
     counter.root.remove()
+
+    // A long night: six winners, two farewells and a new legend.
+    const keeper = reportView(strings('en'), {})
+    const winner = (n) => ({ hero: { key: `h${n}`, name: `Hero ${n}`, heroClass: 'mage', workspaceId: 'w', workspace: 'w', state: 'done' }, loots: [{ at: now, hero: `h${n}`, monster: 'slime', gold: 1 }] })
+    const trip = (kind, name) => ({ kind, hero: { key: name, name, heroClass: 'mage', quests: 1 } })
+    keeper.render(
+      { calls: [], built: [], returns: [], others: 0, wins: 6, gold: 6, winners: [1, 2, 3, 4, 5, 6].map(winner), trips: [trip('legend', 'Edric'), trip('away', 'Kael'), trip('guest', 'Nerys')] },
+      { from: now - 9e6, until: now }, {}, new Map(), now, null
+    )
+    check('a new legend is told before the victories', keeper.root.querySelector('.deed').textContent.includes('Edric is now a legend'))
+    check('and only heroes of the list are counted as being there', keeper.root.querySelector('.end').textContent.includes('+2 in the list'))
+
+    await tab('hall')
+    await click($('[data-place=legends]'))
+    check('the hall of legends hangs who is gone for good', $$('.fame .portrait-of').length === 2 && $('.fame').textContent.includes('Edric') && $('.fame .frame.gold') !== null && !seen('.hero-head'))
+    check('and lists who may return, and who only passed by', $$('.deed.away').filter(seenNode).length === 1 && $('.gallery').textContent.includes('Nerys passed by'))
+    const hung = $('.portrait-of')
+    await click(hung)
+    check('a portrait tells its story', seen('.story') && $('.story').textContent.includes('Edric, Bane of Giants') && $('.story').textContent.includes('Forge Titan'))
+    await click($('.deed.away'))
+    check('and so does whoever is on the road', $('.story').textContent.includes('Kael') && hung === $('.portrait-of'))
+    await click($('.story .pencil'))
+    check('until it is closed again', !seen('.story'))
+    await click($('[data-place=hall]'))
 
     await click($('.news .demo'))
     check('leaves the demo', !$$('.card').length && !$('.decor'))

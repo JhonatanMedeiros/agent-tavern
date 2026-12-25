@@ -3,12 +3,14 @@ import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
 import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
+import { galleryView } from './gallery.ts'
 import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
 import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
+import { type Gone, newTrips } from './legends.ts'
 import { play } from './sound.ts'
-import { newHall, newPrizes, newWins, newWorks, victoryView } from './victory.ts'
+import { newHall, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { build } from './works.ts'
 import { yardView } from './yard.ts'
@@ -67,6 +69,21 @@ const demoHeroes = (): Hero[] => {
     hero(2, 'Review migrations', 'codex', 'waiting', null),
     hero(3, 'Update the README', 'antigravity', 'done', null)
   ]
+}
+
+/** Those who came before them, for the walls of the demo. */
+function demoPast(now: number) {
+  const DAY = 24 * 60 * 60_000
+  const past = [
+    { key: 'demo-4', name: 'Edric', heroClass: 'knight', agent: 'claude', clan: 'web-shop', place: 'web-shop · checkout', since: now - 50 * DAY, left: now - DAY, ended: now - DAY, quests: 84, xp: 1140, workedMs: 31 * 60 * 60_000 },
+    { key: 'demo-5', name: 'Mira', heroClass: 'healer', agent: 'codex', clan: 'payments', place: 'payments · refunds', since: now - 20 * DAY, left: now - 3 * DAY, ended: now - 2 * DAY, quests: 31, xp: 560, workedMs: 4 * 60 * 60_000 },
+    { key: 'demo-6', name: 'Kael', heroClass: 'ranger', agent: 'claude', clan: 'docs', place: 'docs', since: now - 9 * DAY, left: now - DAY / 4, quests: 12, xp: 240, workedMs: 33 * 60_000 },
+    { key: 'demo-7', name: 'Nerys', heroClass: 'rogue', agent: 'grok', clan: 'docs', place: 'docs', since: now - DAY, left: now - DAY / 2, quests: 1, xp: 4, workedMs: 60_000 }
+  ] satisfies Gone[]
+  const careers: Guild['careers'] = {
+    'demo-4': { gold: 4200, bosses: 9, dragons: 2, workedMs: 31 * 60 * 60_000, best: { at: now - 5 * DAY, monster: 'golem', region: 'mine', boss: true, workedMs: 112 * 60_000, quest: 'Payments API' } }
+  }
+  return { gone: past, careers }
 }
 
 type View = { sprite: HTMLButtonElement; tag: HTMLElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
@@ -165,6 +182,7 @@ export async function mount(root: HTMLElement) {
   const yard = yardView(t, {
     build: (work) => void trade(() => orca.plugin.request('tavern.build', { work }), (g) => build(g, work))
   })
+  const gallery = galleryView(t, orca.locale)
   const board = boardView(t)
   const sheet = sheetView(t, orca.locale, {
     save: async (name, heroClass) => {
@@ -182,7 +200,7 @@ export async function mount(root: HTMLElement) {
     reset: () => void swap(() => orca.plugin.request('tavern.reset', {})),
     restore: (slot) => void swap(() => orca.plugin.request('tavern.restore', { slot }))
   })
-  const places_ = { hall: stage, yard: yard.root, map: map.root }
+  const places_ = { hall: stage, yard: yard.root, map: map.root, legends: gallery.root }
   const placeButtons = (Object.keys(places_) as Place[]).map((name) => {
     const button = el('button', '', t.places[name])
     button.dataset.place = name
@@ -195,7 +213,7 @@ export async function mount(root: HTMLElement) {
   const switcher = el('div', 'switcher')
   switcher.append(...placeButtons)
   const scene = el('div', 'place')
-  scene.append(stage, yard.root, map.root, switcher)
+  scene.append(stage, yard.root, map.root, gallery.root, switcher)
   // Changes the hero of the page where the list does not fit beside it.
   const strip = el('div', 'strip')
   const heroPage = el('div', 'page')
@@ -242,7 +260,7 @@ export async function mount(root: HTMLElement) {
   tabButtons.push(cog)
   main.append(nav, victory.root, news, report.root, strip, scene, yard.about, head.root, diary.root, heroPage, shop.root, board.root, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, yard.root, yard.about, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, yard.root, yard.about, gallery.root, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -256,6 +274,7 @@ export async function mount(root: HTMLElement) {
   let truncated = false
   let leftOut: TavernState['leftOut']
   let visit: Visit | undefined
+  let gone: Gone[] = []
   let journal: Journal = {}
   let guild: Guild = newGuild()
   let demo = false
@@ -549,7 +568,7 @@ export async function mount(root: HTMLElement) {
     news.hidden = notice.hidden && demoButton.hidden
 
     const away = demo ? null : absence(visit, now)
-    report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild }, away) : null, away, journal, names, now, here)
+    report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild, gone }, away) : null, away, journal, names, now, here)
 
     app.dataset.tab = tab
     side.hidden = !keyed.length
@@ -557,10 +576,11 @@ export async function mount(root: HTMLElement) {
     for (const [name, node] of Object.entries(places_)) node.hidden = name !== place
     for (const button of placeButtons) button.setAttribute('aria-pressed', String(button.dataset.place === place))
     strip.hidden = tab !== 'hero' || keyed.length < 2
-    // The yard is about buildings, not about the hero selected in the hall.
-    const outside = tab === 'hall' && place === 'yard'
-    yard.about.hidden = !outside
-    if (outside) yard.render(guild)
+    // The yard is about buildings, and the legends about those who left, not about the hero selected in the hall.
+    const outside = tab === 'hall' && (place === 'yard' || place === 'legends')
+    yard.about.hidden = !outside || place !== 'yard'
+    if (outside && place === 'yard') yard.render(guild)
+    if (outside && place === 'legends') gallery.render(gone, journal, guild, now)
     head.root.hidden = !chosen || outside || (tab !== 'hall' && tab !== 'hero')
     head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now, here)
     sheet.form.hidden = !chosen || !editing
@@ -595,7 +615,8 @@ export async function mount(root: HTMLElement) {
     if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newHall(journal, state.journal)])
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newHall(journal, state.journal),
+        ...newReturns(agents, state), ...newTrips(gone, state.gone ?? [])])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')
@@ -606,6 +627,7 @@ export async function mount(root: HTMLElement) {
     leftOut = state.leftOut
     visit = state.visit
     agents = state.heroes
+    gone = state.gone ?? []
     journal = state.journal
     guild = state.guild
     backups = state.backups ?? []
@@ -667,7 +689,9 @@ export async function mount(root: HTMLElement) {
     selected = null
     agents = demo ? demoHeroes() : []
     journal = demo ? record({}, agents, Date.now()).journal : {}
-    guild = demo ? { ...newGuild(), gold: 500 } : newGuild()
+    const past = demo ? demoPast(Date.now()) : { gone: [], careers: {} }
+    gone = past.gone
+    guild = demo ? { ...newGuild(), gold: 500, careers: past.careers } : newGuild()
     truncated = failed = false
     render()
     if (!demo) void refresh()

@@ -41,6 +41,7 @@ _Screenshots come from the automated test, with simulated agents._
 - Six classes with skills unlocked by level, gear, relics, potions, pets and tavern decorations.
 - A hall that grows with the guild and turns to night in the evening.
 - A yard with five buildings, paid in gold and raised by finished tasks, each with a small bonus.
+- A hall of legends for the heroes who left: portraits, stories and a guest book.
 - An island map with a region per workspace, each with its own monsters and lord, daily missions and
   achievements.
 
@@ -83,7 +84,7 @@ only Orca's plugin API, with no network, processes or file access.
 | --- | --- |
 | Read agents and workspaces | To draw the heroes |
 | Show a terminal or workspace | Only when you click "Go to" or run the command |
-| Store data in its own storage | Progress and diaries, task titles included, and when you last used the tavern |
+| Store data in its own storage | Progress and diaries, task titles included, the names of the workspaces, and when you last used the tavern |
 | Read its setting and show notifications | For the optional notification |
 
 From tool calls it keeps only the category of the tool, never its input or output. Orca consults the

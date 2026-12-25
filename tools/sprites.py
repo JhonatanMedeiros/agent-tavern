@@ -238,8 +238,9 @@ if (source / 'medals.png').exists():
 for name in ('tavern_night', 'tavern_hut', 'tavern_noble', 'tavern_hut_night', 'tavern_noble_night'):
     if (source / f'{name}.png').exists():
         Image.open(source / f'{name}.png').convert('RGB').save(target / f'{name.replace("_", "-")}.webp', quality=88)
-if (source / 'yard.png').exists():
-    Image.open(source / 'yard.png').convert('RGB').save(target / 'yard.webp', quality=86)
+for name in ('yard', 'legends'):
+    if (source / f'{name}.png').exists():
+        Image.open(source / f'{name}.png').convert('RGB').save(target / f'{name}.webp', quality=86)
 if (source / 'works.png').exists():
     sheet = keyed('works.png')
     pixels = sheet.load()
