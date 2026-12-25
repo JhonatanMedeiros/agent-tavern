@@ -78,7 +78,7 @@ export function pressView(t: Texts, locale: string) {
     if (lead === 'boss') return { title: t.beat(best!.name, foe(best!)), words: t.bossStory(t.lasting(best!.workedMs ?? 0), best!.quest), src: art(best!) }
     if (lead === 'work') {
       const work = edition.works.at(-1)!
-      return { title: t.ready(t.works[work.id][0], work.level), words: t.workStory(t.effect[work.id](effectAt(work.id, work.level))), src: yardArt(work.id) }
+      return { title: t.ready(t.works[work.id][0], work.level), words: t.workStory(t.effect[work.id](effectAt(work.id, work.level))), src: yardArt(work.id, work.level) }
     }
     if (lead === 'graduate') {
       const one = edition.graduates[0]!
@@ -129,7 +129,7 @@ export function pressView(t: Texts, locale: string) {
     const happened = [
       ...edition.legends.map((one) => ({ at: one.at, row: () => line(heroArt(one.heroClass), t.becameLegend(one.name), [one.clan, weekday(one.at)].filter(Boolean).join(' · ')) })),
       ...edition.graduates.map((one) => ({ at: one.at, row: () => line(heroArt(one.heroClass), t.graduated(one.name), [one.mentor && t.apprenticeOf(one.mentor), weekday(one.at)].filter(Boolean).join(' · ')) })),
-      ...edition.works.map((one) => ({ at: one.at, row: () => line(yardArt(one.id), t.ready(t.works[one.id][0], one.level), `${t.effect[one.id](effectAt(one.id, one.level))} · ${weekday(one.at)}`) }))
+      ...edition.works.map((one) => ({ at: one.at, row: () => line(yardArt(one.id, one.level), t.ready(t.works[one.id][0], one.level), `${t.effect[one.id](effectAt(one.id, one.level))} · ${weekday(one.at)}`) }))
     ]
     const rows = happened.sort((a, b) => a.at - b.at).map((one) => one.row())
     if (edition.arrived.count) rows.push(line('../assets/icon-helmet.webp', t.arrived(edition.arrived.count), names(edition.arrived)))

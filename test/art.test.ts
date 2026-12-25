@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { DECOR_IDS, ITEM_IDS, MONSTERS, furnish, newGuild } from '../ui/rpg.ts'
 import { ACHIEVEMENTS } from '../ui/goals.ts'
 import { type Pose, ICONS, heroArt } from '../ui/dom.ts'
-import { WORK_IDS } from '../ui/works.ts'
+import { STAGES, WORK_IDS } from '../ui/works.ts'
 import { yardArt } from '../ui/yard.ts'
 import { CLASSES } from '../ui/model.ts'
 import { REGIONS, hallArt, monsterArt } from '../ui/world.ts'
@@ -23,7 +23,8 @@ test('every monster, item and decoration has its drawing', () => {
     ...ITEM_IDS.map((id) => `assets/item-${id}.webp`),
     'assets/yard.webp',
     'assets/legends.webp',
-    ...[...WORK_IDS, 'site' as const].map((id) => yardArt(id).slice(3)),
+    yardArt('site').slice(3),
+    ...WORK_IDS.flatMap((id) => STAGES.map((_, i) => yardArt(id, i + 1).slice(3))),
     ...DECOR_IDS.map((id) => `assets/decor-${id}.webp`)
   ]
   assert.deepEqual(files.filter((file) => !existsSync(join(root, file))), [])

@@ -346,6 +346,9 @@ details > .feat { margin-bottom: 6px; }
 .work .top b { font-size: 16px; color: var(--title); }
 .change { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; }
 .change div { padding: 6px 4px; border-radius: 6px; background: var(--hole); }
+/* An empty plot keeps the room of its drawing, so that both texts are level. */
+.change img { display: block; width: 100%; height: 110px; object-fit: contain; }
+.change img.none { visibility: hidden; }
 .change strong { display: block; font-size: 14px; }
 .change .better strong { color: var(--rest); }
 .change.done { grid-template-columns: 1fr; }

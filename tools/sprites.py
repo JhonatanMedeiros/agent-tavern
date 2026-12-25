@@ -257,3 +257,55 @@ if (source / 'works.png').exists():
         x, y = index % 3 * width, index // 3 * height
         cell = sheet.crop((x, y, x + width, y + height))
         icon(lifted(cell, separate(cell, 1)[0]), 380, f'work-{name}')
+
+
+def unmixed(image, near=None):
+    """Takes the magenta out of what is painted over it, so that thin poles and smoke stay whole. With
+    `near` only so close to the background, for art with purple of its own."""
+    image = image.convert('RGBA')
+    pixels = image.load()
+    width, height = image.size
+    tinge = lambda r, g, b: min(r, b) - g
+    bare = Image.new('L', image.size)
+    bare.putdata([255 if tinge(*pixels[x, y][:3]) > 190 else 0 for y in range(height) for x in range(width)])
+    reach = bare.filter(ImageFilter.MaxFilter(near)).load() if near else None
+    for y in range(height):
+        for x in range(width):
+            r, g, b, _ = pixels[x, y]
+            part = tinge(r, g, b)
+            if part <= 8 or (reach and not reach[x, y]):
+                continue
+            left = 1 - part / 255
+            if left < .12:
+                pixels[x, y] = (0, 0, 0, 0)
+            else:
+                r, g, b = (max(0, min(255, round((value - (255 - 255 * left) * over) / left))) for value, over in ((r, 1), (g, 0), (b, 1)))
+                # Grass and stone come out pink where the paint is thin.
+                pixels[x, y] = (min(r, round(max(g, b) * 1.12)) if part > 20 else r, g, b, round(255 * left))
+    return image
+
+
+def mown(image):
+    """Turns the pink rim of the ground back into grass. Only at the foot, where nothing is meant to be red."""
+    left, top, right, bottom = image.getchannel('A').point(lambda v: 255 if v > 100 else 0).getbbox()
+    pixels = image.load()
+    clear = image.getchannel('A').point(lambda v: 255 if v < 40 else 0).filter(ImageFilter.MaxFilter(25)).load()
+    for y in range(top + (bottom - top) * 3 // 4, bottom):
+        for x in range(left, right):
+            r, g, b, a = pixels[x, y]
+            if a and clear[x, y] and b > g - 12 and r > g * 1.08:
+                pixels[x, y] = (round(g * 1.06), g, round(g * .7), a)
+    return image
+
+
+# The first level keeps the first drawings; the others have a sheet each, whose rows part at this height.
+for level, middle in ((2, 384), (3, 409)):
+    if (source / f'works_{level}.png').exists():
+        sheet = Image.open(source / f'works_{level}.png')
+        width = sheet.width // 3
+        for index, name in enumerate('forge library stable garden bell'.split()):
+            x = index % 3 * width
+            cell = sheet.crop((x, 0, x + width, middle) if index < 3 else (x, middle, x + width, sheet.height))
+            alone = source / f'{name}_{level}.png'
+            clean = unmixed(Image.open(alone) if alone.exists() else cell, 7 if (name, level) == ('garden', 3) else None)
+            icon(mown(clean) if level == 2 else clean, 380, f'work-{name}-{level}')

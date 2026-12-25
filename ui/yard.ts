@@ -13,8 +13,12 @@ const PLOTS: Record<WorkId, [x: number, y: number, width: number]> = {
   bell: [53.8, 84.1, 13.5]
 }
 const SITE_WIDTH = 21.5
+// The greatest ones are taller, and would hide one another on the plots of the others.
+const GREAT: Partial<typeof PLOTS> = { library: [72.9, 45.5, 18.5], garden: [72.4, 70.4, 19] }
+const plotOf = (id: WorkId, level: number) => (level >= MAX_LEVEL && GREAT[id]) || PLOTS[id]
 
-export const yardArt = (id: WorkId | 'site') => `../assets/work-${id}.webp`
+/** Each level has a drawing of its own. */
+export const yardArt = (id: WorkId | 'site', level = 1) => `../assets/work-${id}${level > 1 ? `-${level}` : ''}.webp`
 
 export function yardView(t: ReturnType<typeof strings>, actions: { build(id: WorkId): void }) {
   const root = el('div', 'scene yard')
@@ -71,7 +75,17 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
   about.append(top, change, bar, end)
 
   const state = (box: HTMLElement, id: WorkId, level: number, when: string) =>
-    box.replaceChildren(el('span', 'dim', when), el('strong', '', level ? t.effect[id](effectAt(id, level)) : t.nothingYet))
+    {
+      const look = `${id}:${level}:${when}`
+      // The same again is left alone, or the drawing would load on every refresh.
+      if (box.dataset.look === look) return
+      box.dataset.look = look
+      const picture = el('img')
+      picture.alt = ''
+      if (level) picture.src = yardArt(id, level)
+      else picture.className = 'none'
+      box.replaceChildren(picture, el('span', 'dim', when), el('strong', '', level ? t.effect[id](effectAt(id, level)) : t.nothingYet))
+    }
 
   function render(guild: Guild) {
     last = guild
@@ -83,8 +97,9 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
       const level = levelOf(guild, plot.id)
       const busy = building?.id === plot.id
       plot.picture.hidden = !level && !busy
-      if (level || busy) wear(plot.picture, yardArt(busy ? 'site' : plot.id))
-      plot.button.style.width = `${busy ? SITE_WIDTH : PLOTS[plot.id][2]}%`
+      if (level || busy) wear(plot.picture, busy ? yardArt('site') : yardArt(plot.id, level))
+      const [x, y, width] = plotOf(plot.id, busy ? 1 : level)
+      Object.assign(plot.button.style, { left: `${x}%`, top: `${y}%`, width: `${busy ? SITE_WIDTH : width}%` })
       const style = `${busy ? ' busy' : level ? '' : ' free'}${plot.id === selected ? ' selected' : ''}`
       plot.button.className = `plot${style}`
       plot.label.className = `label${style}`
@@ -99,7 +114,7 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
     const level = levelOf(guild, selected)
     const stage = stageOf(guild, selected)
     const busy = building?.id === selected
-    wear(portrait, yardArt(busy ? 'site' : selected))
+    wear(portrait, busy ? yardArt('site') : yardArt(selected, Math.max(1, level)))
     title.textContent = busy ? t.inWorks(t.works[selected][0]) : t.works[selected][0]
     what.textContent = t.works[selected][1]
     state(before, selected, level, level ? t.stage(level) : t.today)

@@ -2,6 +2,11 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.25.0
+
+- Each level of a building has a drawing of its own, from a cottage to a legendary one, and the yard shows
+  the next one before you pay for it.
+
 ## 0.24.0
 
 - A weekly chronicle, out on Mondays: a headline, the numbers of the week and how they compare with the

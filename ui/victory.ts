@@ -119,7 +119,7 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
     }
     if ('kind' in win && win.kind === 'work') {
       const picture = el('img', 'medal')
-      picture.src = yardArt(win.id)
+      picture.src = yardArt(win.id, win.level)
       picture.alt = ''
       const text = el('span', 'spoils')
       text.append(el('b', 'levelup', t.ready(t.works[win.id][0], win.level)), el('span', '', t.effect[win.id](effectAt(win.id, win.level))))

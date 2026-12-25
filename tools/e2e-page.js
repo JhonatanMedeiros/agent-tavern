@@ -401,6 +401,7 @@ async function run() {
     await click($('[data-place=yard]'))
     check('the yard has five plots, all free', visible().join() === '.yard' && $$('.plot.free').length === 5 && seen('.work') && !seen('.hero-head'))
     await click($$('.plot')[1])
+    check('and shows what it would look like', $('.change .better img').src.endsWith('work-library.webp') && $('.change img.none') !== null)
     check('no building covers a name', Math.min(...$$('.yard .label').map((node) => getComputedStyle(node).zIndex)) > Math.max(...$$('.plot').map((node) => getComputedStyle(node).zIndex)))
     check('a plot tells what it would give', $('.work').textContent.includes('Library') && $('.work').textContent.includes('+5% XP') && $('.work .price').disabled)
     const plot = $$('.plot')[1]

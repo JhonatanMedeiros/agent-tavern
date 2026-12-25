@@ -108,7 +108,7 @@ It is night from 18:00 to 06:00.
 
 Five plots, each with one building of three levels. A work is paid in gold when it starts and then
 takes victories to finish; tasks shorter than 1 minute do not count. There is one work at a time, and
-a building goes on working while it is improved.
+a building goes on working while it is improved. Each level looks different.
 
 | Building | Gives | Level 1 | Level 2 | Level 3 |
 | --- | --- | --- | --- | --- |

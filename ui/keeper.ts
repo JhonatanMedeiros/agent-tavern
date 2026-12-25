@@ -107,7 +107,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
         if (!row) {
           row = el('div', 'deed lord')
           const img = el('img', 'portrait')
-          img.src = yardArt(one.id)
+          img.src = yardArt(one.id, one.level)
           img.alt = ''
           const info = el('span', 'info')
           info.append(el('b', '', t.ready(t.works[one.id][0], one.level)), el('small', 'dim', t.effect[one.id](effectAt(one.id, one.level))))
