@@ -2,6 +2,10 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.27.4
+
+- Use a wizard hat for the Agent Tavern panel in Orca's right sidebar.
+
 ## 0.27.3
 
 - Give Agent Tavern a marketplace icon featuring a cheerful wizard raising a tankard.
