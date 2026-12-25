@@ -1,6 +1,6 @@
 /** Heroes who left: some may return, others are legends of the guild. Pure rules. */
 import { type Apprentice, apprenticesOf } from './mentors.ts'
-import { type HeroClass, type Journal, level, xpOf } from './model.ts'
+import { type Agent, type HeroClass, type Journal, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
 import type { Roster } from './roster.ts'
 
@@ -13,6 +13,8 @@ export type Trail = {
   since?: number
   left?: number
   ended?: number
+  /** When a long absence began, until the hero does something again. */
+  asleep?: number
   /** The last return worth telling, and when that absence began. */
   back?: { at: number; left: number }
   /** The legend who teaches this hero, and when there was nothing left to learn. */
@@ -46,7 +48,9 @@ export function partsOf(key: string): { workspaceId: string; agent: string } {
 }
 
 /** Notes who is here, who left and whose workspace is no more. */
-export function follow(roster: Roster, present: ReadonlySet<string>, sight: Sight, journal: Journal, now: number) {
+export function follow(roster: Roster, heroes: (Pick<Agent, 'state' | 'stateStartedAt'> & { key: string })[], sight: Sight, journal: Journal, now: number) {
+  // When each of those present last did something.
+  const acted = new Map(heroes.map((hero) => [hero.key, hero.state === 'working' ? now : hero.stateStartedAt]))
   const hosts = new Set([...sight.rows.values()].map((row) => row.host))
   const trails: Record<string, Trail> = {}
   for (const key of Object.keys(roster.heroes)) {
@@ -56,8 +60,14 @@ export function follow(roster: Roster, present: ReadonlySet<string>, sight: Sigh
     const { left, ended, ...rest } = known ?? {}
     // Heroes from before trails were kept have a diary already: nobody knows when they came.
     const trail: Trail = { ...(known || journal[key] ? {} : { since: now }), ...rest, ...row }
-    if (present.has(key)) {
-      if (left !== undefined && now - left >= RETURN_MS) trail.back = { at: now, left }
+    const last = acted.get(key)
+    if (last !== undefined) {
+      if (left !== undefined && now - left >= RETURN_MS) trail.asleep ??= left
+      // One agent at work wakes its whole workspace: the others are not back until they do something.
+      if (trail.asleep !== undefined && last >= trail.asleep) {
+        trail.back = { at: now, left: trail.asleep }
+        delete trail.asleep
+      }
     } else {
       const host = trail.host ?? (workspaceId.includes(':local:') ? 'local' : '')
       if (left !== undefined) trail.left = left

@@ -165,7 +165,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const enrolled = enrol(before.roster, found)
     const present = new Set(enrolled.heroes.map((hero) => hero.key))
     const now = Date.now()
-    const followed = follow(enrolled.roster, present, sight, before.journal, now)
+    const followed = follow(enrolled.roster, enrolled.heroes, sight, before.journal, now)
     const heroes: Hero[] = enrolled.heroes.map((hero) => {
       const back = followed.roster.trails?.[hero.key]?.back
       return { ...hero, activity: null, ...(back && { back }) }

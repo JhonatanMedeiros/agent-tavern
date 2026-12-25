@@ -135,7 +135,8 @@ A hero leaves when its agent closes. What happens next depends on its workspace 
 | The workspace still exists | Travelling | Guest book |
 | The workspace was removed | Legend, with a portrait | Guest book |
 
-- A hero who returns is the same: name, class, level and gear. A return is announced after 30 minutes away.
+- A hero who returns is the same: name, class, level and gear. A return is announced after 30 minutes away,
+  once the hero does something: one agent at work brings back its whole workspace, idle heroes included.
 - A farewell waits 1 minute, so that an agent that restarts does not cause one, and is announced only
   for heroes who finished a task.
 - Workspaces of a machine that Orca cannot reach do not count as removed.

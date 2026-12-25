@@ -2,6 +2,11 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.25.1
+
+- A hero is announced as back only when it does something. Heroes who were idle were announced too, as soon
+  as another agent of their workspace went to work.
+
 ## 0.25.0
 
 - Each level of a building has a drawing of its own, from a cottage to a legendary one, and the yard shows
