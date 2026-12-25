@@ -1,4 +1,4 @@
-# Agent Tavern
+# <img src="assets/plugin-icon.webp" alt="" width="56" height="56" align="absmiddle"> Agent Tavern
 
 [![PR checks](https://github.com/JhonatanMedeiros/agent-tavern/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/JhonatanMedeiros/agent-tavern/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
