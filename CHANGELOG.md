@@ -1,6 +1,11 @@
 # Changelog
 
-Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
+Versions follow `orca-plugin.json`.
+
+## 0.27.1
+
+- Convert the catalog cover and six screenshots to WebP, keeping their 1280 × 800 resolution and
+  reducing their combined size from 4.9 MiB to under 1 MiB.
 
 ## 0.27.0
 
