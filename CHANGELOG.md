@@ -2,6 +2,13 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.24.0
+
+- A weekly chronicle, out on Mondays: a headline, the numbers of the week and how they compare with the
+  week before, the greatest deed, who arrived, left, graduated or became a legend, and what was built.
+- The hero of the week, who gained the most XP, wears a crown in the hall until the next edition.
+- The board keeps the last 8 editions and shows how the current week is going.
+
 ## 0.23.0
 
 - Legends teach: a hero below level 3 whose project has a legend learns from it, with 5% to 20% more XP

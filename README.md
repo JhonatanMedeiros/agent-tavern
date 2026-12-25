@@ -43,6 +43,7 @@ _Screenshots come from the automated test, with simulated agents._
 - A yard with five buildings, paid in gold and raised by finished tasks, each with a small bonus.
 - A hall of legends for the heroes who left: portraits, stories and a guest book. They teach the
   newcomers of their project.
+- A weekly chronicle, with the hero of the week and the greatest deed.
 - An island map with a region per workspace, each with its own monsters and lord, daily missions and
   achievements.
 

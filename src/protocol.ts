@@ -14,6 +14,8 @@ declare module 'orca' {
     'tavern.visit': { input: { close?: boolean }; output: { done: boolean } }
     /** Says which project a legend came from. */
     'tavern.project': { input: { key: string; project: string }; output: { done: boolean } }
+    /** The last chronicle was read, or put away. */
+    'tavern.read': { input: Record<string, never>; output: { done: boolean } }
     'tavern.sound': { input: { on: boolean }; output: { done: boolean } }
     'tavern.buy': { input: { item: ItemId | DecorId }; output: { done: boolean } }
     'tavern.build': { input: { work: WorkId }; output: { done: boolean } }

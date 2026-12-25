@@ -4,6 +4,8 @@ import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
 import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
 import { galleryView } from './gallery.ts'
+import { type Edition, type Week, crowned, unread, weekOf } from './chronicle.ts'
+import { noteView, pressView } from './press.ts'
 import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
 import { diaryView, reportView } from './keeper.ts'
@@ -83,7 +85,17 @@ function demoPast(now: number) {
   const careers: Guild['careers'] = {
     'demo-4': { gold: 4200, bosses: 9, dragons: 2, workedMs: 31 * 60 * 60_000, best: { at: now - 5 * DAY, monster: 'golem', region: 'mine', boss: true, workedMs: 112 * 60_000, quest: 'Payments API' } }
   }
-  return { gone: past, careers }
+  // Last week as it was told, starting on a Monday.
+  const start = weekOf(now - 7 * DAY)
+  const edition: Edition = {
+    n: 3, start, wins: 212, workedMs: 38 * 60 * 60_000, gold: 9840, days: [28, 47, 61, 39, 33, 4, 0],
+    hero: { key: 'demo-3', name: 'Theo', heroClass: 'mage', wins: 41, workedMs: 9 * 60 * 60_000, xp: 520, levels: 5 },
+    best: { at: start + DAY, monster: 'golem', region: 'mine', boss: true, workedMs: 112 * 60_000, quest: 'Payments API', name: 'Theo', heroClass: 'mage' },
+    legends: [{ name: 'Edric', heroClass: 'knight', at: start + 3 * DAY, clan: 'web-shop', quests: 84, xp: 1140 }],
+    graduates: [], works: [], arrived: { count: 2, names: ['Lyra', 'Borin'] }, left: { count: 1, names: ['Kael'] }
+  }
+  const week: Week = { start: weekOf(now), told: now, wins: 18, workedMs: 3 * 60 * 60_000, gold: 610, days: [18, 0, 0, 0, 0, 0, 0], heroes: {} }
+  return { gone: past, careers, week, editions: [edition] }
 }
 
 type View = { sprite: HTMLButtonElement; tag: HTMLElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
@@ -191,6 +203,23 @@ export async function mount(root: HTMLElement) {
     settle: (key, project) => void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh)
   })
   const board = boardView(t)
+  const press = pressView(t, orca.locale)
+  const boardPage = el('div', 'page')
+  boardPage.append(press.root, board.root)
+  const putAway = () => {
+    guild = { ...guild, read: guild.editions?.at(-1)?.n }
+    render()
+    if (!demo) void orca.plugin.request('tavern.read', {}).catch(() => refresh())
+  }
+  const note = noteView(t, orca.locale, {
+    read: () => {
+      const edition = unread(guild)
+      open('board')
+      if (edition) press.show(edition.n)
+      putAway()
+    },
+    dismiss: putAway
+  })
   const sheet = sheetView(t, orca.locale, {
     save: async (name, heroClass) => {
       const key = selected!
@@ -228,7 +257,7 @@ export async function mount(root: HTMLElement) {
   heroBoxes.append(gear.gear, gear.pack, battle.skills, battle.wins, sheet.deeds, sheet.history)
   heroPage.append(sheet.form, battle.scene, heroBoxes)
   const settings = el('div', 'page')
-  const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: board.root, settings }
+  const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: boardPage, settings }
   function open(name: Tab) {
     tab = name
     editing = false
@@ -265,9 +294,9 @@ export async function mount(root: HTMLElement) {
   settings.append(soundBox, sheet.guildBoxes)
   nav.append(...tabButtons, purse, cog)
   tabButtons.push(cog)
-  main.append(nav, victory.root, news, report.root, strip, scene, yard.about, head.root, diary.root, heroPage, shop.root, board.root, settings)
+  main.append(nav, victory.root, news, report.root, note.root, strip, scene, yard.about, head.root, diary.root, heroPage, shop.root, boardPage, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, yard.root, yard.about, gallery.root, report.root, head.root, diary.root, heroPage, shop.root, board.root, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, yard.root, yard.about, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -499,7 +528,9 @@ export async function mount(root: HTMLElement) {
       v.sprite.classList.toggle('rest', mood === 'rest')
       // A sign, not a sentence: in a full hall sentences cover each other.
       paint(v.bubble, agent.activity ? t.activity[agent.activity].split(' ')[0]! : SIGNS[mood])
-      v.sprite.title = `${name} · ${agent.activity ? t.activity[agent.activity] : t.mood[mood]}`
+      const star = crowned(guild) === key
+      v.sprite.classList.toggle('crowned', star)
+      v.sprite.title = `${name} · ${star ? `👑 ${t.crown} · ` : ''}${agent.activity ? t.activity[agent.activity] : t.mood[mood]}`
       v.bubble.classList.toggle('alert', mood === 'help')
       v.name.textContent = name
       // Leaders carry their clan's crest, and callers show whose they are.
@@ -578,6 +609,8 @@ export async function mount(root: HTMLElement) {
     const away = demo ? null : absence(visit, now)
     report.render(tab === 'hall' && away ? reportOf({ heroes: agents, guild, gone }, away) : null, away, journal, names, now, here)
 
+    note.render(tab === 'hall' ? unread(guild) : undefined)
+
     app.dataset.tab = tab
     side.hidden = !keyed.length
     for (const [name, node] of Object.entries(pages)) node.hidden = name !== tab
@@ -611,7 +644,10 @@ export async function mount(root: HTMLElement) {
       gear.render(guild, hero, agents.map((agent) => agent.key))
     }
     if (tab === 'shop') shop.render(guild)
-    if (tab === 'board') board.render(guild, journal)
+    if (tab === 'board') {
+      press.render(guild)
+      board.render(guild, journal)
+    }
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 
     diary.root.hidden = !selected || outside || tab !== 'hall'
@@ -698,10 +734,10 @@ export async function mount(root: HTMLElement) {
     selected = null
     agents = demo ? demoHeroes() : []
     journal = demo ? record({}, agents, Date.now()).journal : {}
-    const past = demo ? demoPast(Date.now()) : { gone: [], careers: {} }
-    gone = past.gone
+    const past = demo ? demoPast(Date.now()) : null
+    gone = past?.gone ?? []
     projects = []
-    guild = demo ? { ...newGuild(), gold: 500, careers: past.careers } : newGuild()
+    guild = past ? { ...newGuild(), gold: 500, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
     truncated = failed = false
     render()
     if (!demo) void refresh()

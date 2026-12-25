@@ -396,6 +396,43 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .origin select { flex: 1 1 140px; }
 .origin .main-action { flex: none; }
 
+/* The weekly chronicle */
+.chronicle-note { flex-direction: row; align-items: center; gap: 12px; border-color: var(--gold); }
+.chronicle-note img { width: 36px; }
+.chronicle-note b { font-size: 15px; color: var(--title); }
+.chronicle-note .main-action { flex: none; }
+.press { display: flex; flex-direction: column; gap: 10px; }
+.paper { width: 100%; max-width: 640px; margin: 0 auto; padding: 20px 18px; border-radius: 4px; color: #3a2413; background: radial-gradient(circle at 50% 40%, #f3e3bd, #e2c792 75%, #c9a56a); box-shadow: 0 6px 18px #000a, inset 0 0 0 1px #8a5a34; }
+.paper h2 { margin: 0; text-align: center; font: 700 25px/1.15 var(--serif); color: #5a1f14; }
+.paper h3 { font-size: 20px; line-height: 1.2; color: inherit; }
+.paper h4 { margin: 16px 0 4px; font: 700 15px var(--serif); color: #5a1f14; }
+.paper small { display: block; font-size: 12px; color: #6b4a2a; }
+.paper .issue { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 14px; padding: 4px 0; border: solid #6b4123; border-width: 1px 0 3px; font: italic 12px var(--serif); }
+.paper .lead { display: flex; align-items: center; gap: 14px; }
+.paper .lead img { width: 96px; height: 104px; flex: none; object-fit: contain; filter: drop-shadow(0 3px 2px #0006); }
+.paper .lead p { margin: 6px 0 0; font: 14px/1.5 var(--serif); overflow-wrap: anywhere; }
+.paper .totals { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0; border: solid #6b412366; border-width: 1px 0; text-align: center; font-size: 12px; }
+.paper .totals div { padding: 8px 2px; }
+.paper .totals div + div { border-left: 1px solid #6b412366; }
+.paper .totals b { display: block; font-size: 21px; }
+.paper .totals small { font-weight: 700; }
+.paper .totals .up { color: #46601f; }
+.paper .star { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 2px solid #b87a18; border-radius: 6px; background: #fff3cf99; }
+.paper .star img { width: 54px; height: 68px; object-fit: contain; }
+.paper .star b { font-size: 18px; }
+.paper .item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #6b412340; }
+.paper .item img { width: 32px; height: 38px; flex: none; object-fit: contain; }
+.paper .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 12px; }
+.paper .week div { padding: 4px 0; border-radius: 4px; background: #6b41231a; }
+.paper .week b { display: block; font-size: 15px; }
+.paper .week .top { background: #8a5510; color: #fff8e4; }
+.paper .quote { margin: 16px 0 0; text-align: center; font: italic 14px/1.5 var(--serif); }
+/* The hero of the week, with the sign of what it does above the crown. */
+.crowned::after { content: '👑' / ''; position: absolute; left: 50%; bottom: 93%; translate: -50% 0; font-size: clamp(12px, 2.3cqw, 20px); line-height: 1; }
+.crowned > .bubble { bottom: 114%; }
+.crowned.rest:not(.walk)::after { bottom: 68%; }
+.crowned.rest:not(.walk) > .bubble { bottom: 89%; }
+
 /* A side panel: the hall is zoomed in and the map keeps only what there is room for. */
 @media (max-width: 420px) {
   .tab { padding: 8px 6px; font-size: 12px; }

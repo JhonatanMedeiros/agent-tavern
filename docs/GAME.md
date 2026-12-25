@@ -1,6 +1,6 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts` and
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts`, `ui/chronicle.ts` and
 `ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
@@ -159,6 +159,18 @@ most XP teaches, and the mentor does not change afterwards. A legend can have an
 
 This adds to the library. The apprentice graduates at level 3, and the lessons end. A legend whose project
 was not noted teaches nobody until you choose one in its story.
+
+## The weekly chronicle
+
+A week goes from Monday to Sunday by the clock of your computer. Its chronicle comes out with the first
+refresh of the next one, and only if there was a victory. All victories count, quick replies included.
+
+- The headline is the first there is of: a new legend, a boss beaten, a finished building, a graduation,
+  the day with the most victories.
+- The hero of the week is who gained the most XP. The crown changes nothing else.
+- Numbers are compared only with the week right before, when both were counted from their first day. A
+  guild from before the chronicle starts its first week with the last 60 victories at most.
+- The last 8 editions are kept.
 
 ## Map
 

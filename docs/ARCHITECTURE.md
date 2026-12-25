@@ -29,6 +29,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
 | `ui/legends.ts`, `ui/mentors.ts`, `ui/gallery.ts` | Heroes who left and those they teach: rules and view |
+| `ui/chronicle.ts`, `ui/press.ts` | The weekly chronicle: rules and view |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |
@@ -45,11 +46,12 @@ refresh runs at a time, with at most one more waiting.
 2. `enrol`: give each agent its lasting hero (`ui/roster.ts`).
    `follow` then notes who left and whose workspace is gone (`ui/legends.ts`).
 3. `record`: follow each hero's task and diary, and report the tasks that just ended.
-4. `reward`, `count`, `raise`, `settle`, `brew`: pay victories, move the work under way, pay missions
+4. `turn`: when a week is over, print its chronicle, before any victory of the new one.
+5. `reward`, `count`, `raise`, `settle`, `brew`: pay victories, move the work under way, pay missions
    and achievements, give the potions of the day.
-5. Trim to the size limit, replace the data in memory in one step, then write and publish.
+6. Trim to the size limit, replace the data in memory in one step, then write and publish.
 
-Between steps 2 and 5 there is no `await`, so nothing sees half-done progress.
+Between steps 2 and 6 there is no `await`, so nothing sees half-done progress.
 
 ## Activity
 

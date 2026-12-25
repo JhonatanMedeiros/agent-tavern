@@ -1,4 +1,5 @@
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
+import type { Edition, Week } from './chronicle.ts'
 import type { AchievementId, Daily, Tally } from './goals.ts'
 import { type HeroClass, FULL_TASK_MS, MIN_TASK_MS, effort, hash } from './model.ts'
 import type { RegionId } from './world.ts'
@@ -102,6 +103,10 @@ export type Guild = {
   built?: Built[]
   /** The last day the garden gave its potions. */
   brewed?: string
+  /** The week under way, the last chronicles, and the number of the last one read. */
+  week?: Week
+  editions?: Edition[]
+  read?: number
 }
 
 export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log: [] })

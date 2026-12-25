@@ -13,6 +13,7 @@ import {
   xpOf
 } from '../ui/model.ts'
 import { cleanName } from '../ui/sheet.ts'
+import { tell, turn } from '../ui/chronicle.ts'
 import { count, dayOf, settle } from '../ui/goals.ts'
 import { brew, build, effectOf, isWork, raise } from '../ui/works.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
@@ -174,7 +175,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     const library = effectOf(adopted.guild, 'library')
     const next = record(adopted.journal, heroes, Date.now(), (key) => library + (mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0))
     const roster = graduate(taught, next.journal, now)
-    let guild = adopted.guild
+    // Before the victories of now, which belong to the new week.
+    let guild = turn(adopted.guild, taught, adopted.journal, now)
     const places = regionsOf(heroes, guildLevel(next.journal))
     // As they stood until now, which is what the screens showed.
     const clans = next.finished.length && crowded(state.heroes) ? clansOf(state.heroes, state.journal) : []
@@ -182,7 +184,12 @@ export default async function activate(orca: OrcaWorkerApi) {
       const heroLevel = level(xpOf(next.journal[quest.key])).level
       const region = places.get(quest.key)
       guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region, !!raidOf(clans, quest.key))
-      guild = count(guild, next.journal, guild.log.at(-1)!, quest.workedMs)
+      const loot = guild.log.at(-1)!
+      guild = count(guild, next.journal, loot, quest.workedMs)
+      const past = xpOf(adopted.journal[quest.key])
+      const gained = xpOf(next.journal[quest.key]) - past
+      const title = next.journal[quest.key]?.entries.at(-1)?.quest
+      guild = { ...guild, week: tell(guild.week!, loot, roster.heroes[quest.key], gained, heroLevel - level(past).level, title) }
       // Like the missions, a work does not count quick replies.
       if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
@@ -344,6 +351,10 @@ export default async function activate(orca: OrcaWorkerApi) {
     await store.keepVisit(next).catch((error) => orca.log(`visit not saved: ${error instanceof Error ? error.message : error}`))
     publish()
     return { done: true }
+  })
+  orca.panels.handle('tavern.read', async () => {
+    const last = store.data.guild.editions?.at(-1)
+    return change(last ? { ...store.data.guild, read: last.n } : null)
   })
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => {

@@ -49,7 +49,7 @@ export function tally(guild: Guild, journal: Journal): Tally {
 }
 
 /** A boss before anything else, then the longest. */
-const greater = (best: Best, one: Best) =>
+export const greater = (best: Best, one: Best) =>
   (Number(!!one.boss) - Number(!!best.boss) || (one.workedMs ?? 0) - (best.workedMs ?? 0)) > 0 ? one : best
 
 /** The greatest fight of a hero. Careers from before it was kept have only what the log remembers. */

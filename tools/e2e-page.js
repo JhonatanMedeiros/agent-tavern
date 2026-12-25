@@ -121,6 +121,32 @@ async function run() {
       }
     }
   }
+  // A week that ended, before one just like it but quieter.
+  if (query.get('scene') === 'chronicle') {
+    const DAY = 86_400_000
+    const monday = (at) => new Date(new Date(at).setHours(0, 0, 0, 0) - ((new Date(at).getDay() + 6) % 7) * DAY).getTime()
+    const start = monday(monday(now) - 3 * DAY)
+    const doer = (name, heroClass, wins, xp) => ({ name, heroClass, wins, workedMs: wins * 13 * 60_000, xp, levels: 5 })
+    const best = { at: start + DAY, monster: 'golem', region: 'mine', boss: true, workedMs: 112 * 60_000, quest: 'Payments API', name: 'Hilda', heroClass: 'mage' }
+    const quiet = { n: 2, start: monday(start - 3 * DAY), wins: 181, workedMs: 32 * 3_600_000, gold: 8640, days: [30, 40, 50, 30, 31, 0, 0], best, legends: [], graduates: [], works: [], arrived: { count: 0, names: [] }, left: { count: 0, names: [] } }
+    const look = (name, heroClass) => ({ name, heroClass })
+    stored.save = {
+      journal: { 'x|claude|0': { entries: [], quests: 84, seen: now, xp: 1140, open: null }, 'z|claude|0': { entries: [], quests: 4, seen: now, xp: 40, open: null } },
+      guild: {
+        gold: 1480, owned: {}, equipped: {}, log: [], works: { forge: 2 }, built: [{ id: 'forge', level: 2, at: start + 4 * DAY }], editions: [quiet], read: 2,
+        careers: { 'x|claude|0': { gold: 1, bosses: 9, dragons: 0, workedMs: 9e7 } },
+        week: { start, told: now, wins: 212, workedMs: 38 * 3_600_000, gold: 9840, days: [28, 47, 61, 39, 33, 4, 0], best, heroes: { 'a|claude|0': doer('Hilda', 'mage', 41, 520), 'x|claude|0': doer('Edric', 'knight', 30, 400) } }
+      },
+      roster: {
+        heroes: { 'a|claude|0': look('Hilda', 'mage'), 'x|claude|0': look('Edric', 'knight'), 'y|claude|0': look('Freya', 'ranger'), 'z|claude|0': look('Kael', 'rogue') }, sessions: {},
+        trails: {
+          'x|claude|0': { clan: 'web-shop', place: 'web-shop', host: 'local', left: start + 2 * DAY, ended: start + 2 * DAY },
+          'y|claude|0': { clan: 'web-shop', host: 'local', since: start + DAY, left: start + 5 * DAY, mentor: 'x|claude|0', graduated: start + 3 * DAY },
+          'z|claude|0': { clan: 'docs', host: 'elsewhere', left: start + 5 * DAY }
+        }
+      }
+    }
+  }
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -197,6 +223,10 @@ async function run() {
       await click($('[data-section=pets]'))
       await click(wolf())
       await click(wolf())
+    }
+    if (query.get('scene') === 'chronicle' && query.get('tab')) {
+      await tab('hall')
+      await click($('.chronicle-note .main-action'))
     }
     if (query.get('scene') === 'origin') await click($('.origin .demo'))
     if (query.get('scene') === 'mentor' && query.get('tab') === 'hero') {
@@ -382,7 +412,7 @@ async function run() {
     await click(speaker())
     check('turns sounds on', speaker().textContent.includes('🔊') && stored.save.guild.sound === true)
     await tab('board')
-    check('shows missions and achievements', visible().length === 0 && $$('.goal').filter((node) => node.closest('.main > .boxes')).length === 13)
+    check('shows missions and achievements', visible().length === 0 && $$('.goal').filter((node) => node.closest('.press + .boxes')).length === 13)
     check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
     check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))
     await tab('hero')
@@ -390,7 +420,7 @@ async function run() {
     check('the resting hero has no monster', $('.fighter.foe').hidden)
 
     await tab('hall')
-    const go = () => $('.main-action')
+    const go = () => $('.hero-head > .main-action')
     await pick('claude')
     await click(go())
     check('goes to the terminal', calls.some(([method, params]) => method === 'terminal.focus' && params.terminalId === 't1'))
@@ -406,14 +436,14 @@ async function run() {
     check('keeps the complaint on screen', $('.notice').textContent.includes('could not show'))
 
     await pick('claude')
-    await click($('.pencil'))
+    await click($('.hero-head .pencil'))
     check('the pencil opens the name', seen('.edit') && document.activeElement === $('.edit input'))
     const field = () => $('.edit input')
     field().value = '  Sir   Reads-a-lot  '
     $('.edit select').value = 'healer'
     await click($('.edit button'))
     check('renames a hero and changes the class', card('claude').textContent.includes('Sir Reads-a-lot') && $('.hero-head').textContent.includes('Healer') && !seen('.edit'))
-    await click($('.pencil'))
+    await click($('.hero-head .pencil'))
     field().value = 'half typed'
     await change()
     check('a refresh keeps what is being typed', field().value === 'half typed')
@@ -525,6 +555,13 @@ async function run() {
     check('and only heroes of the list are counted as being there', keeper.root.querySelector('.end').textContent.includes('+2 in the list'))
 
     await tab('hall')
+    check('a new chronicle is announced, and its hero crowned', seen('.chronicle-note') && $$('.sprite.crowned').length === 1 && $('.sprite.crowned').title.includes('hero of the week'))
+    await click($('.chronicle-note .main-action'))
+    check('which opens it on the board', seen('.paper') && $('.paper h3').textContent === 'Edric is now a legend' && $('.paper .totals').textContent.includes('212') && $$('.paper .week div').length === 7)
+    await click($('.press button.deed'))
+    check('and puts it back on the shelf', !seen('.paper') && $('.press').textContent.includes('This week, so far'))
+    await tab('hall')
+    check('once read it is not announced again', !seen('.chronicle-note'))
     await click($('[data-place=legends]'))
     check('the hall of legends hangs who is gone for good', $$('.fame .portrait-of').length === 2 && $('.fame').textContent.includes('Edric') && $('.fame .frame.gold') !== null && !seen('.hero-head'))
     check('and lists who may return, and who only passed by', $$('.deed.away').filter(seenNode).length === 1 && $('.gallery').textContent.includes('Nerys passed by'))
