@@ -9,6 +9,8 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your AI agents as 
 guild tavern. You see at a glance who is working, who needs you and who is done, and the work they
 finish turns into XP, gold and gear.
 
+[View Agent Tavern on the Orca Marketplace](https://orca.dev/plugins/jhonatanmedeiros/agent-tavern) · [Installation instructions](#install)
+
 ![The tavern with three heroes](docs/catalog/hall.webp)
 
 | While you were away | The yard | Battle |
@@ -63,18 +65,23 @@ The exact numbers are in [docs/GAME.md](docs/GAME.md).
 
 ## Install
 
-Requires Orca 1.4.320 or newer with plugins turned on (Settings → Plugins). There is no build step
-and nothing to install from npm.
+Requires Orca 1.4.320 or newer. There is no build step and nothing to install from npm.
 
 ### From the community marketplace
 
-Once the plugin is listed, search for **Agent Tavern** in **Settings → Plugins** and check that
-the publisher is **JhonatanMedeiros**. Choose **Install** and review the [access it requests](#privacy-and-access)
-before approving. The worker runs with your user account's permissions.
+1. In Orca, open **Settings → Plugins** and select **Turn on plugins** if prompted.
+2. Search for **Agent Tavern** in **Orca Community Plugins**. Check that the publisher is
+   `jhonatanmedeiros` and the source is [JhonatanMedeiros/agent-tavern](https://github.com/JhonatanMedeiros/agent-tavern).
+3. Choose **Install**. Review the [requested access](#privacy-and-access) before enabling the
+   plugin. Its worker runs with your user account's permissions.
+4. Open **Agent Tavern** in the right sidebar. If no agents are running, choose **Show a demo**.
+
+If the community catalog is missing, select **Add marketplace** in **Settings → Plugins**,
+enter `https://github.com/stablyai/orca-community-plugins.git` with ref `main`, and search again.
 
 ### From source
 
-For development or testing before the first release, use a checkout of the repository.
+For development or local testing, turn on plugins in Orca and load a checkout of the repository.
 
 ```sh
 git clone https://github.com/JhonatanMedeiros/agent-tavern.git
@@ -118,6 +125,24 @@ does.
 - Agents running outside Orca are not seen.
 - What a hero is doing is only known for agents in Orca terminals, not native chats.
 - The fight is decoration driven by time: only the agent finishing its task ends it.
+
+### Package size and marketplace limits
+
+Agent Tavern's [CI checks](.github/workflows/checks.yml) keep the total size of all tracked files
+**below 5 MiB**. We chose this budget after the marketplace flagged v0.27.1 (8.98 MiB) for size
+review and listed v0.27.2 (4.75 MiB). Orca does not document an automatic listing threshold.
+
+| What Orca checks | Limit |
+| --- | --- |
+| Plugin folder | 50 MiB total, up to 2,000 files |
+| Panel or custom editor entry file | 10 MiB each |
+| Files Orca transpiles (`.ts`, `.tsx`, `.mts`, `.jsx`) | 1 MiB each |
+| Marketplace cover | At least 800 × 500 px, up to 1 MiB |
+| Marketplace screenshots | Up to 6, each at least 1280 × 800 px and up to 1.5 MiB |
+| Cover and screenshots combined | 8 MiB |
+
+See Orca's [plugin authoring guide](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md)
+and [manifest reference](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-manifest.md).
 
 ## Documentation
 
