@@ -8,6 +8,11 @@ Notable changes. Nothing has been released yet; versions are those of `orca-plug
   hall, on the map, in fights, on the walls and in the chronicle. A new one is announced.
 - The hero's page shows the three outfits and lets you go back to an earlier one.
 
+## 0.26.1
+
+- Add a cover and six screenshots with alternative text for the Orca community marketplace.
+  Document installation from the marketplace and from source.
+
 ## 0.26.0
 
 - Gear pays: each point of attack a hero wears adds 1% to the gold of its tasks, and each point of defense
