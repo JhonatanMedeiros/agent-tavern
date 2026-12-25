@@ -14,7 +14,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
   lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
 - **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
   keep no progress of their own; they draw what the worker sends and ask it for changes.
-- **Rules** (`ui/model.ts`, `rpg.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `legends.ts`, `world.ts`):
+- **Rules** (`ui/model.ts`, `rpg.ts`, `gear.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `legends.ts`, `world.ts`):
   pure functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
 
 ## Files
@@ -27,6 +27,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
 | `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
+| `ui/gear.ts`, `ui/bench.ts` | Dressing everyone and the smith's better pieces: rules, and the view of the smith |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
 | `ui/legends.ts`, `ui/mentors.ts`, `ui/gallery.ts` | Heroes who left and those they teach: rules and view |
 | `ui/chronicle.ts`, `ui/press.ts` | The weekly chronicle: rules and view |
@@ -48,7 +49,7 @@ refresh runs at a time, with at most one more waiting.
 3. `record`: follow each hero's task and diary, and report the tasks that just ended.
 4. `turn`: when a week is over, print its chronicle, before any victory of the new one.
 5. `reward`, `count`, `raise`, `settle`, `brew`: pay victories, move the work under way, pay missions
-   and achievements, give the potions of the day.
+   and achievements, give the potions of the day. `outfit` then dresses whoever arrived, if asked to.
 6. Trim to the size limit, replace the data in memory in one step, then write and publish.
 
 Between steps 2 and 6 there is no `await`, so nothing sees half-done progress.

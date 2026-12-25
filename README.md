@@ -39,6 +39,8 @@ _Screenshots come from the automated test, with simulated agents._
 - While an agent works its hero fights a monster. Finishing the task wins XP and gold by the time
   worked, and sometimes an item.
 - Six classes with skills unlocked by level, gear, relics, potions, pets and tavern decorations.
+- Gear pays in gold and XP. One button dresses the whole guild, and a smith turns three equal pieces into
+  a better one.
 - A hall that grows with the guild and turns to night in the evening.
 - A yard with five buildings, paid in gold and raised by finished tasks, each with a small bonus.
 - A hall of legends for the heroes who left: portraits, stories and a guest book. They teach the

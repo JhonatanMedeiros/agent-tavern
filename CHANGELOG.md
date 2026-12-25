@@ -2,6 +2,14 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.26.0
+
+- Gear pays: each point of attack a hero wears adds 1% to the gold of its tasks, and each point of defense
+  1% to the XP. Before, both only changed how the fight looked.
+- The backpack dresses everyone at once with the best spare pieces, and whoever arrives later if you ask.
+- The forge has a smith's bench: three spare and equal pieces become a better one, of steel, or runic once
+  the forge is at level 2.
+
 ## 0.25.1
 
 - A hero is announced as back only when it does something. Heroes who were idle were announced too, as soon

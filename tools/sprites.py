@@ -207,6 +207,8 @@ for region in ('mine', 'tower', 'ruins', 'swamp'):
             monster.save(target / f'monster-{region}-{name}.webp', quality=90)
 if (source / 'relics.png').exists():
     grid('relics.png', [f'item-{name}' for name in 'archstaff anvil windbow oathblade psalter signet'.split()], 96)
+if (source / 'gear_forged.png').exists():
+    grid('gear_forged.png', [f'item-{name}' for name in 'steelsword steelhelm steelboots runesword runehelm runeboots'.split()], 96)
 if (source / 'decor.png').exists():
     grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy suit aquarium dog'.split()], 260)
 

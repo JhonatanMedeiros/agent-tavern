@@ -73,6 +73,19 @@ async function run() {
       guild: { gold: 6186, owned: {}, equipped: {}, log: [], works, ...(all ? {} : { building: { id: 'stable', wins: 7 } }) }
     }
   }
+  // Pieces to share out and to forge; the number is the level of the forge.
+  const smithy = /^bench(\d)/.exec(query.get('scene') ?? '')
+  if (smithy) {
+    const level = Number(smithy[1])
+    stored.save = {
+      journal: { 'a|claude|0': { entries: [], quests: 20, seen: now, xp: 610, open: null }, 'c|antigravity|0': { entries: [], quests: 9, seen: now, xp: 140, open: null } },
+      roster: { heroes: {}, sessions: {} },
+      guild: {
+        gold: 2617, log: [], works: { forge: level }, equipped: { 'a|claude|0': { head: 'steelhelm', weapon: level > 1 ? 'runesword' : 'sword' } }, auto: query.get('scene').endsWith('auto'),
+        owned: { sword: 5, boots: 4, helmet: 1, hp: 2, steelhelm: 1, ...(level > 1 && { runesword: 1, steelsword: 3, steelboots: 1 }) }
+      }
+    }
+  }
   if (query.get('scene') === 'yard-full') Date.prototype.getHours = () => 12
   if (query.get('scene')?.endsWith('night')) Date.prototype.getHours = () => 22
   if (query.get('scene') === 'away') {
@@ -235,10 +248,13 @@ async function run() {
       await pick('claude')
       await tab('hero')
     }
-    if (query.get('scene') === 'boss') {
+    if (query.get('scene') === 'boss' || (smithy && query.get('tab') === 'hero')) {
+      await tab('hall')
       await pick('claude')
       await tab('hero')
     }
+    if (query.get('scene') === 'bench1-done') await click($('.recipe .price'))
+    if (query.get('scene') === 'bench2-all') await click($('.everyone button'))
     if (query.get('scene') === 'raid') {
       await click($('.clan'))
       await click($('.card.member .pick'))
@@ -380,6 +396,15 @@ async function run() {
     check('equips it', worn().length === 1)
     await click(worn()[0].parentElement)
     check('takes it off again', worn().length === 0)
+    const dress = $('.everyone button')
+    check('counts the idle pieces, and tells what a piece is for', $('.pack h3').textContent.includes('1 idle piece') && $('.gear').textContent.includes('each point of defense 1%'))
+    await click(dress)
+    check('dresses everyone at once', worn().length === 1 && $('.gear .up').textContent === '+3% XP' && dress.disabled && dress.textContent.includes('best there is'))
+    const arrivals = $('.check input')
+    await click(arrivals)
+    check('and whoever arrives, if asked to', arrivals.checked && stored.save.guild.auto === true)
+    await change()
+    check('with the same buttons after a refresh', dress === $('.everyone button') && arrivals === $('.check input') && arrivals.checked)
 
     const rich = gold()
     world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
@@ -485,9 +510,23 @@ async function run() {
     check('the demo heroes have a diary', $('.diary').textContent.includes('set out'))
     await tab('hero')
     check('the demo heroes fight', !$('.fighter.foe').hidden)
+    await tab('hall')
+    await click($('[data-place=yard]'))
+    await click($$('.plot')[0])
+    check('a forge has a bench', seen('.bench') && $('.todo').textContent === '1 to forge' && $$('.recipe').filter(seenNode).length === 3 && seen('.sealed'))
+    const boots = $$('.recipe')[1].querySelector('.price')
+    boots.dispatchEvent(new MouseEvent('click', { detail: 2 }))
+    await wait()
+    check('the second half of a double click melts nothing', boots.textContent === 'Forge')
+    await click(boots)
+    check('three equal pieces make a better one', $('.victory').textContent.includes('Steel boots forged!') && $('.victory').textContent.includes('+5% XP') && boots.disabled && boots.textContent === '2 missing' && !seen('.todo'))
+    await click($$('.plot')[1])
+    check('the bench stays with the forge', !seen('.bench') && seen('.work'))
+    await click($('[data-place=hall]'))
     await tab('shop')
     await click(price('Iron sword'))
     check('the demo shop spends demo gold', gold() === 380)
+    check('the shop does not sell what the smith makes', $$('.ware').length === 10 && $('.shop').textContent.includes('each point of defense'))
     await click($('[data-section=relics]'))
     check('lists the relics apart', $$('.ware').length === 6)
     await click($('[data-section=decor]'))

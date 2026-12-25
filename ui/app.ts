@@ -2,6 +2,7 @@ import type { Backup } from '../src/store.ts'
 import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
+import { outfit, smith, wearersOf } from './gear.ts'
 import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
 import { galleryView } from './gallery.ts'
 import { type Edition, type Week, crowned, unread, weekOf } from './chronicle.ts'
@@ -12,7 +13,7 @@ import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
 import { type Gone, newTrips } from './legends.ts'
 import { play } from './sound.ts'
-import { newHall, newLessons, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
+import { newForgings, newHall, newLessons, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { build } from './works.ts'
 import { yardView } from './yard.ts'
@@ -155,6 +156,7 @@ export async function mount(root: HTMLElement) {
   const stacked = matchMedia('(max-width: 765px)')
   const portuguese = orca.locale.toLowerCase().startsWith('pt')
   const battle = battleView(t, portuguese)
+  const everyone = () => agents.map((agent) => agent.key)
   const shop = shopView(t, {
     buy: (item) =>
       void trade(
@@ -166,10 +168,12 @@ export async function mount(root: HTMLElement) {
     equip: (item) =>
       void trade(
         () => orca.plugin.request('tavern.equip', { key: selected!, item }),
-        (g) => equip(g, selected!, item, agents.map((agent) => agent.key), agents.find((agent) => agent.key === selected)?.heroClass)
+        (g) => equip(g, selected!, item, everyone(), agents.find((agent) => agent.key === selected)?.heroClass)
       ),
     unequip: (slot) =>
       void trade(() => orca.plugin.request('tavern.unequip', { key: selected!, slot }), (g) => unequip(g, selected!, slot)),
+    outfit: () => void trade(() => orca.plugin.request('tavern.outfit', {}), (g) => outfit(g, wearersOf(agents, journal), everyone())),
+    auto: (on) => void trade(() => orca.plugin.request('tavern.auto', { on }), (g) => ({ ...g, auto: on })),
     shop: () => open('shop')
   })
   const head = headView(t, {
@@ -197,7 +201,8 @@ export async function mount(root: HTMLElement) {
     }
   })
   const yard = yardView(t, {
-    build: (work) => void trade(() => orca.plugin.request('tavern.build', { work }), (g) => build(g, work))
+    build: (work) => void trade(() => orca.plugin.request('tavern.build', { work }), (g) => build(g, work)),
+    smith: (item) => void trade(() => orca.plugin.request('tavern.smith', { item }), (g) => smith(g, item, everyone()))
   })
   const gallery = galleryView(t, orca.locale, {
     settle: (key, project) => void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh)
@@ -294,9 +299,9 @@ export async function mount(root: HTMLElement) {
   settings.append(soundBox, sheet.guildBoxes)
   nav.append(...tabButtons, purse, cog)
   tabButtons.push(cog)
-  main.append(nav, victory.root, news, report.root, note.root, strip, scene, yard.about, head.root, diary.root, heroPage, shop.root, boardPage, settings)
+  main.append(nav, victory.root, news, report.root, note.root, strip, scene, yard.page, head.root, diary.root, heroPage, shop.root, boardPage, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, yard.root, yard.about, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, yard.root, yard.page, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -619,8 +624,8 @@ export async function mount(root: HTMLElement) {
     strip.hidden = tab !== 'hero' || keyed.length < 2
     // The yard is about buildings, and the legends about those who left, not about the hero selected in the hall.
     const outside = tab === 'hall' && (place === 'yard' || place === 'legends')
-    yard.about.hidden = !outside || place !== 'yard'
-    if (outside && place === 'yard') yard.render(guild)
+    yard.page.hidden = !outside || place !== 'yard'
+    if (outside && place === 'yard') yard.render(guild, everyone())
     if (outside && place === 'legends') gallery.render(gone, journal, guild, now, projects)
     head.root.hidden = !chosen || outside || (tab !== 'hall' && tab !== 'hero')
     head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now, here)
@@ -639,9 +644,8 @@ export async function mount(root: HTMLElement) {
     map.render(agents, names, places, journal, guild, clans)
     if (tab === 'hero') {
       battle.render(chosen, known, journal, guild, chosen && places.get(chosen.key), raidOf(clans, selected ?? ''))
-      const hero =
-        who && selected ? { key: selected, name: who.name, xp: xpOf(journal[selected]), heroClass: who.heroClass } : null
-      gear.render(guild, hero, agents.map((agent) => agent.key))
+      const heroes = wearersOf(agents, journal)
+      gear.render(guild, heroes.find((one) => one.key === selected) ?? null, heroes)
     }
     if (tab === 'shop') shop.render(guild)
     if (tab === 'board') {
@@ -659,7 +663,7 @@ export async function mount(root: HTMLElement) {
     if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newHall(journal, state.journal),
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newForgings(guild, state.guild), ...newHall(journal, state.journal),
         ...newReturns(agents, state), ...newLessons(agents, state), ...newTrips(gone, state.gone ?? [])])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
@@ -694,7 +698,9 @@ export async function mount(root: HTMLElement) {
   // The worker owns the real guild; the demo plays with a throwaway one.
   async function trade(real: () => Promise<{ done: boolean }>, pretend: (g: Guild) => Guild | null) {
     if (demo) {
-      guild = pretend(guild) ?? guild
+      const next = pretend(guild) ?? guild
+      victory.push(newForgings(guild, next))
+      guild = next
       render()
       return
     }
@@ -737,7 +743,7 @@ export async function mount(root: HTMLElement) {
     const past = demo ? demoPast(Date.now()) : null
     gone = past?.gone ?? []
     projects = []
-    guild = past ? { ...newGuild(), gold: 500, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
+    guild = past ? { ...newGuild(), gold: 500, owned: { boots: 4, helmet: 2 }, works: { forge: 1 }, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
     truncated = failed = false
     render()
     if (!demo) void refresh()

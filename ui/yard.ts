@@ -1,5 +1,7 @@
 /** The yard of the guild: five plots, what stands on them and the work under way. */
+import { benchView } from './bench.ts'
 import { el, paint, wear } from './dom.ts'
+import { type ForgedId, FORGED_IDS, makeable } from './gear.ts'
 import type { strings } from './i18n.ts'
 import type { Guild } from './rpg.ts'
 import { MAX_LEVEL, WORK_IDS, type WorkId, effectAt, levelOf, stageOf } from './works.ts'
@@ -20,14 +22,14 @@ const plotOf = (id: WorkId, level: number) => (level >= MAX_LEVEL && GREAT[id]) 
 /** Each level has a drawing of its own. */
 export const yardArt = (id: WorkId | 'site', level = 1) => `../assets/work-${id}${level > 1 ? `-${level}` : ''}.webp`
 
-export function yardView(t: ReturnType<typeof strings>, actions: { build(id: WorkId): void }) {
+export function yardView(t: ReturnType<typeof strings>, actions: { build(id: WorkId): void; smith(item: ForgedId): void }) {
   const root = el('div', 'scene yard')
   const background = el('img', 'bg')
   background.src = '../assets/yard.webp'
   background.alt = ''
   root.append(background)
   let selected: WorkId | null = null
-  let last: Guild | null = null
+  let last: { guild: Guild; present: string[] } | null = null
 
   const plots = WORK_IDS.map((id) => {
     const [x, y] = PLOTS[id]
@@ -37,8 +39,9 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
     const label = el('span', 'label')
     const name = el('b')
     const flags = el('span', 'flags')
+    const todo = el('span', 'todo')
     const note = el('small')
-    label.append(name, flags, note)
+    label.append(name, flags, todo, note)
     button.append(picture)
     Object.assign(button.style, { left: `${x}%`, top: `${y}%`, zIndex: String(Math.round(y)) })
     Object.assign(label.style, { left: `${x}%`, top: `${y}%` })
@@ -46,10 +49,10 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
     label.ariaHidden = 'true'
     label.onclick = button.onclick = () => {
       selected = id
-      if (last) render(last)
+      if (last) render(last.guild, last.present)
     }
     root.append(button, label)
-    return { id, button, label, picture, name, flags, note }
+    return { id, button, label, picture, name, flags, todo, note }
   })
 
   const about = el('div', 'box work')
@@ -73,6 +76,9 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
   const end = el('div', 'end')
   end.append(note, act)
   about.append(top, change, bar, end)
+  const bench = benchView(t, actions)
+  const page = el('div', 'page')
+  page.append(about, bench.root)
 
   const state = (box: HTMLElement, id: WorkId, level: number, when: string) =>
     {
@@ -87,9 +93,10 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
       box.replaceChildren(picture, el('span', 'dim', when), el('strong', '', level ? t.effect[id](effectAt(id, level)) : t.nothingYet))
     }
 
-  function render(guild: Guild) {
-    last = guild
+  function render(guild: Guild, present: string[]) {
+    last = { guild, present }
     const { building } = guild
+    const toForge = FORGED_IDS.reduce((sum, id) => sum + makeable(guild, id, present), 0)
     selected ??= building?.id ?? 'forge'
     const night = new Date().getHours()
     root.classList.toggle('night', night >= 18 || night < 6)
@@ -107,8 +114,9 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
       const [name] = t.works[plot.id]
       plot.name.textContent = level || busy ? name : `+ ${name}`
       if (plot.flags.children.length !== level) plot.flags.replaceChildren(...Array.from({ length: level }, () => el('i')))
+      plot.todo.textContent = plot.id === 'forge' && toForge ? t.toForge(toForge) : ''
       plot.note.textContent = busy ? t.raised(building.wins, stageOf(guild, plot.id)!.wins) : ''
-      plot.button.setAttribute('aria-label', [name, t.stage(level), plot.note.textContent].filter(Boolean).join(', '))
+      plot.button.setAttribute('aria-label', [name, t.stage(level), plot.todo.textContent, plot.note.textContent].filter(Boolean).join(', '))
     }
 
     const level = levelOf(guild, selected)
@@ -132,7 +140,9 @@ export function yardView(t: ReturnType<typeof strings>, actions: { build(id: Wor
       act.disabled = !!building || short > 0
       paint(act, short > 0 && !building ? t.short(short) : `${level ? t.improve : t.construct} · ${stage.price} 🪙`)
     }
+    bench.render(guild, present)
+    if (selected !== 'forge') bench.root.hidden = true
   }
 
-  return { root, about, render }
+  return { root, page, render }
 }

@@ -9,9 +9,10 @@ import { type Building, type Built, type WorkId, effectOf } from './works.ts'
 export const SLOTS = ['head', 'body', 'weapon', 'feet', 'ring', 'book', 'pet'] as const
 export type Slot = (typeof SLOTS)[number]
 
-type Item = {
+export type Item = {
   slot: Slot | 'potion'
-  price: number
+  /** Left out of what the shop does not sell. */
+  price?: number
   attack?: number
   defense?: number
   luck?: number
@@ -29,6 +30,13 @@ export const ITEMS = {
   armor: { slot: 'body', price: 220, defense: 6 },
   ring: { slot: 'ring', price: 250, luck: 5 },
   book: { slot: 'book', price: 300, gold: 10 },
+  // Made by the smith from three equal pieces, see gear.ts.
+  steelsword: { slot: 'weapon', attack: 10 },
+  steelboots: { slot: 'feet', defense: 5 },
+  steelhelm: { slot: 'head', defense: 7 },
+  runesword: { slot: 'weapon', attack: 15 },
+  runeboots: { slot: 'feet', defense: 8 },
+  runehelm: { slot: 'head', defense: 11 },
   hp: { slot: 'potion', price: 40 },
   // Relics: one per class, the best each can carry.
   archstaff: { slot: 'weapon', price: 2500, attack: 18, only: 'mage' },
@@ -90,6 +98,8 @@ export type Guild = {
   gold: number
   owned: Partial<Record<ItemId, number>>
   equipped: { [heroKey: string]: Gear }
+  /** Whoever arrives is given the best spare pieces. */
+  auto?: boolean
   log: Loot[]
   sound?: boolean
   tally?: Tally
@@ -113,16 +123,28 @@ export const newGuild = (): Guild => ({ gold: 100, owned: {}, equipped: {}, log:
 
 export const monsterFor = (seed: string): MonsterId => ODDS[hash(seed) % ODDS.length]!
 
+export const wornBy = (guild: Guild, hero: string) => Object.values(guild.equipped[hero] ?? {}).map((id) => ITEMS[id] as Bonus)
+
+/** What these pieces add to each task of who wears them, in percent: attack brings gold, defense XP. */
+export function gainsOf(pieces: Bonus[]) {
+  const gains = { gold: 0, xp: 0 }
+  for (const { attack = 0, defense = 0, gold = 0 } of pieces) {
+    gains.gold += attack + gold
+    gains.xp += defense
+  }
+  return gains
+}
+
 export function stats(guild: Guild, hero: string, heroLevel: number) {
-  const total = { attack: 5 + heroLevel * 2, defense: 2 + heroLevel, luck: 0, gold: 0 }
-  const worn = Object.values(guild.equipped[hero] ?? {}).map((id) => ITEMS[id] as Bonus)
+  const worn = wornBy(guild, hero)
+  const total = { attack: 5 + heroLevel * 2, defense: 2 + heroLevel, luck: 0, gold: gainsOf(worn).gold }
   const learned = TIERS.filter((tier) => heroLevel >= tier.level).map((tier) => tier.bonus)
   for (const item of [...worn, ...learned]) {
     total.attack += item.attack ?? 0
     total.defense += item.defense ?? 0
     total.luck += item.luck ?? 0
-    total.gold += item.gold ?? 0
   }
+  for (const skill of learned) total.gold += skill.gold ?? 0
   if (guild.equipped[hero]?.pet) total.luck += effectOf(guild, 'stable')
   return total
 }
@@ -155,8 +177,8 @@ export function reward(guild: Guild, hero: string, seed: string, at: number, her
 }
 
 export function buy(guild: Guild, id: ItemId): Guild | null {
-  const { price } = ITEMS[id]
-  if (guild.gold < price) return null
+  const { price }: Item = ITEMS[id]
+  if (price === undefined || guild.gold < price) return null
   return { ...guild, gold: guild.gold - price, owned: { ...guild.owned, [id]: (guild.owned[id] ?? 0) + 1 } }
 }
 
@@ -175,13 +197,17 @@ export function equip(guild: Guild, hero: string, id: ItemId, present: string[],
   const { slot, only }: Item = ITEMS[id]
   if ((only && only !== heroClass) || slot === 'potion' || !present.includes(hero) || spare(guild, id, present) < 1) return null
   // Gear of heroes who left goes back to the backpack.
-  const equipped = { ...guild.equipped, [hero]: { ...guild.equipped[hero], [slot]: id } }
-  // Heroes keep their gear while away, unless the only copy is wanted here.
-  const wearers = Object.keys(equipped).filter((key) => equipped[key]![slot] === id)
-  if (wearers.length > (guild.owned[id] ?? 0)) {
-    const away = wearers.find((key) => !present.includes(key))!
-    equipped[away] = { ...equipped[away] }
-    delete equipped[away][slot]
+  return recall({ ...guild, equipped: { ...guild.equipped, [hero]: { ...guild.equipped[hero], [slot]: id } } }, id, present)
+}
+
+/** Heroes keep their gear while away, unless there are not enough copies left for them. */
+export function recall(guild: Guild, id: ItemId, present: string[]): Guild {
+  const wearers = Object.keys(guild.equipped).filter((key) => Object.values(guild.equipped[key]!).includes(id))
+  const short = wearers.length - (guild.owned[id] ?? 0)
+  if (short <= 0) return guild
+  const equipped = { ...guild.equipped }
+  for (const key of wearers.filter((key) => !present.includes(key)).slice(0, short)) {
+    equipped[key] = Object.fromEntries(Object.entries(equipped[key]!).filter(([, worn]) => worn !== id))
   }
   return { ...guild, equipped }
 }

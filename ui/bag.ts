@@ -1,12 +1,13 @@
 /** What a hero wears and the guild's backpack, and apart from them the shop. */
 import type { strings } from './i18n.ts'
 import { el, paint, twice } from './dom.ts'
+import { type Wearer, hasPieces, idle, outfit, qualityOf } from './gear.ts'
 import { type HeroClass, level } from './model.ts'
-import { type DecorId, type Guild, type ItemId, type Slot, DECOR, DECOR_IDS, ITEMS, ITEM_IDS, SLOTS, spare, stats } from './rpg.ts'
+import { type DecorId, type Guild, type Item, type ItemId, type Slot, DECOR, DECOR_IDS, ITEMS, ITEM_IDS, SLOTS, gainsOf, spare, stats, wornBy } from './rpg.ts'
+import type { Bonus } from './skills.ts'
 
 type Text = ReturnType<typeof strings>
-type Wearer = { key: string; name: string; xp: number; heroClass: HeroClass }
-export type GearActions = { equip(item: ItemId): void; unequip(slot: Slot): void; shop(): void }
+export type GearActions = { equip(item: ItemId): void; unequip(slot: Slot): void; outfit(): void; auto(on: boolean): void; shop(): void }
 export type ShopActions = { buy(item: ItemId | DecorId): void }
 
 const SECTIONS = ['gear', 'relics', 'pets', 'decor'] as const
@@ -16,14 +17,20 @@ const onlyOf = (id: ItemId) => (ITEMS[id] as { only?: HeroClass }).only
 
 const shelf = (id: ItemId): Section => (ITEMS[id].slot === 'pet' ? 'pets' : onlyOf(id) ? 'relics' : 'gear')
 
-function icon(t: Text, id: ItemId) {
+export function icon(t: Text, id: ItemId) {
   const img = el('img', onlyOf(id) ? 'relic' : '')
   img.src = `../assets/item-${id}.webp`
   img.alt = t.items[id]
   return img
 }
 
-function effect(t: Text, id: ItemId): string {
+/** What these pieces are worth on each task, in words. */
+export function gainWords(t: Text, pieces: Bonus[]): string[] {
+  const { gold, xp } = gainsOf(pieces)
+  return [gold && t.moreGold(gold), xp && t.effect.library(xp)].filter((one) => one !== 0)
+}
+
+export function effect(t: Text, id: ItemId): string {
   const item = ITEMS[id] as { attack?: number; defense?: number; luck?: number; gold?: number; only?: HeroClass }
   if (id === 'hp') return t.potion
   if (ITEMS[id].slot === 'pet') return t.company
@@ -39,6 +46,17 @@ function effect(t: Text, id: ItemId): string {
 export function gearView(t: Text, actions: GearActions) {
   const gear = el('div', 'box gear')
   const pack = el('div', 'box pack')
+  const goods = el('div', 'goods')
+  const all = el('button', 'demo main-action')
+  all.onclick = actions.outfit
+  const arrivals = el('input')
+  arrivals.type = 'checkbox'
+  arrivals.onchange = () => actions.auto(arrivals.checked)
+  const label = el('label', 'check')
+  label.append(arrivals, t.outfitArrivals)
+  const everyone = el('div', 'everyone')
+  everyone.append(all, label)
+  pack.append(goods, everyone)
   let shown = ''
   // The empty slot being filled: the backpack then shows only what fits in it.
   let picking: Slot | null = null
@@ -52,18 +70,20 @@ export function gearView(t: Text, actions: GearActions) {
     return button
   }
 
-  function render(guild: Guild, hero: Wearer | null, present: string[]) {
+  function render(guild: Guild, hero: Wearer | null, heroes: Wearer[]) {
     gear.hidden = pack.hidden = !hero
     if (!hero) return
+    arrivals.checked = !!guild.auto
     if (picking && guild.equipped[hero.key]?.[picking]) picking = null
     // Rebuilt only on a change, so a refresh never swallows a click.
-    const signature = JSON.stringify([guild.owned, guild.equipped, hero, present, picking])
+    const signature = JSON.stringify([guild.owned, guild.equipped, hero, heroes, picking])
     if (signature === shown) return
     shown = signature
     const pick = (name: Slot | null) => {
       picking = name
-      render(guild, hero, present)
+      render(guild, hero, heroes)
     }
+    const present = heroes.map((one) => one.key)
 
     const power = stats(guild, hero.key, level(hero.xp).level)
     const title = el('h3', '', t.gear)
@@ -74,8 +94,10 @@ export function gearView(t: Text, actions: GearActions) {
       const button = id
         ? slot(`${t.items[id]} — ${t.takeOff}`, () => actions.unequip(name))
         : slot(t.slots[name], () => pick(picking === name ? null : name))
-      if (id) button.append(icon(t, id))
-      else {
+      if (id) {
+        button.append(icon(t, id))
+        button.className += ` ${qualityOf(id)}`
+      } else {
         const ghost = icon(t, ITEM_IDS.find((one) => ITEMS[one].slot === name)!)
         ghost.className = 'ghost'
         ghost.alt = ''
@@ -85,7 +107,10 @@ export function gearView(t: Text, actions: GearActions) {
       button.append(el('small', '', t.slots[name]))
       worn.append(button)
     }
-    gear.replaceChildren(title, worn)
+    const gains = gainWords(t, wornBy(guild, hero.key))
+    const pays = el('span', 'dim', gains.length ? `${t.gains[0]} ` : t.points)
+    for (const [i, gain] of gains.entries()) pays.append(i ? ` ${t.gains[1]} ` : '', el('strong', 'up', gain))
+    gear.replaceChildren(title, worn, pays)
 
     const slots = el('div', 'slots')
     for (const id of ITEM_IDS) {
@@ -96,6 +121,7 @@ export function gearView(t: Text, actions: GearActions) {
       if (picking && (!wearable || ITEMS[id].slot !== picking)) continue
       const button = slot(`${t.items[id]} — ${effect(t, id)}`, wearable ? () => actions.equip(id) : undefined)
       button.append(icon(t, id))
+      button.className += ` ${qualityOf(id)}`
       if (count > 1) button.append(el('span', 'count', `x${count}`))
       slots.append(button)
     }
@@ -103,7 +129,10 @@ export function gearView(t: Text, actions: GearActions) {
     const hint = picking
       ? some ? t.fitsIn(t.slots[picking]) : t.nothingFits(t.slots[picking])
       : some ? t.bagHint : t.emptyBag
-    pack.replaceChildren(el('h3', '', t.backpack), ...(some ? [slots] : []), el('span', 'dim', hint))
+    const heading = el('h3', '', t.backpack)
+    const pieces = idle(guild, present)
+    if (pieces) heading.append(el('small', '', t.idle(pieces)))
+    goods.replaceChildren(heading, ...(some ? [slots] : []), el('span', 'dim', hint))
     const buttons = el('div', 'sections')
     const add = (label: string, act: () => void) => {
       const button = el('button', 'demo', label)
@@ -112,7 +141,13 @@ export function gearView(t: Text, actions: GearActions) {
     }
     if (picking) add(t.showAll, () => pick(null))
     if (!some) add(t.toShop, actions.shop)
-    if (buttons.childElementCount) pack.append(buttons)
+    if (buttons.childElementCount) goods.append(buttons)
+
+    const done = outfit(guild, heroes, present) === guild
+    everyone.hidden = !!picking || !hasPieces(guild)
+    all.disabled = done
+    all.classList.toggle('arrived', done)
+    all.textContent = done ? t.outfitted : t.outfit
   }
 
   return { gear, pack, render }
@@ -162,9 +197,9 @@ export function shopView(t: Text, actions: ShopActions) {
       }
     } else {
       for (const id of ITEM_IDS) {
-        if (shelf(id) !== section) continue
+        const { price: cost }: Item = ITEMS[id]
+        if (cost === undefined || shelf(id) !== section) continue
         const have = guild.owned[id] ?? 0
-        const cost = ITEMS[id].price
         const price = ware(icon(t, id), t.items[id], effect(t, id), cost, have ? t.owned(have) : '', () => actions.buy(id))
         const buy = () => {
           bought.add(id)
@@ -173,7 +208,8 @@ export function shopView(t: Text, actions: ShopActions) {
         twice(price, `🪙 ${cost}`, t.another, buy, () => have > 0 || bought.has(id))
       }
     }
-    root.replaceChildren(el('h3', '', t.shop), tabs, wares)
+    const points = section === 'gear' || section === 'relics' ? [el('span', 'dim', t.points)] : []
+    root.replaceChildren(el('h3', '', t.shop), tabs, ...points, wares)
   }
 
   return { root, render }

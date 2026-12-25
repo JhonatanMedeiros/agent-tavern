@@ -1,7 +1,7 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts`, `ui/chronicle.ts` and
-`ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/gear.ts`, `ui/skills.ts`, `ui/works.ts`, `ui/goals.ts`,
+`ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts`, `ui/chronicle.ts` and `ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
 
@@ -27,7 +27,8 @@ did not see (Orca closed or asleep).
 
 ## XP and levels
 
-A finished task gives `20 × effort` XP. Each level takes 100 XP.
+A finished task gives `20 × effort` XP, plus the percentages of the library, of a mentor and of the
+hero's gear. Each level takes 100 XP.
 
 ## Fights
 
@@ -43,7 +44,8 @@ fight ends when the task does.
 
 A task of **20 minutes or more** faces a boss: the lord of its region.
 
-**Gold** = base × (100% + gold bonus + 50% if a potion is used) × effort, doubled for a boss.
+**Gold** = base × (100% + gold bonus + 50% if a potion is used) × effort, doubled for a boss. The bonus
+adds up the forge, the hero's gear and its skills.
 
 **Item drop**: (20 + 2 × luck)%, scaled down when effort is below 1. A boss always drops one. Drops
 are a potion (3 in 6), boots, sword or helmet.
@@ -52,7 +54,11 @@ A **potion** is used on the next victory of at least 1 minute.
 
 ## Stats and skills
 
-Attack starts at `5 + 2 × level`, defense at `2 + level`. Gear and skills add to them.
+Attack starts at `5 + 2 × level`, defense at `2 + level`. Gear and skills add to them. The totals only
+change how the fight looks, but gear also pays, whatever the level of who wears it:
+
+- each point of attack on a piece adds 1% to the gold of a task;
+- each point of defense adds 1% to its XP.
 
 | Level | Skill slot | Bonus | Used while the agent |
 | --- | --- | --- | --- |
@@ -98,6 +104,27 @@ pup (1000), baby dragon (3000).
 
 Decorations are bought once, appear in the tavern and do not affect fights: potted fern (150), red
 rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog (1500).
+
+## The backpack
+
+Pieces that nobody present wears are spare. Heroes who are away keep theirs until someone needs them.
+
+**Equip everyone** gives each hero present the best spare piece for each slot, the most experienced hero
+first. Nobody loses a piece or gets a worse one, and pets are left for you to give. The guild can also equip
+whoever arrives or returns from then on; what you take off a hero stays off until it leaves.
+
+## The smith
+
+A guild with a forge has a smith, who turns three spare and equal pieces into a better one. It costs no
+gold and cannot be undone. Pieces in use are never taken.
+
+| | Common | Steel | Runic |
+| --- | --- | --- | --- |
+| Made of | found or bought | three common | three of steel |
+| Forge | | level 1 | level 2 |
+| Sword | +6 attack | +10 | +15 |
+| Boots | +3 defense | +5 | +8 |
+| Helmet | +4 defense | +7 | +11 |
 
 ## The hall
 

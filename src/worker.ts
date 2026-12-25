@@ -22,8 +22,9 @@ import { apprentice, graduate, mentorOf, settleIn } from '../ui/mentors.ts'
 import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { arrive, reportOf } from '../ui/report.ts'
+import { isForged, outfit, smith, wearersOf } from '../ui/gear.ts'
 import { BACKUP_SLOTS, openStore } from './store.ts'
-import { type Guild, SLOTS, buy, equip, furnish, isDecor, isItem, newGuild, reclass, reward, unequip } from '../ui/rpg.ts'
+import { type Guild, SLOTS, buy, equip, furnish, gainsOf, isDecor, isItem, newGuild, reclass, reward, unequip, wornBy } from '../ui/rpg.ts'
 
 // Orca refuses a message over 256 KiB.
 const MAX_MESSAGE_BYTES = 200 * 1024
@@ -173,7 +174,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     const adopted = adopt(before.journal, before.guild, heroes)
     const taught = apprentice(followed.roster, present, adopted.journal, adopted.guild, now)
     const library = effectOf(adopted.guild, 'library')
-    const next = record(adopted.journal, heroes, Date.now(), (key) => library + (mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0))
+    const lessons = (key: string) => mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0
+    const next = record(adopted.journal, heroes, Date.now(), (key) => library + lessons(key) + gainsOf(wornBy(adopted.guild, key)).xp)
     const roster = graduate(taught, next.journal, now)
     // Before the victories of now, which belong to the new week.
     let guild = turn(adopted.guild, taught, adopted.journal, now)
@@ -194,6 +196,11 @@ export default async function activate(orca: OrcaWorkerApi) {
       if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
     guild = brew(settle(guild, next.journal, Date.now()), dayOf(Date.now()))
+    if (guild.auto) {
+      const { roster: { heroes: known, trails } } = before
+      const arrived = heroes.filter(({ key }) => !known[key] || trails?.[key]?.left !== undefined)
+      guild = outfit(guild, wearersOf(arrived, next.journal), [...present])
+    }
     const save = { journal: next.journal, guild, roster }
     const fitted = store.fitFor(save, present)
     store.data = fitted
@@ -331,8 +338,8 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('tavern.reset', async () => {
     // Without a copy of what is there, nothing is erased.
     await store.keepBeforeReset()
-    const { sound } = store.data.guild
-    store.data = { journal: {}, guild: { ...newGuild(), ...(sound !== undefined && { sound }) }, roster: newRoster() }
+    const { sound, auto } = store.data.guild
+    store.data = { journal: {}, guild: { ...newGuild(), ...(sound !== undefined && { sound }), ...(auto && { auto }) }, roster: newRoster() }
     await store.write()
     await reload()
     return { done: true }
@@ -369,6 +376,16 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('tavern.unequip', async ({ key, slot }) =>
     change(SLOTS.includes(slot) && present().includes(key) ? unequip(store.data.guild, key, slot) : null)
   )
+  orca.panels.handle('tavern.outfit', async () => {
+    const { guild, journal } = store.data
+    const next = outfit(guild, wearersOf(state.heroes, journal), present())
+    return change(next === guild ? null : next)
+  })
+  orca.panels.handle('tavern.auto', async ({ on }) => change({ ...store.data.guild, auto: on === true }))
+  orca.panels.handle('tavern.smith', async ({ item }) => {
+    const made = isForged(item) ? smith(store.data.guild, item, present()) : null
+    return change(made && settle(made, store.data.journal, Date.now()))
+  })
 
   orca.commands.register('next', async () => {
     await refresh()

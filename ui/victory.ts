@@ -1,12 +1,14 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
+import { effect, gainWords, icon } from './bag.ts'
 import { el, heroArt, paint } from './dom.ts'
+import { type ForgedId, FORGED_IDS } from './gear.ts'
 import { ACHIEVEMENTS, MISSIONS, missionGold } from './goals.ts'
 import type { strings } from './i18n.ts'
 import type { Gone, Trip } from './legends.ts'
 import { framed } from './gallery.ts'
 import { type Mentor, GRADUATE_LEVEL } from './mentors.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
-import { type Guild, type Loot, facesLord } from './rpg.ts'
+import { type Guild, type Loot, ITEMS, facesLord } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
 import { type Built, effectAt } from './works.ts'
 import { yardArt } from './yard.ts'
@@ -19,10 +21,11 @@ export type Win = { loot: Loot; hero: Hero; level: number | null; skill: string 
 export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number }
 export type Move = { kind: 'hall'; hall: Hall }
 export type Raised = Built & { kind: 'work' }
+export type Forging = { kind: 'forged'; id: ForgedId }
 export type Return = { kind: 'back'; hero: Hero; away: number; level: number }
 export type Lesson = { kind: 'lesson'; hero: Hero; mentor: Mentor; arrived: boolean }
 export type Graduation = { kind: 'graduation'; hero: Hero; mentor: Mentor }
-export type News = Win | Prize | Move | Raised | Trip | Return | Lesson | Graduation
+export type News = Win | Prize | Move | Raised | Forging | Trip | Return | Lesson | Graduation
 
 /** Apprentices who met their mentor, or have nothing left to learn, since the last state. */
 export const newLessons = (before: Hero[], after: { heroes: Hero[]; journal: Journal }): (Lesson | Graduation)[] =>
@@ -53,6 +56,10 @@ export function tripWords(t: ReturnType<typeof strings>, kind: Trip['kind'], her
 /** Works finished since the last state. */
 export const newWorks = (before: Guild, after: Guild): Raised[] =>
   (after.built ?? []).slice(before.built?.length ?? 0).map((one) => ({ ...one, kind: 'work' }))
+
+/** Pieces the smith made since the last state. There is no other way to get one. */
+export const newForgings = (before: Guild, after: Guild): Forging[] =>
+  FORGED_IDS.filter((id) => (after.owned[id] ?? 0) > (before.owned[id] ?? 0)).map((id) => ({ kind: 'forged', id }))
 
 /** The guild moving up to a better hall. */
 export function newHall(before: Journal, after: Journal): Move[] {
@@ -123,6 +130,20 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       picture.alt = ''
       const text = el('span', 'spoils')
       text.append(el('b', 'levelup', t.ready(t.works[win.id][0], win.level)), el('span', '', t.effect[win.id](effectAt(win.id, win.level))))
+      root.replaceChildren(picture, text)
+      announce(win)
+      setTimeout(next, SHOW_MS)
+      return
+    }
+    if ('kind' in win && win.kind === 'forged') {
+      const picture = icon(t, win.id)
+      picture.className = 'medal'
+      const text = el('span', 'spoils')
+      text.append(
+        el('b', 'levelup', t.forged(t.items[win.id], ITEMS[win.id].slot)),
+        el('span', '', [effect(t, win.id), ...gainWords(t, [ITEMS[win.id]])].join(' · ')),
+        el('small', 'dim', t.toBackpack)
+      )
       root.replaceChildren(picture, text)
       announce(win)
       setTimeout(next, SHOW_MS)

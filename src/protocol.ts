@@ -1,4 +1,5 @@
 import type { HeroClass, TavernState } from '../ui/model.ts'
+import type { ForgedId } from '../ui/gear.ts'
 import type { DecorId, ItemId, Slot } from '../ui/rpg.ts'
 import type { WorkId } from '../ui/works.ts'
 import type { BackupSlot } from './store.ts'
@@ -21,6 +22,10 @@ declare module 'orca' {
     'tavern.build': { input: { work: WorkId }; output: { done: boolean } }
     'tavern.equip': { input: { key: string; item: ItemId }; output: { done: boolean } }
     'tavern.unequip': { input: { key: string; slot: Slot }; output: { done: boolean } }
+    /** Dresses everyone with the best spare pieces; `auto` does it for whoever arrives. */
+    'tavern.outfit': { input: Record<string, never>; output: { done: boolean } }
+    'tavern.auto': { input: { on: boolean }; output: { done: boolean } }
+    'tavern.smith': { input: { item: ForgedId }; output: { done: boolean } }
   }
   interface PluginPanelEvents {
     'tavern.changed': TavernState
