@@ -3,6 +3,8 @@ import { el, heroArt, paint } from './dom.ts'
 import { ACHIEVEMENTS, MISSIONS, missionGold } from './goals.ts'
 import type { strings } from './i18n.ts'
 import type { Gone, Trip } from './legends.ts'
+import { framed } from './gallery.ts'
+import { type Mentor, GRADUATE_LEVEL } from './mentors.ts'
 import { type Hero, type Journal, level, xpOf } from './model.ts'
 import { type Guild, type Loot, facesLord } from './rpg.ts'
 import { SKILLS, TIERS } from './skills.ts'
@@ -18,7 +20,18 @@ export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number 
 export type Move = { kind: 'hall'; hall: Hall }
 export type Raised = Built & { kind: 'work' }
 export type Return = { kind: 'back'; hero: Hero; away: number; level: number }
-export type News = Win | Prize | Move | Raised | Trip | Return
+export type Lesson = { kind: 'lesson'; hero: Hero; mentor: Mentor; arrived: boolean }
+export type Graduation = { kind: 'graduation'; hero: Hero; mentor: Mentor }
+export type News = Win | Prize | Move | Raised | Trip | Return | Lesson | Graduation
+
+/** Apprentices who met their mentor, or have nothing left to learn, since the last state. */
+export const newLessons = (before: Hero[], after: { heroes: Hero[]; journal: Journal }): (Lesson | Graduation)[] =>
+  after.heroes.flatMap((hero): (Lesson | Graduation)[] => {
+    const old = before.find((other) => other.key === hero.key)
+    if (hero.mentor && hero.mentor.key !== old?.mentor?.key) return [{ kind: 'lesson', hero, mentor: hero.mentor, arrived: !old && !after.journal[hero.key]?.quests }]
+    const learned = old?.mentor && !hero.mentor && level(xpOf(after.journal[hero.key])).level >= GRADUATE_LEVEL
+    return learned ? [{ kind: 'graduation', hero, mentor: old.mentor! }] : []
+  })
 
 /** Heroes back from an absence worth telling. */
 export const newReturns = (before: Hero[], after: { heroes: Hero[]; journal: Journal }): Return[] =>
@@ -113,6 +126,27 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       root.replaceChildren(picture, text)
       announce(win)
       setTimeout(next, SHOW_MS)
+      return
+    }
+    if ('kind' in win && 'mentor' in win) {
+      const { hero, mentor } = win
+      const picture = el('img', 'medal')
+      picture.src = heroArt(hero.heroClass)
+      picture.alt = ''
+      const text = el('span', 'spoils')
+      if (win.kind === 'lesson') {
+        text.append(
+          el('b', '', win.arrived ? t.joined(hero.name) : t.nowLearns(hero.name)),
+          el('span', '', t.willTeach(t.titled(mentor.name, t.titles[mentor.title]))),
+          el('small', 'dim', t.lesson(mentor.percent, GRADUATE_LEVEL))
+        )
+        root.replaceChildren(picture, framed(mentor.heroClass, mentor.xp), text)
+      } else {
+        text.append(el('b', 'levelup', t.graduated(hero.name)), el('span', '', t.taughtAll(mentor.name)), el('small', 'dim', t.onItsOwn(GRADUATE_LEVEL)))
+        root.replaceChildren(picture, text)
+      }
+      announce(win)
+      setTimeout(next, SHOW_MS * 1.5)
       return
     }
     if ('kind' in win && 'hero' in win) {

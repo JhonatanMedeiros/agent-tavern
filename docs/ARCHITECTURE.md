@@ -28,7 +28,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
 | `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
-| `ui/legends.ts`, `ui/gallery.ts` | Heroes who left: rules and view |
+| `ui/legends.ts`, `ui/mentors.ts`, `ui/gallery.ts` | Heroes who left and those they teach: rules and view |
 | `ui/i18n.ts` | All visible text, English and Portuguese |
 | `ui/style.css` | All styling |
 | `assets/` | Images used at run time |

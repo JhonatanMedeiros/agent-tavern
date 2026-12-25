@@ -1,6 +1,6 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts` and
+The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/skills.ts`, `ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts` and
 `ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
@@ -144,6 +144,21 @@ A hero leaves when its agent closes. What happens next depends on its workspace 
 - The greatest deed is the longest fight, a boss before any other.
 
 The hall lists up to 100 heroes, those with the most XP.
+
+### Mentors
+
+A hero below level 3 whose project has a legend becomes its apprentice. With several legends the one of
+most XP teaches, and the mentor does not change afterwards. A legend can have any number of apprentices.
+
+| Frame of the legend | XP per task |
+| --- | --- |
+| Wood | +5% |
+| Bronze | +10% |
+| Silver | +15% |
+| Gold | +20% |
+
+This adds to the library. The apprentice graduates at level 3, and the lessons end. A legend whose project
+was not noted teaches nobody until you choose one in its story.
 
 ## Map
 

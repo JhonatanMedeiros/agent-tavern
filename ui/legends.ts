@@ -1,4 +1,5 @@
 /** Heroes who left: some may return, others are legends of the guild. Pure rules. */
+import { type Apprentice, apprenticesOf } from './mentors.ts'
 import { type HeroClass, type Journal, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
 import type { Roster } from './roster.ts'
@@ -7,17 +8,23 @@ import type { Roster } from './roster.ts'
 export type Trail = {
   place?: string
   clan?: string
+  clanId?: string
   host?: string
   since?: number
   left?: number
   ended?: number
   /** The last return worth telling, and when that absence began. */
   back?: { at: number; left: number }
+  /** The legend who teaches this hero, and when there was nothing left to learn. */
+  mentor?: string
+  graduated?: number
+  /** The project was picked by hand. */
+  chosen?: boolean
 }
 
 /** What one look at Orca showed of its workspaces. */
 export type Sight = {
-  rows: Map<string, { host: string; place: string; clan: string }>
+  rows: Map<string, { host: string; place: string; clan: string; clanId: string }>
   /** Listed, but nobody could tell which agents are there. */
   unseen: Set<string>
   /** False when Orca cut the list: a workspace missing from it may still exist. */
@@ -30,6 +37,7 @@ export const RETURN_MS = 30 * 60_000
 // Counted in work and not in tasks: a dozen quick replies take a minute.
 export const PORTRAIT_MS = 10 * 60_000
 const MAX_GONE = 100
+const MAX_APPRENTICES = 6
 
 /** Keys are `workspace|agent|number`, and only the workspace may hold the separator. */
 export function partsOf(key: string): { workspaceId: string; agent: string } {
@@ -78,19 +86,24 @@ export type Gone = {
   quests: number
   xp: number
   workedMs: number
+  chosen?: boolean
+  /** How many learn from this legend now, how many are done, and some of them. */
+  school?: { learning: number; graduated: number; some: Apprentice[] }
 }
 
 /** Everyone who left, the most experienced first. */
 export function goneOf(roster: Roster, journal: Journal, guild: Guild, present: ReadonlySet<string>, now: number): Gone[] {
+  const teachers = new Set(Object.values(roster.trails ?? {}).map((trail) => trail.mentor))
   return Object.entries(roster.heroes)
     .flatMap(([key, { name, heroClass }]): Gone[] => {
-      const { left, ended, place, clan, since } = roster.trails?.[key] ?? {}
+      const { left, ended, place, clan, since, chosen } = roster.trails?.[key] ?? {}
       if (present.has(key) || left === undefined || now - left < GRACE_MS) return []
       return [{
         key, name, heroClass, left,
         agent: partsOf(key).agent,
         ...(place && { place }),
         ...(clan && { clan }),
+        ...(chosen && { chosen }),
         ...(since !== undefined && { since }),
         ...(ended !== undefined && now - ended >= GRACE_MS && { ended }),
         quests: journal[key]?.quests ?? 0,
@@ -100,6 +113,12 @@ export function goneOf(roster: Roster, journal: Journal, guild: Guild, present: 
     })
     .sort((a, b) => b.xp - a.xp || b.left - a.left)
     .slice(0, MAX_GONE)
+    .map((one) => {
+      const all = teachers.has(one.key) ? apprenticesOf(roster, one.key, present, journal) : []
+      if (!all.length) return one
+      const graduated = all.filter((other) => other.graduated !== undefined).length
+      return { ...one, school: { learning: all.length - graduated, graduated, some: all.slice(0, MAX_APPRENTICES) } }
+    })
 }
 
 export type Fate = 'legend' | 'away' | 'guest'
@@ -111,7 +130,7 @@ export const frameOf = (xp: number) => FRAMES.find(([from]) => level(xp).level >
 
 export type TitleId = 'dragons' | 'giants' | 'tireless' | 'trusted' | HeroClass
 /** What a hero is remembered for: the rarest thing it did, or its class. */
-export function titleOf(one: Gone, guild: Guild): TitleId {
+export function titleOf(one: Pick<Gone, 'key' | 'heroClass' | 'quests' | 'workedMs'>, guild: Guild): TitleId {
   const career = guild.careers?.[one.key]
   if ((career?.dragons ?? 0) >= 3) return 'dragons'
   if ((career?.bosses ?? 0) >= 3) return 'giants'

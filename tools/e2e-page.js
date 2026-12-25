@@ -2,6 +2,7 @@
 import activate from './src/worker.js'
 import { mount } from './ui/app.js'
 import { shopView } from './ui/bag.js'
+import { galleryView } from './ui/gallery.js'
 import { strings } from './ui/i18n.js'
 import { reportView } from './ui/keeper.js'
 
@@ -102,6 +103,24 @@ async function run() {
       if (!i) guild.equipped[key] = { pet: 'owl' }
     })
   }
+  // A legend with a project to teach, or one whose project nobody noted.
+  if (['mentor', 'origin'].includes(query.get('scene'))) {
+    const known = query.get('scene') === 'mentor'
+    const look = (name, heroClass) => ({ name, heroClass })
+    const past = (xp, quests) => ({ quests, xp, seen: now, open: null, entries: [] })
+    projects.a = projects.b = { project: 'web-shop', projectId: 'p-shop' }
+    stored.save = {
+      journal: { 'old|claude|0': past(1140, 84), 'c|codex|0': past(230, 15), 'a|claude|0': past(148, 9) },
+      guild: { gold: 1480, owned: {}, equipped: {}, log: [], careers: { 'old|claude|0': { gold: 4000, bosses: 9, dragons: 0, workedMs: 9e7 } } },
+      roster: {
+        heroes: { 'old|claude|0': look('Edric', 'knight'), 'c|codex|0': look('Bryn', 'smith'), 'a|claude|0': look('Freya', 'ranger') }, sessions: {},
+        trails: {
+          'old|claude|0': { host: 'local', left: now - 9e7, ended: now - 9e7, ...(known && { place: 'web-shop · checkout', clan: 'web-shop', clanId: 'p-shop' }) },
+          ...(known && { 'c|codex|0': { place: 'web-shop · shipping', host: 'local', left: now - 9e6, mentor: 'old|claude|0', graduated: now - 9e6 } })
+        }
+      }
+    }
+  }
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -171,13 +190,20 @@ async function run() {
     const place = $(`[data-place=${query.get('tab')}]:not([data-place=hall])`)
     if (place) await click(place)
     if (query.get('scene') === 'yard-forge') await click($('.plot'))
-    else if (query.get('scene') === 'legends') await click($('.portrait-of'))
+    else if (['legends', 'mentor', 'origin'].includes(query.get('scene')) && query.get('tab') === 'legends') await click($('.portrait-of'))
     else if (query.get('tab') && !place) await tab(query.get('tab'))
     if (query.get('scene') === 'yard-pets') {
       const wolf = () => $$('.ware').find((node) => /wolf|lobo/i.test(node.textContent)).querySelector('.price')
       await click($('[data-section=pets]'))
       await click(wolf())
       await click(wolf())
+    }
+    if (query.get('scene') === 'origin') await click($('.origin .demo'))
+    if (query.get('scene') === 'mentor' && query.get('tab') === 'hero') {
+      await tab('hall')
+      await click($('[data-place=hall]'))
+      await pick('claude')
+      await tab('hero')
     }
     if (query.get('scene') === 'boss') {
       await pick('claude')
@@ -202,6 +228,17 @@ async function run() {
       if (query.get('scene') === 'return') next.heroes[0].back = { at: now, left: now - 2 * 86_400_000 }
       else next.gone = [query.get('scene') === 'legend' ? { ...hero, ended: now } : hero]
       listeners['tavern.changed'](structuredClone(next))
+    }
+    if (['lesson', 'graduation'].includes(query.get('scene'))) {
+      const next = await handlers['tavern.state']({})
+      const taught = structuredClone(next)
+      taught.heroes[0].mentor = { key: 'z', name: 'Edric', heroClass: 'knight', xp: 1140, title: 'knight', percent: 20 }
+      listeners['tavern.changed'](taught)
+      if (query.get('scene') === 'graduation') {
+        next.journal[next.heroes[0].key].xp = 200
+        await new Promise((done) => setTimeout(done, 6_100))
+        listeners['tavern.changed'](structuredClone(next))
+      }
     }
     if (query.get('scene') === 'victory') {
       world.a[0] = { ...world.a[0], state: 'done', stateStartedAt: Date.now() }
@@ -453,6 +490,29 @@ async function run() {
     check('and buys it on a yes', orders.join() === 'wolf,wolf')
     counter.root.remove()
 
+    // A legend from before projects were noted.
+    const picked = []
+    const wall = galleryView(strings('en'), 'en', { settle: (...choice) => picked.push(choice.join()) })
+    const lost = { key: 'k', name: 'Hugo', heroClass: 'mage', agent: 'grok', left: 1, ended: 1, quests: 2, xp: 44, workedMs: 9e6 }
+    const origins = [{ id: 'p1', name: 'docs' }, { id: 'p2', name: 'web-shop' }]
+    document.body.append(wall.root)
+    wall.render([lost], {}, purse, now, origins)
+    wall.show('k')
+    const part = (selector) => wall.root.querySelector(selector)
+    part('.origin .demo').click()
+    part('.origin .main-action').click()
+    check('no project is chosen by accident', !picked.length && !part('.origin select').hidden)
+    part('.origin select').value = 'p2'
+    wall.render([lost], {}, purse, now, origins)
+    check('a choice under way survives a refresh', part('.origin select').value === 'p2' && !part('.origin select').hidden)
+    part('.origin .main-action').click()
+    check('the project of an old legend can be chosen', picked.join() === 'k,p2')
+    wall.render([{ ...lost, clan: 'web-shop', chosen: true }], {}, purse, now, origins)
+    check('and changed later', part('.origin .demo').textContent === 'Change project')
+    wall.render([{ ...lost, clan: 'web-shop' }], {}, purse, now, origins)
+    check('unless Orca itself told it', part('.origin').hidden)
+    wall.root.remove()
+
     // A long night: six winners, two farewells and a new legend.
     const keeper = reportView(strings('en'), {})
     const winner = (n) => ({ hero: { key: `h${n}`, name: `Hero ${n}`, heroClass: 'mage', workspaceId: 'w', workspace: 'w', state: 'done' }, loots: [{ at: now, hero: `h${n}`, monster: 'slime', gold: 1 }] })
@@ -471,11 +531,19 @@ async function run() {
     const hung = $('.portrait-of')
     await click(hung)
     check('a portrait tells its story', seen('.story') && $('.story').textContent.includes('Edric, Bane of Giants') && $('.story').textContent.includes('Forge Titan'))
-    await click($('.deed.away'))
+    await click($('button.deed.away'))
     check('and so does whoever is on the road', $('.story').textContent.includes('Kael') && hung === $('.portrait-of'))
     await click($('.story .pencil'))
     check('until it is closed again', !seen('.story'))
     await click($('[data-place=hall]'))
+    await pick('claude')
+    check('an apprentice shows who teaches it', seen('.mentor') && $('.mentor').textContent.includes('Edric, Bane of Giants') && $('.mentor').textContent.includes('200 XP to graduate'))
+    await click($('.mentor'))
+    check('which leads to the story of the legend', visible().length === 0 && seen('.story') && $('.story').textContent.includes('1 learning') && $('.fame .teaches').textContent === 'teaches 1')
+    await click($('.story .pencil'))
+    await click($('[data-place=hall]'))
+    await pick('codex')
+    check('others have no mentor', !seen('.mentor'))
 
     await click($('.news .demo'))
     check('leaves the demo', !$$('.card').length && !$('.decor'))

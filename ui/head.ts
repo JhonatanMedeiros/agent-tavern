@@ -1,9 +1,11 @@
 /** The selected hero at a glance: what they are on, for how long, and the way to them. */
 import { el } from './dom.ts'
+import { framed } from './gallery.ts'
 import type { strings } from './i18n.ts'
+import { xpToGraduate } from './mentors.ts'
 import { type Hero, type Journal, XP_PER_LEVEL, level, moodOf, xpOf } from './model.ts'
 
-export type HeadActions = { go(): void; edit(): void }
+export type HeadActions = { go(): void; edit(): void; mentor(key: string): void }
 
 /** What the button that leads to a hero says. A native chat has no terminal, so in its workspace there is nowhere left to go. */
 export function wayTo(t: ReturnType<typeof strings>, hero: Hero, here: string | null, calling = false) {
@@ -39,7 +41,17 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
   text.append(first, quest, where, about, bar)
   const go = el('button', 'demo main-action')
   go.onclick = actions.go
-  root.append(portrait, text, go)
+  const mentor = el('button', 'mentor')
+  const face = el('span')
+  const who = el('b')
+  const left = el('small', 'dim')
+  const lesson = el('strong')
+  const words = el('span', 'info')
+  words.append(el('small', 'dim', t.learnsFrom), who, left)
+  mentor.append(face, words, lesson)
+  let teacher: string | undefined
+  mentor.onclick = () => teacher && actions.mentor(teacher)
+  root.append(portrait, text, go, mentor)
 
   function render(hero: Hero | undefined, called: string, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number, here: string | null) {
     if (!hero) return
@@ -58,6 +70,14 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
     go.textContent = way.long
     go.classList.toggle('arrived', way.arrived)
     go.hidden = demo
+    mentor.hidden = !hero.mentor
+    if (!hero.mentor) return
+    const { key, name: master, heroClass, xp, title, percent } = hero.mentor
+    if (teacher !== key || !face.firstChild) face.replaceChildren(framed(heroClass, xp))
+    teacher = key
+    who.textContent = t.titled(master, t.titles[title])
+    left.textContent = t.toGraduate(xpToGraduate(xpOf(journal[hero.key])))
+    lesson.textContent = t.moreXp(percent)
   }
 
   return { root, render }

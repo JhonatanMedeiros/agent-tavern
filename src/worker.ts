@@ -16,7 +16,8 @@ import { cleanName } from '../ui/sheet.ts'
 import { count, dayOf, settle } from '../ui/goals.ts'
 import { brew, build, effectOf, isWork, raise } from '../ui/works.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
-import { type Sight, follow, goneOf } from '../ui/legends.ts'
+import { type Sight, fateOf, follow, goneOf } from '../ui/legends.ts'
+import { apprentice, graduate, mentorOf, settleIn } from '../ui/mentors.ts'
 import { guildLevel } from '../ui/world.ts'
 import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { arrive, reportOf } from '../ui/report.ts'
@@ -33,6 +34,7 @@ const MAX_RUNNING = 20
 const MAX_WORKSPACES = 40
 // Diary lines sent of a hero who left.
 const LAST_LINES = 3
+const MAX_PROJECTS = 100
 // Which workspaces are kept when there are more than that.
 const URGENT = ['permission', 'working', 'active', 'done']
 const STATUS_ITEM = 'tavern-status'
@@ -46,6 +48,8 @@ export default async function activate(orca: OrcaWorkerApi) {
   // Per terminal: the tools under way, and the last one that ended.
   const tools = new Map<string, { running: Seen[]; last?: Seen }>()
   let synced = false
+  // Every project Orca listed at the last look, by id.
+  let projects = new Map<string, string>()
   // Only the worker writes, and changes memory first, so two writers never race.
   const store = await openStore(orca.storage, (message) => orca.log(message))
   state.guild = store.data.guild
@@ -78,7 +82,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     }
     // Last resort: only those on screen.
     const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
-    return { ...sent, journal, gone: [] }
+    return { ...sent, journal, gone: [], projects: [] }
   }
 
   function publish() {
@@ -108,7 +112,7 @@ export default async function activate(orca: OrcaWorkerApi) {
       const parts = new Set([workspace.project, workspace.name].filter((part) => part && part !== '~'))
       const place = [...parts].join(' · ') || 'home'
       const clan = workspace.project && workspace.project !== '~' ? workspace.project : place
-      rows.set(workspace.id, { host: workspace.hostId ?? 'local', place, clan })
+      rows.set(workspace.id, { host: workspace.hostId ?? 'local', place, clan, clanId: workspace.projectId ?? clan })
     }
     const live = workspaces.filter((workspace) => workspace.status?.state !== 'inactive')
     // Where someone was at work at the last look, so that the end of a task is not missed.
@@ -132,8 +136,8 @@ export default async function activate(orca: OrcaWorkerApi) {
         unseen.add(workspace.id)
         continue
       }
-      const { place, clan: project } = rows.get(workspace.id)!
-      const clan = { id: workspace.projectId ?? project, name: project }
+      const { place, clan: project, clanId } = rows.get(workspace.id)!
+      const clan = { id: clanId, name: project }
       for (const agent of agents) found.push({ ...agent, workspaceId: workspace.id, workspace: place, clan })
     }
     const out = live.filter((one) => !kept.has(one))
@@ -166,7 +170,10 @@ export default async function activate(orca: OrcaWorkerApi) {
       return { ...hero, activity: null, ...(back && { back }) }
     })
     const adopted = adopt(before.journal, before.guild, heroes)
-    const next = record(adopted.journal, heroes, Date.now(), effectOf(adopted.guild, 'library'))
+    const taught = apprentice(followed.roster, present, adopted.journal, adopted.guild, now)
+    const library = effectOf(adopted.guild, 'library')
+    const next = record(adopted.journal, heroes, Date.now(), (key) => library + (mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0))
+    const roster = graduate(taught, next.journal, now)
     let guild = adopted.guild
     const places = regionsOf(heroes, guildLevel(next.journal))
     // As they stood until now, which is what the screens showed.
@@ -180,15 +187,23 @@ export default async function activate(orca: OrcaWorkerApi) {
       if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
     guild = brew(settle(guild, next.journal, Date.now()), dayOf(Date.now()))
-    const save = { journal: next.journal, guild, roster: followed.roster }
+    const save = { journal: next.journal, guild, roster }
     const fitted = store.fitFor(save, present)
     store.data = fitted
-    const changed = fitted !== save || enrolled.changed || followed.changed || adopted.changed || next.changed || guild !== adopted.guild
+    const changed = fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
     // A finished turn has no tool left running, whether or not its end was reported.
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
     const previous = state.heroes
-    state = { heroes, journal: fitted.journal, guild: fitted.guild, gone: goneOf(fitted.roster, fitted.journal, fitted.guild, present, now), ...room }
+    const gone = goneOf(fitted.roster, fitted.journal, fitted.guild, present, now)
+    projects = new Map([...sight.rows.values()].map((row) => [row.clanId, row.clan]))
+    const lost = gone.some((one) => fateOf(one) === 'legend' && (!one.clan || one.chosen))
+    const known = [...projects].slice(0, MAX_PROJECTS).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+    const shown = heroes.map((hero) => {
+      const mentor = mentorOf(fitted.roster, hero.key, fitted.journal, fitted.guild)
+      return mentor ? { ...hero, mentor } : hero
+    })
+    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, gone, ...(lost && { projects: known }), ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -286,6 +301,17 @@ export default async function activate(orca: OrcaWorkerApi) {
     store.data = { ...store.data, roster: { ...roster, heroes: { ...roster.heroes, [key]: look } } }
     state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? { ...hero, ...look } : hero)) }
     return change(reclass(guild, key, heroClass))
+  })
+
+  orca.panels.handle('tavern.project', async ({ key, project }) => {
+    const name = projects.get(project)
+    const roster = name === undefined ? null : settleIn(store.data.roster, key, { id: project, name })
+    if (!roster) return { done: false }
+    store.data = { ...store.data, roster }
+    await store.write()
+    // The newcomers of that project meet their mentor.
+    await refresh()
+    return { done: true }
   })
 
   /** Shows progress that was swapped wholesale. */

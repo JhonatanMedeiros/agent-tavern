@@ -10,7 +10,7 @@ import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
 import { type Gone, newTrips } from './legends.ts'
 import { play } from './sound.ts'
-import { newHall, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
+import { newHall, newLessons, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
 import { mapView } from './map.ts'
 import { build } from './works.ts'
 import { yardView } from './yard.ts'
@@ -65,7 +65,7 @@ const demoHeroes = (): Hero[] => {
     stateStartedAt: now
   })
   return [
-    hero(1, 'Fix the login', 'claude', 'working', 'forge'),
+    { ...hero(1, 'Fix the login', 'claude', 'working', 'forge'), mentor: { key: 'demo-4', name: 'Edric', heroClass: 'knight', xp: 1140, title: 'giants', percent: 20 } },
     hero(2, 'Review migrations', 'codex', 'waiting', null),
     hero(3, 'Update the README', 'antigravity', 'done', null)
   ]
@@ -75,7 +75,7 @@ const demoHeroes = (): Hero[] => {
 function demoPast(now: number) {
   const DAY = 24 * 60 * 60_000
   const past = [
-    { key: 'demo-4', name: 'Edric', heroClass: 'knight', agent: 'claude', clan: 'web-shop', place: 'web-shop · checkout', since: now - 50 * DAY, left: now - DAY, ended: now - DAY, quests: 84, xp: 1140, workedMs: 31 * 60 * 60_000 },
+    { key: 'demo-4', name: 'Edric', heroClass: 'knight', agent: 'claude', clan: 'web-shop', place: 'web-shop · checkout', since: now - 50 * DAY, left: now - DAY, ended: now - DAY, quests: 84, xp: 1140, workedMs: 31 * 60 * 60_000, school: { learning: 1, graduated: 0, some: [{ key: 'demo-1', name: 'Lyra', heroClass: 'ranger', xp: 0, place: 'demo' }] } },
     { key: 'demo-5', name: 'Mira', heroClass: 'healer', agent: 'codex', clan: 'payments', place: 'payments · refunds', since: now - 20 * DAY, left: now - 3 * DAY, ended: now - 2 * DAY, quests: 31, xp: 560, workedMs: 4 * 60 * 60_000 },
     { key: 'demo-6', name: 'Kael', heroClass: 'ranger', agent: 'claude', clan: 'docs', place: 'docs', since: now - 9 * DAY, left: now - DAY / 4, quests: 12, xp: 240, workedMs: 33 * 60_000 },
     { key: 'demo-7', name: 'Nerys', heroClass: 'rogue', agent: 'grok', clan: 'docs', place: 'docs', since: now - DAY, left: now - DAY / 2, quests: 1, xp: 4, workedMs: 60_000 }
@@ -167,6 +167,11 @@ export async function mount(root: HTMLElement) {
       tab = 'hero'
       render()
       if (editing) sheet.focus()
+    },
+    mentor: (key) => {
+      place = 'legends'
+      open('hall')
+      gallery.show(key)
     }
   })
   const map = mapView(t, {
@@ -182,7 +187,9 @@ export async function mount(root: HTMLElement) {
   const yard = yardView(t, {
     build: (work) => void trade(() => orca.plugin.request('tavern.build', { work }), (g) => build(g, work))
   })
-  const gallery = galleryView(t, orca.locale)
+  const gallery = galleryView(t, orca.locale, {
+    settle: (key, project) => void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh)
+  })
   const board = boardView(t)
   const sheet = sheetView(t, orca.locale, {
     save: async (name, heroClass) => {
@@ -275,6 +282,7 @@ export async function mount(root: HTMLElement) {
   let leftOut: TavernState['leftOut']
   let visit: Visit | undefined
   let gone: Gone[] = []
+  let projects: NonNullable<TavernState['projects']> = []
   let journal: Journal = {}
   let guild: Guild = newGuild()
   let demo = false
@@ -580,7 +588,7 @@ export async function mount(root: HTMLElement) {
     const outside = tab === 'hall' && (place === 'yard' || place === 'legends')
     yard.about.hidden = !outside || place !== 'yard'
     if (outside && place === 'yard') yard.render(guild)
-    if (outside && place === 'legends') gallery.render(gone, journal, guild, now)
+    if (outside && place === 'legends') gallery.render(gone, journal, guild, now, projects)
     head.root.hidden = !chosen || outside || (tab !== 'hall' && tab !== 'hero')
     head.render(chosen, names.get(selected!) ?? '', chosen ? questOf(chosen, places) : ['', ''], journal, demo, now, here)
     sheet.form.hidden = !chosen || !editing
@@ -616,7 +624,7 @@ export async function mount(root: HTMLElement) {
     // The first state is history, not news.
     if (loaded) {
       victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newHall(journal, state.journal),
-        ...newReturns(agents, state), ...newTrips(gone, state.gone ?? [])])
+        ...newReturns(agents, state), ...newLessons(agents, state), ...newTrips(gone, state.gone ?? [])])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')
@@ -628,6 +636,7 @@ export async function mount(root: HTMLElement) {
     visit = state.visit
     agents = state.heroes
     gone = state.gone ?? []
+    projects = state.projects ?? []
     journal = state.journal
     guild = state.guild
     backups = state.backups ?? []
@@ -691,6 +700,7 @@ export async function mount(root: HTMLElement) {
     journal = demo ? record({}, agents, Date.now()).journal : {}
     const past = demo ? demoPast(Date.now()) : { gone: [], careers: {} }
     gone = past.gone
+    projects = []
     guild = demo ? { ...newGuild(), gold: 500, careers: past.careers } : newGuild()
     truncated = failed = false
     render()

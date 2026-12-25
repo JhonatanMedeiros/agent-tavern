@@ -3,7 +3,7 @@ import { arrange, el, heroArt, paint, wear } from './dom.ts'
 import { bestOf } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Gone, fateOf, frameOf, titleOf } from './legends.ts'
-import { type Journal, level } from './model.ts'
+import { type HeroClass, type Journal, level } from './model.ts'
 import { type Guild, facesLord } from './rpg.ts'
 import { monsterArt } from './world.ts'
 
@@ -11,7 +11,19 @@ import { monsterArt } from './world.ts'
 const MAX_FAME = 4
 const MAX_NAMES = 40
 
-export function galleryView(t: ReturnType<typeof strings>, locale: string) {
+/** A portrait in the frame its level has earned. */
+export function framed(heroClass: HeroClass, xp: number) {
+  const frame = el('span', `frame ${frameOf(xp)}`)
+  const img = el('img')
+  img.src = heroArt(heroClass)
+  img.alt = ''
+  frame.append(img)
+  return frame
+}
+
+type Project = { id: string; name: string }
+
+export function galleryView(t: ReturnType<typeof strings>, locale: string, actions: { settle(key: string, project: string): void }) {
   const root = el('div', 'gallery')
   const scene = el('div', 'scene legends')
   const world = el('div', 'world')
@@ -41,33 +53,65 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string) {
   root.append(scene, story, more.box, boxes)
 
   let selected: string | null = null
-  let last: [Gone[], Journal, Guild, number] | null = null
+  let last: [Gone[], Journal, Guild, number, Project[]] | null = null
   function choose(key: string | null) {
     selected = key === selected ? null : key
     if (last) render(...last)
     if (selected) story.scrollIntoView({ block: 'nearest' })
   }
 
-  function framed(hero: Gone) {
-    const frame = el('span', `frame ${frameOf(hero.xp)}`)
-    const img = el('img')
-    img.src = heroArt(hero.heroClass)
-    img.alt = ''
-    frame.append(img)
-    return frame
+  // Where a legend came from, for those from before it was noted.
+  const origin = el('div', 'origin')
+  const unknown = el('span', 'dim')
+  const ask = el('button', 'demo')
+  const select = el('select')
+  select.setAttribute('aria-label', t.pickProject)
+  const save = el('button', 'demo main-action', t.save)
+  origin.append(unknown, ask, select, save)
+  const asking = (on: boolean) => {
+    ask.hidden = on
+    select.hidden = save.hidden = !on
+  }
+  ask.onclick = () => {
+    asking(true)
+    select.focus()
+  }
+  save.onclick = () => {
+    if (!selected || !select.value) return
+    asking(false)
+    actions.settle(selected, select.value)
+  }
+  let offered = ''
+  function offer(hero: Gone, projects: Project[]) {
+    origin.hidden = fateOf(hero) !== 'legend' || (!!hero.clan && !hero.chosen) || !projects.length
+    unknown.textContent = hero.clan ? t.cameFrom(hero.clan) : t.unknownOrigin
+    ask.textContent = hero.clan ? t.changeProject : t.pickProject
+    const look = JSON.stringify([hero.key, projects])
+    // A choice under way is left alone.
+    if (look === offered) return
+    offered = look
+    asking(false)
+    const none = new Option(t.pickProject, '', false, !hero.clan)
+    none.disabled = true
+    select.replaceChildren(none, ...projects.map(({ id, name }) => new Option(name, id, false, name === hero.clan)))
   }
   // Kept between drawings, or a click could fall on a button just replaced.
-  const portraits = new Map<string, HTMLButtonElement>()
+  const portraits = new Map<string, { button: HTMLButtonElement; teaches: HTMLElement }>()
   function portrait(hero: Gone) {
-    const id = [hero.key, hero.name, hero.heroClass, hero.xp].join()
-    let button = portraits.get(id)
-    if (!button) {
-      button = el('button', 'portrait-of')
-      button.append(framed(hero), el('b', '', hero.name), el('small', '', `${t.level} ${level(hero.xp).level}`))
+    const id = [hero.key, hero.name, hero.heroClass, hero.xp, hero.clan].join()
+    let one = portraits.get(id)
+    if (!one) {
+      const button = el('button', 'portrait-of')
+      button.append(framed(hero.heroClass, hero.xp), el('b', '', hero.name), el('small', '', `${t.level} ${level(hero.xp).level}`))
       if (hero.clan) button.append(el('small', 'from', hero.clan))
+      const teaches = el('span', 'teaches')
+      button.append(teaches)
       button.onclick = () => choose(hero.key)
-      portraits.set(id, button)
+      portraits.set(id, (one = { button, teaches }))
     }
+    const { button, teaches } = one
+    teaches.hidden = !hero.school?.learning
+    teaches.textContent = t.teaching(hero.school?.learning ?? 0)
     button.setAttribute('aria-pressed', String(hero.key === selected))
     return button
   }
@@ -125,13 +169,14 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string) {
       el('b', '', t.titled(hero.name, t.titles[titleOf(hero, guild)])),
       el('span', 'dim', `${t.classes[hero.heroClass]} · ${hero.agent} · ${t.level} ${level(hero.xp).level}`)
     )
-    if (hero.place) about.append(el('span', 'dim', hero.place))
+    const from = hero.place ?? hero.clan
+    if (from) about.append(el('span', 'dim', from))
     about.append(el('span', 'dim', hero.since === undefined ? t.leftOn(day(hero.left)) : day(hero.since) === day(hero.left) ? day(hero.left) : t.fromTo(day(hero.since), day(hero.left))))
     const close = el('button', 'pencil', '✕')
     close.setAttribute('aria-label', t.closeStory)
     close.title = t.closeStory
     close.onclick = () => choose(null)
-    head.append(framed(hero), about, close)
+    head.append(framed(hero.heroClass, hero.xp), about, close)
 
     const sums = el('div', 'sums')
     for (const [value, label] of [[hero.quests, t.tasksDone(hero.quests)], [t.lasting(hero.workedMs), t.ofWork], [career?.bosses ?? 0, t.bossesBeaten(career?.bosses ?? 0)]] as const) {
@@ -139,7 +184,27 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string) {
       box.append(el('b', '', String(value)), el('span', '', label))
       sums.append(box)
     }
-    story.replaceChildren(head, sums)
+    story.replaceChildren(head, sums, origin)
+    if (hero.school) {
+      const { learning, graduated, some } = hero.school
+      const title = el('h3', '', t.apprentices)
+      title.append(el('small', '', [learning && t.areLearning(learning), graduated && t.haveGraduated(graduated)].filter(Boolean).join(' · ')))
+      const school = el('div', 'told')
+      school.append(
+        ...some.map((one) => {
+          const row = el('div', one.graduated ? 'deed won' : 'deed away')
+          const img = el('img', 'portrait')
+          img.src = heroArt(one.heroClass)
+          img.alt = ''
+          const info = el('span', 'info')
+          info.append(el('b', '', one.name))
+          if (one.place) info.append(el('small', 'dim', one.place))
+          row.append(img, info, el('small', 'dim', one.graduated ? t.isGraduate : `${t.level} ${level(one.xp).level}`))
+          return row
+        })
+      )
+      story.append(title, school)
+    }
     if (best) {
       const what = t.beatIt(t.theFoe(best.region, best.monster, facesLord(best)))
       story.append(feat(monsterArt(best.region ?? 'forest', best.monster, facesLord(best)), t.greatest, what, [best.quest, best.workedMs && t.lasting(best.workedMs)].filter(Boolean).join(' · ')))
@@ -162,8 +227,8 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string) {
     }
   }
 
-  function render(gone: Gone[], journal: Journal, guild: Guild, now: number) {
-    last = [gone, journal, guild, now]
+  function render(gone: Gone[], journal: Journal, guild: Guild, now: number, projects: Project[]) {
+    last = [gone, journal, guild, now, projects]
     const legends = gone.filter((one) => fateOf(one) === 'legend')
     const away = gone.filter((one) => fateOf(one) === 'away').sort((a, b) => b.left - a.left)
     const guests = gone.filter((one) => fateOf(one) === 'guest')
@@ -182,8 +247,18 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string) {
     const chosen = gone.find((one) => one.key === selected && fateOf(one) !== 'guest')
     if (!chosen) selected = null
     story.hidden = !chosen
-    if (chosen) tell(chosen, journal, guild)
+    if (!chosen) return
+    offer(chosen, projects)
+    tell(chosen, journal, guild)
   }
 
-  return { root, render }
+  return {
+    root,
+    render,
+    /** Opens the story of a legend. */
+    show(key: string) {
+      selected = null
+      choose(key)
+    }
+  }
 }

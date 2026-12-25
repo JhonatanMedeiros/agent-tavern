@@ -1,6 +1,7 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
 import type { Backup } from '../src/store.ts'
 import type { Gone } from './legends.ts'
+import type { Mentor } from './mentors.ts'
 import type { Visit } from './report.ts'
 import type { Guild } from './rpg.ts'
 
@@ -134,9 +135,9 @@ export const workedSoFar = (quest: Quest, end: number) =>
 
 /**
  * Follows each hero's task and writes its diary. `changed` says whether the journal needs saving.
- * `xpPercent` is what the library adds.
+ * `xpPercent` is what the library and a mentor add, for each hero.
  */
-export function record(journal: Journal, agents: Agent[], now: number, xpPercent = 0) {
+export function record(journal: Journal, agents: Agent[], now: number, xpPercent = (_key: string) => 0) {
   // Quests that ended in this pass, each with the name of the monster it fought.
   const finished: { key: string; seed: string; workedMs: number }[] = []
   const next: Journal = { ...journal }
@@ -166,7 +167,7 @@ export function record(journal: Journal, agents: Agent[], now: number, xpPercent
       if (open) {
         const worked = workedSoFar(open, at)
         quests += 1
-        xp += Math.round((XP_PER_QUEST * effort(worked) * (100 + xpPercent)) / 100)
+        xp += Math.round((XP_PER_QUEST * effort(worked) * (100 + xpPercent(key))) / 100)
         finished.push({ key, seed: `${key}:${open.id}`, workedMs: worked })
       }
       open = null
@@ -220,6 +221,8 @@ export type Hero = Agent & {
   clan?: { id: string; name: string }
   /** Its last return from an absence, and when that began. */
   back?: { at: number; left: number }
+  /** The legend who teaches it, while there is something to learn. */
+  mentor?: Mentor
   activity: Activity | null
 }
 
@@ -233,5 +236,7 @@ export type TavernState = {
   visit?: Visit
   /** Heroes who left. */
   gone?: Gone[]
+  /** Those a legend of unknown origin may have come from; there only when one needs it. */
+  projects?: { id: string; name: string }[]
   backups?: Backup[]
 }

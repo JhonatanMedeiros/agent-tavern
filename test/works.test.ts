@@ -40,7 +40,7 @@ test('each building gives what it says', () => {
     // Seen every minute, or the time would not count.
     let next = journal
     for (let at = 60_000; at < 300_000; at += 60_000) next = record(next, [agent('working', 0)], at).journal
-    return xpOf(record(next, [agent('done', 300_000)], 300_000, percent).journal.t)
+    return xpOf(record(next, [agent('done', 300_000)], 300_000, () => percent).journal.t)
   }
   assert.deepEqual([learned(0), learned(15)], [20, 23])
 

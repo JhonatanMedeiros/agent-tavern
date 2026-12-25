@@ -41,7 +41,8 @@ _Screenshots come from the automated test, with simulated agents._
 - Six classes with skills unlocked by level, gear, relics, potions, pets and tavern decorations.
 - A hall that grows with the guild and turns to night in the evening.
 - A yard with five buildings, paid in gold and raised by finished tasks, each with a small bonus.
-- A hall of legends for the heroes who left: portraits, stories and a guest book.
+- A hall of legends for the heroes who left: portraits, stories and a guest book. They teach the
+  newcomers of their project.
 - An island map with a region per workspace, each with its own monsters and lord, daily missions and
   achievements.
 

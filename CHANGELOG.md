@@ -2,6 +2,13 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.23.0
+
+- Legends teach: a hero below level 3 whose project has a legend learns from it, with 5% to 20% more XP
+  by the frame of the legend, until it graduates at level 3.
+- The hero's page shows the mentor, and the story of a legend its apprentices.
+- A legend from before projects were noted can be given one, with "Choose project".
+
 ## 0.22.0
 
 - Heroes no longer vanish in silence. One whose agent closed is travelling and may return; one whose

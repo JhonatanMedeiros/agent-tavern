@@ -383,6 +383,19 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .feature img { width: 46px; height: 46px; object-fit: contain; flex: none; }
 .feature b { color: var(--text); }
 
+.portrait-of .teaches { display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 9px; background: #14100ee6; color: var(--rest); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.mentor { display: flex; align-items: center; gap: 12px; flex: 1 0 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: var(--hole); text-align: left; }
+.mentor:hover { background: var(--raised); }
+.mentor .frame { width: 44px; padding: 4px; }
+.mentor .info { flex-basis: 0; }
+.hero-head .mentor b { font-size: 14px; color: var(--title); }
+.mentor strong { color: var(--rest); white-space: nowrap; }
+.victory .frame { width: 52px; padding: 4px; }
+.origin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.origin .dim { flex: 1 1 200px; }
+.origin select { flex: 1 1 140px; }
+.origin .main-action { flex: none; }
+
 /* A side panel: the hall is zoomed in and the map keeps only what there is room for. */
 @media (max-width: 420px) {
   .tab { padding: 8px 6px; font-size: 12px; }
