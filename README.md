@@ -60,6 +60,16 @@ The exact numbers are in [docs/GAME.md](docs/GAME.md).
 Requires Orca 1.4.320 or newer with plugins turned on (Settings → Plugins). There is no build step
 and nothing to install from npm.
 
+### From the community marketplace
+
+Once the plugin is listed, search for **Agent Tavern** in **Settings → Plugins** and check that
+the publisher is **JhonatanMedeiros**. Choose **Install** and review the [access it requests](#privacy-and-access)
+before approving. The worker runs with your user account's permissions.
+
+### From source
+
+For development or testing before the first release, use a checkout of the repository.
+
 ```sh
 git clone https://github.com/JhonatanMedeiros/agent-tavern.git
 orca plugin dev load ./agent-tavern

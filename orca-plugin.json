@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agent-tavern",
   "name": "Agent Tavern",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "description": "All your agents as adventurers in a guild tavern: live status, what they are doing, and a diary of each one.",
   "license": "MIT",
   "repository": "https://github.com/JhonatanMedeiros/agent-tavern",
@@ -95,5 +95,35 @@
       "kind": "notifications:show"
     }
   ],
-  "main": "src/worker.ts"
+  "main": "src/worker.ts",
+  "cover": {
+    "path": "docs/catalog/noble-night.png",
+    "alt": "Three heroes in a candlelit tavern beside a list of agents grouped by status."
+  },
+  "screenshots": [
+    {
+      "path": "docs/catalog/hall.png",
+      "alt": "The guild hall with one agent waiting for input, one working and one resting."
+    },
+    {
+      "path": "docs/catalog/away.png",
+      "alt": "The innkeeper’s report lists completed tasks, gold earned and agents waiting for a reply."
+    },
+    {
+      "path": "docs/catalog/clans.png",
+      "alt": "A crowded tavern with agents grouped into clans by workspace."
+    },
+    {
+      "path": "docs/catalog/map.png",
+      "alt": "An island map with a region for each workspace."
+    },
+    {
+      "path": "docs/catalog/boss.png",
+      "alt": "A hero fighting a lava giant in a mine, with gear and quest progress below."
+    },
+    {
+      "path": "docs/catalog/yard-full.png",
+      "alt": "The guild yard with five buildings and their upgrade levels."
+    }
+  ]
 }
