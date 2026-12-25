@@ -1,7 +1,8 @@
 # Game rules
 
-The rules live in `ui/model.ts`, `ui/rpg.ts`, `ui/gear.ts`, `ui/skills.ts`, `ui/works.ts`, `ui/goals.ts`,
-`ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts`, `ui/chronicle.ts` and `ui/world.ts`. If this page and the code disagree, the code is right; please fix the page.
+The rules live in `ui/model.ts`, `ui/garb.ts`, `ui/rpg.ts`, `ui/gear.ts`, `ui/skills.ts`, `ui/works.ts`,
+`ui/goals.ts`, `ui/clans.ts`, `ui/legends.ts`, `ui/mentors.ts`, `ui/chronicle.ts` and `ui/world.ts`. If this
+page and the code disagree, the code is right; please fix the page.
 
 ## Heroes
 
@@ -16,6 +17,19 @@ Classes: Mage, Smith, Ranger, Knight, Healer, Rogue.
 | Working | On a quest |
 | Waiting or blocked | Needs you |
 | Done | Resting |
+
+### Outfits
+
+A hero wears finer clothes at two levels, and each class has its own. They change only its looks.
+
+| Outfit | From level |
+| --- | --- |
+| The first | 1 |
+| With silver | 5 |
+| With gold | 10 |
+
+They change by themselves, and a new one is announced. The hero's page also lets you go back to an earlier
+one, which then stays on until you pick the finest again. Heroes who left keep what they wore.
 
 ## Tasks and time
 

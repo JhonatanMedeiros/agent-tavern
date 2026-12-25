@@ -14,8 +14,9 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
   lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
 - **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
   keep no progress of their own; they draw what the worker sends and ask it for changes.
-- **Rules** (`ui/model.ts`, `rpg.ts`, `gear.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `legends.ts`, `world.ts`):
-  pure functions with no DOM and no Orca calls, shared by worker and screens and covered by unit tests.
+- **Rules** (`ui/model.ts`, `garb.ts`, `rpg.ts`, `gear.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`,
+  `legends.ts`, `world.ts`): pure functions with no DOM and no Orca calls, shared by worker and screens and
+  covered by unit tests.
 
 ## Files
 
@@ -26,6 +27,7 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
 | `src/protocol.ts` | Types of the requests and events between worker and screens |
 | `ui/app.ts` | The page: tabs, tavern stage, list of heroes, demo |
 | `ui/{head,battle,map,camp,bag,board,sheet,victory}.ts` | The parts of each page; `bag.ts` has the gear and the shop, `sheet.ts` a hero's past and the safety copies |
+| `ui/garb.ts`, `ui/wardrobe.ts` | The outfits of a hero: rules and view |
 | `ui/works.ts`, `ui/yard.ts` | The buildings of the guild: rules and view |
 | `ui/gear.ts`, `ui/bench.ts` | Dressing everyone and the smith's better pieces: rules, and the view of the smith |
 | `ui/report.ts`, `ui/keeper.ts` | The report of an absence and the diary of the guild: rules and views |
@@ -66,6 +68,9 @@ One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it 
 a value to 256 KiB; `fit` keeps it under 220 KiB by trimming diary lines first and only then
 dropping the heroes unseen the longest.
 
+`roster.heroes` holds the name and class of each hero, and `garb` only when an outfit was picked by hand:
+the finest one follows from the XP.
+
 `roster.trails` remembers where each hero worked and when it left. A workspace counts as removed only
 when Orca's list is complete and has others of the same host.
 
@@ -94,3 +99,7 @@ Under 766 px everything is one column: the list follows the hall, and a line in 
 page. Under 421 px (the sidebar) the hall is also zoomed in.
 
 Positions in the tavern and on the map are percentages of the background picture.
+
+Every hero is drawn through `heroArt` in `ui/dom.ts`, or `garbArt` when the outfit is known. A finer outfit
+can be taller than the first, by a plume or a halo: `TALL` says by how much, so that where heroes stand
+together the body keeps its size. `tools/sprites.py` prints its values.

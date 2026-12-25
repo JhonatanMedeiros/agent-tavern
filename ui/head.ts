@@ -1,5 +1,5 @@
 /** The selected hero at a glance: what they are on, for how long, and the way to them. */
-import { el } from './dom.ts'
+import { el, heroArt, wear } from './dom.ts'
 import { framed } from './gallery.ts'
 import type { strings } from './i18n.ts'
 import { xpToGraduate } from './mentors.ts'
@@ -55,9 +55,9 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
 
   function render(hero: Hero | undefined, called: string, [quested, place]: [string, string], journal: Journal, demo: boolean, now: number, here: string | null) {
     if (!hero) return
-    const src = `../assets/${hero.heroClass}.webp`
-    if (portrait.getAttribute('src') !== src) portrait.src = src
-    const progress = level(xpOf(journal[hero.key]))
+    const total = xpOf(journal[hero.key])
+    wear(portrait, heroArt(hero, total))
+    const progress = level(total)
     const now_ = moodOf(hero.state)
     name.textContent = called
     mood.className = `mood ${now_}`
@@ -72,11 +72,11 @@ export function headView(t: ReturnType<typeof strings>, actions: HeadActions) {
     go.hidden = demo
     mentor.hidden = !hero.mentor
     if (!hero.mentor) return
-    const { key, name: master, heroClass, xp, title, percent } = hero.mentor
-    if (teacher !== key || !face.firstChild) face.replaceChildren(framed(heroClass, xp))
+    const { key, name: master, title, percent } = hero.mentor
+    if (teacher !== key || !face.firstChild) face.replaceChildren(framed(hero.mentor))
     teacher = key
     who.textContent = t.titled(master, t.titles[title])
-    left.textContent = t.toGraduate(xpToGraduate(xpOf(journal[hero.key])))
+    left.textContent = t.toGraduate(xpToGraduate(total))
     lesson.textContent = t.moreXp(percent)
   }
 

@@ -87,6 +87,11 @@ const jobs = [
   shot('900,1300', 'narrow-gear', 'tab=hero&scene=bench2&narrow=340'),
   shot('1100,1300', 'gear-all', 'tab=hero&scene=bench2-all'),
   shot('900,1300', 'narrow-gear-auto', 'tab=hero&scene=bench1-auto&narrow=340'),
+  shot('1100,1100', 'garbs', 'scene=garbs'),
+  shot('1100,1300', 'garbs-gold', 'scene=garbs&who=Mira'),
+  shot('1100,1300', 'garbs-picked', 'scene=garbs&who=Iris&garb=1'),
+  shot('900,1300', 'narrow-garbs', 'scene=garbs&who=Theo&narrow=340'),
+  shot('1100,900', 'garbs-map', 'scene=garbs&tab=map'),
   shot('1100,1500', 'legends', 'tab=legends&scene=legends'),
   shot('900,1300', 'narrow-legends', 'tab=legends&scene=legends&narrow=340'),
   shot('1100,1000', 'chronicle-note', 'scene=chronicle'),
@@ -106,7 +111,7 @@ const jobs = [
   shot('900,1300', 'narrow-pets', 'tab=shop&scene=yard-pets&narrow=340', '--virtual-time-budget=3000'),
   shot('1100,900', 'graduation', 'level=4&scene=graduation', '--virtual-time-budget=8000'),
   // Short budgets, so the banner and the steps are still there when the picture is taken.
-  ...['walk', 'victory', 'decor', 'boss', 'night', 'moved', 'farewell', 'legend', 'return', 'lesson'].map((scene) => shot('1100,900', scene, `scene=${scene}`, '--virtual-time-budget=2000'))
+  ...['walk', 'victory', 'decor', 'boss', 'night', 'moved', 'farewell', 'legend', 'return', 'lesson', 'dressed'].map((scene) => shot('1100,900', scene, `scene=${scene}`, '--virtual-time-budget=2000'))
 ]
 // A few at a time: quick, without taking over the machine.
 await Promise.all(Array.from({ length: 4 }, async () => {

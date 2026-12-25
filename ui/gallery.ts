@@ -3,7 +3,7 @@ import { arrange, el, heroArt, paint, wear } from './dom.ts'
 import { bestOf } from './goals.ts'
 import type { strings } from './i18n.ts'
 import { type Gone, fateOf, frameOf, titleOf } from './legends.ts'
-import { type HeroClass, type Journal, level } from './model.ts'
+import { type Journal, level } from './model.ts'
 import { type Guild, facesLord } from './rpg.ts'
 import { monsterArt } from './world.ts'
 
@@ -12,10 +12,10 @@ const MAX_FAME = 4
 const MAX_NAMES = 40
 
 /** A portrait in the frame its level has earned. */
-export function framed(heroClass: HeroClass, xp: number) {
-  const frame = el('span', `frame ${frameOf(xp)}`)
+export function framed(hero: Pick<Gone, 'heroClass' | 'garb' | 'xp'>) {
+  const frame = el('span', `frame ${frameOf(hero.xp)}`)
   const img = el('img')
-  img.src = heroArt(heroClass)
+  img.src = heroArt(hero, hero.xp)
   img.alt = ''
   frame.append(img)
   return frame
@@ -98,11 +98,11 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string, actio
   // Kept between drawings, or a click could fall on a button just replaced.
   const portraits = new Map<string, { button: HTMLButtonElement; teaches: HTMLElement }>()
   function portrait(hero: Gone) {
-    const id = [hero.key, hero.name, hero.heroClass, hero.xp, hero.clan].join()
+    const id = [hero.key, hero.name, hero.heroClass, hero.garb, hero.xp, hero.clan].join()
     let one = portraits.get(id)
     if (!one) {
       const button = el('button', 'portrait-of')
-      button.append(framed(hero.heroClass, hero.xp), el('b', '', hero.name), el('small', '', `${t.level} ${level(hero.xp).level}`))
+      button.append(framed(hero), el('b', '', hero.name), el('small', '', `${t.level} ${level(hero.xp).level}`))
       if (hero.clan) button.append(el('small', 'from', hero.clan))
       const teaches = el('span', 'teaches')
       button.append(teaches)
@@ -132,7 +132,7 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string, actio
       row.onclick = () => choose(hero.key)
       rows.set(hero.key, (r = { row, img, name, about, since, standing }))
     }
-    wear(r.img, heroArt(hero.heroClass))
+    wear(r.img, heroArt(hero, hero.xp))
     r.name.textContent = hero.name
     r.about.textContent = [hero.place, t.workedFor(t.lasting(hero.workedMs))].filter(Boolean).join(' · ')
     r.since.textContent = t.leftAgo(t.time(now - hero.left))
@@ -176,7 +176,7 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string, actio
     close.setAttribute('aria-label', t.closeStory)
     close.title = t.closeStory
     close.onclick = () => choose(null)
-    head.append(framed(hero.heroClass, hero.xp), about, close)
+    head.append(framed(hero), about, close)
 
     const sums = el('div', 'sums')
     for (const [value, label] of [[hero.quests, t.tasksDone(hero.quests)], [t.lasting(hero.workedMs), t.ofWork], [career?.bosses ?? 0, t.bossesBeaten(career?.bosses ?? 0)]] as const) {
@@ -194,7 +194,7 @@ export function galleryView(t: ReturnType<typeof strings>, locale: string, actio
         ...some.map((one) => {
           const row = el('div', one.graduated ? 'deed won' : 'deed away')
           const img = el('img', 'portrait')
-          img.src = heroArt(one.heroClass)
+          img.src = heroArt(one, one.xp)
           img.alt = ''
           const info = el('span', 'info')
           info.append(el('b', '', one.name))

@@ -1,4 +1,5 @@
 /** Legends teach the newcomers of their project. Pure rules. */
+import type { Garb } from './garb.ts'
 import { GRACE_MS, type Trail, fateOf, frameOf, titleOf, type TitleId } from './legends.ts'
 import { type HeroClass, type Journal, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Roster } from './roster.ts'
@@ -9,8 +10,8 @@ export const GRADUATE_LEVEL = 3
 /** Percent of XP added, by the frame of the legend. */
 export const LESSONS = { wood: 5, bronze: 10, silver: 15, gold: 20 } as const
 
-export type Mentor = { key: string; name: string; heroClass: HeroClass; xp: number; title: TitleId; percent: number }
-export type Apprentice = { key: string; name: string; heroClass: HeroClass; xp: number; place?: string; graduated?: number }
+export type Mentor = { key: string; name: string; heroClass: HeroClass; garb?: Garb; xp: number; title: TitleId; percent: number }
+export type Apprentice = { key: string; name: string; heroClass: HeroClass; garb?: Garb; xp: number; place?: string; graduated?: number }
 
 const learning = (journal: Journal, key: string) => level(xpOf(journal[key])).level < GRADUATE_LEVEL
 export const xpToGraduate = (xp: number) => (GRADUATE_LEVEL - 1) * XP_PER_LEVEL - xp

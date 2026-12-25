@@ -1,12 +1,14 @@
 /** Heroes that last: one per agent in each workspace, whichever session is playing them. Pure rules. */
 import { type Agent, type HeroClass, type Journal, CLASSES, NAMES, cast, keyOf, xpOf } from './model.ts'
+import type { Garb } from './garb.ts'
 import type { Trail } from './legends.ts'
 import type { Guild } from './rpg.ts'
 
 const MAX_SESSIONS = 300
 const MAX_ENTRIES = 30
 
-export type Look = { name: string; heroClass: HeroClass }
+/** `garb` is there only when one was picked by hand. */
+export type Look = { name: string; heroClass: HeroClass; garb?: Garb }
 export type Roster = { heroes: { [heroKey: string]: Look }; sessions: { [session: string]: string }; trails?: { [heroKey: string]: Trail } }
 export const newRoster = (): Roster => ({ heroes: {}, sessions: {} })
 

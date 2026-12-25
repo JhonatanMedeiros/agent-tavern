@@ -3,7 +3,7 @@ import { type Clan, byRank } from './clans.ts'
 import { el, walker } from './dom.ts'
 import type { strings } from './i18n.ts'
 import type { Guild } from './rpg.ts'
-import { type Hero, type Journal, moodOf } from './model.ts'
+import { type Hero, type Journal, moodOf, xpOf } from './model.ts'
 import { type RegionId, REGIONS, TAVERN, guildLevel } from './world.ts'
 
 // In a crowded guild each camp, and the tavern, shows this many heroes and the count of them all.
@@ -113,7 +113,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
         tokens.set(agent.key, token)
         root.append(button)
       }
-      token.body.dress(agent.heroClass, moodOf(agent.state) === 'help' ? 'help' : null, guild.equipped[agent.key]?.pet)
+      token.body.dress(agent, xpOf(journal[agent.key]), moodOf(agent.state) === 'help' ? 'help' : null, guild.equipped[agent.key]?.pet)
       const place = REGIONS.find((region) => region.id === id) ?? TAVERN
       const { button, body } = token
       button.title = `${names.get(agent.key)} · ${agent.workspace}`

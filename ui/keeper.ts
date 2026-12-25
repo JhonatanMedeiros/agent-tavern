@@ -56,12 +56,12 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     row.append(img, info, go)
     return { row, img, what, about, go }
   }
-  function draw(id: string, hero: Hero, kind: string, what: string, about: string, names: Names, here: string | null) {
+  function draw(id: string, hero: Hero, xp: number, kind: string, what: string, about: string, names: Names, here: string | null) {
     let r = rows.get(id)
     if (!r) rows.set(id, (r = newRow(hero.key)))
     const name = names.get(hero.key) ?? hero.name
     r.row.className = `deed ${kind}`
-    wear(r.img, heroArt(hero.heroClass, kind === 'help' ? 'help' : null))
+    wear(r.img, heroArt(hero, xp, kind === 'help' ? 'help' : null))
     r.what.replaceChildren(el('b', '', name), ` ${what}`)
     r.about.textContent = about
     const way = wayTo(t, hero, here, kind === 'help')
@@ -87,7 +87,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
       if (!row) {
         row = el('div', kind === 'legend' ? 'deed lord' : 'deed away')
         const img = el('img', 'portrait')
-        img.src = heroArt(hero.heroClass)
+        img.src = heroArt(hero, hero.xp)
         img.alt = ''
         const info = el('span', 'info')
         const [title, note] = tripWords(t, kind, hero)
@@ -100,7 +100,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
     const legends = farewells.filter((_, i) => report.trips[i]!.kind === 'legend')
     const told = [
       ...report.calls.map((hero) => () =>
-        draw(`help:${hero.key}`, hero, 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names, here)),
+        draw(`help:${hero.key}`, hero, xpOf(journal[hero.key]), 'help', t.callsFor(t.time(now - hero.stateStartedAt)), hero.task?.title ?? hero.title ?? hero.workspace, names, here)),
       ...report.built.map((one) => () => {
         const id = `work:${one.id}:${one.level}`
         let row = finished.get(id)
@@ -118,7 +118,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
       }),
       ...legends,
       ...report.returns.map((hero) => () =>
-        draw(`back:${hero.key}`, hero, 'won', t.cameBack, t.after(t.time(hero.back!.at - hero.back!.left), level(xpOf(journal[hero.key])).level), names, here)),
+        draw(`back:${hero.key}`, hero, xpOf(journal[hero.key]), 'won', t.cameBack, t.after(t.time(hero.back!.at - hero.back!.left), level(xpOf(journal[hero.key])).level), names, here)),
       ...report.winners.map(({ hero, loots }) => () => {
         const last = loots.at(-1)!
         const lord = loots.some((loot) => loot.boss)
@@ -126,7 +126,7 @@ export function reportView(t: Texts, actions: { go(key: string): void; close(): 
         const worked = loots.reduce((all, loot) => all + (loot.workedMs ?? 0), 0)
         const items = loots.flatMap((loot) => (loot.item ? [t.items[loot.item]] : []))
         const about = [entryOf(journal, last)?.quest ?? hero.workspace, worked >= 60_000 && t.time(worked), items.length && t.found(items.join(', '))]
-        return draw(`won:${hero.key}`, hero, lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names, here)
+        return draw(`won:${hero.key}`, hero, xpOf(journal[hero.key]), lord ? 'lord' : 'won', what, about.filter(Boolean).join(' · '), names, here)
       }),
       // Last, and the first left out: the hall of legends has them all.
       ...farewells.filter((_, i) => report.trips[i]!.kind !== 'legend')
@@ -158,13 +158,13 @@ export function diaryView(t: Texts, locale: string, changed: () => void) {
   root.append(el('h3', '', t.guildDiary), chips, lines)
 
   const when = (at: number, now: number) => (now - at < HOUR_MS ? t.when.recent : dayOf(at) === dayOf(now) ? t.when.today : t.when.before)
-  function newLine({ hero, entry, loot, gold, quick }: Line, names: Names, now: number) {
+  function newLine({ hero, entry, loot, gold, quick }: Line, src: string, names: Names, now: number) {
     const row = el('p', quick ? 'line quick' : 'line')
     const date = new Date(entry.at)
     const clock = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     const day = dayOf(entry.at) === dayOf(now) ? '' : `${date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} `
     const img = el('img')
-    img.src = heroArt(hero.heroClass)
+    img.src = src
     img.alt = ''
     const text = el('span', 'quest')
     const did = quick ? t.quick(quick) : loot ? t.beatIt(t.theFoe(loot.region, loot.monster, loot.boss || loot.raid)) : t.did[entry.mood]
@@ -187,15 +187,16 @@ export function diaryView(t: Texts, locale: string, changed: () => void) {
       button.setAttribute('aria-pressed', String(name === filter))
     }
     const found = linesOf(known, filter, selected, MAX_LINES)
+    const face = ({ hero }: Line) => heroArt(hero, xpOf(known.journal[hero.key]))
     // The same lines again are left alone.
-    const look = JSON.stringify(found.map((line) => [line.hero.key, names.get(line.hero.key), line.hero.heroClass, line.entry.id, line.gold, line.quick, when(line.entry.at, now)]))
+    const look = JSON.stringify(found.map((line) => [line.hero.key, names.get(line.hero.key), face(line), line.entry.id, line.gold, line.quick, when(line.entry.at, now)]))
     if (look === drawn) return
     drawn = look
     let group = ''
     lines.replaceChildren(
       ...found.flatMap((line) => {
         const title = when(line.entry.at, now)
-        const row = newLine(line, names, now)
+        const row = newLine(line, face(line), names, now)
         if (title === group) return [row]
         group = title
         return [el('p', 'dim hour', title), row]

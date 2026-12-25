@@ -144,46 +144,94 @@ def grid(sheet, names, size, columns=3, rows=2):
         figure.save(target / f'{name}.webp', quality=90)
 
 
-def frames(sheet):
-    """Four walking poses. Their boxes can overlap, so they are told apart by shape, not by column."""
-    image = keyed(sheet)
-    bodies = separate(image, 4)
+def green(sheet):
+    """Like `keyed`, for art with purple of its own, which is drawn on green."""
+    image = Image.open(source / sheet).convert('RGBA')
     pixels = image.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            r, g, b, _ = pixels[x, y]
+            tinge = g - max(r, b)
+            if tinge > 70:
+                pixels[x, y] = (0, 0, 0, 0)
+            elif tinge > 18:
+                pixels[x, y] = (r, max(r, b), b, 110 if tinge > 40 else 200)
+    return image
+
+
+def garbed(kind, hero, columns):
+    """The figures of a sheet of finer outfits, by outfit: the second in the upper row, the third in the lower."""
+    # The green of the ranger is in its clothes.
+    image = (keyed if hero == 'ranger' else green)(f'{kind}_garbs_{hero}.png')
+    shapes = sorted(blobs(image.getchannel('A')), key=len, reverse=True)
+    middle = lambda shape: (sum(x for x, _ in shape) / len(shape), sum(y for _, y in shape) / len(shape))
+    bodies = sorted(((*middle(shape), shape) for shape in shapes[:columns * 2]), key=lambda body: body[1])
+    for loose in shapes[columns * 2:]:
+        if len(loose) > 40:
+            x, y = middle(loose)
+            min(bodies, key=lambda body: (body[0] - x) ** 2 + (body[1] - y) ** 2)[2].extend(loose)
+    rows = {2: bodies[:columns], 3: bodies[columns:]}
+    return image, {garb: [shape for _, _, shape in sorted(row, key=lambda body: body[0])] for garb, row in rows.items()}
+
+
+def garbs(hero):
+    """The two finer outfits of a class, standing, and how tall each is beside the first, which leads the sheet."""
+    sheet = (keyed if hero == 'ranger' else green)(f'garbs_{hero}.png')
+    first, *finer = [lifted(sheet, body) for body in separate(sheet, 3)]
+    height = Image.open(target / f'{hero}.webp').height
+    tall = {1: 1}
+    for garb, figure in enumerate(finer, 2):
+        tall[garb] = round(figure.height / first.height, 2)
+        size = round(height * tall[garb])
+        figure.resize((round(figure.width * size / figure.height), size), Image.LANCZOS).save(target / f'{hero}-{garb}.webp', quality=90)
+    return tall
+
+
+def frames(image, bodies):
+    """Walking poses. Their boxes can overlap, so they are told apart by shape, not by column."""
     result = []
     for body in bodies:
         left, top = min(x for x, _ in body), min(y for _, y in body)
-        frame = Image.new('RGBA', (max(x for x, _ in body) - left + 1, max(y for _, y in body) - top + 1))
-        out = frame.load()
-        for x, y in body:
-            out[x - left, y - top] = pixels[x, y]
+        frame = lifted(image, body)
         # The head holds still while legs and cloth move, so it is what lines the poses up.
         head = [x - left for x, y in body if y - top < frame.height * 0.35]
         result.append((frame, sum(head) / len(head)))
     return result
 
 
-def walks(classes, height=300):
+def walks(classes, tall, height=300):
     strips = {}
     for hero in classes:
-        poses = frames(f'walk_{hero}.png')
+        sheet = keyed(f'walk_{hero}.png')
+        poses = frames(sheet, separate(sheet, 4))
         if hero == 'smith':
             poses[2] = poses[0]  # the third pose lost its hammer
-        scale = height / max(frame.height for frame, _ in poses)
-        strips[hero] = [(f.resize((round(f.width * scale), round(f.height * scale)), Image.LANCZOS), x * scale) for f, x in poses]
-    # One cell shape for every class, so a single CSS rule fits them all.
-    half = max(max(x, f.width - x) for poses in strips.values() for f, x in poses)
-    width = round(half * 2) + 2
-    for hero, poses in strips.items():
-        strip = Image.new('RGBA', (width * 4, height))
+        strips[hero, 1] = poses
+        if (source / f'walk_garbs_{hero}.png').exists():
+            sheet, rows = garbed('walk', hero, 4)
+            for garb, bodies in rows.items():
+                strips[hero, garb] = frames(sheet, bodies)
+    for (hero, garb), poses in strips.items():
+        scale = height * tall[hero][garb] / max(frame.height for frame, _ in poses)
+        strips[hero, garb] = [(f.resize((round(f.width * scale), round(f.height * scale)), Image.LANCZOS), x * scale) for f, x in poses]
+    # One cell shape for every class and outfit, so a single CSS rule fits them all.
+    half = max(max(x, f.width - x) / tall[hero][garb] for (hero, garb), poses in strips.items() for f, x in poses)
+    cell = round(half * 2) + 2
+    for (hero, garb), poses in strips.items():
+        width, high = round(cell * tall[hero][garb]), round(height * tall[hero][garb])
+        strip = Image.new('RGBA', (width * 4, high))
         for i, (frame, head) in enumerate(poses):
-            strip.paste(frame, (i * width + round(width / 2 - head), height - frame.height))
-        strip.save(target / f'walk-{hero}.webp', quality=88)
-    print(f'walk cell: {width} / {height}')
+            strip.paste(frame, (i * width + round(width / 2 - head), high - frame.height))
+        strip.save(target / f'walk-{hero}{f"-{garb}" if garb > 1 else ""}.webp', quality=88)
+    print(f'walk cell, for .legs in ui/style.css: {cell} / {height}')
 
 
 classes = ['mage', 'smith', 'ranger', 'knight', 'healer', 'rogue']
+# How much taller each outfit is than the first of its class.
+tall = {hero: garbs(hero) if (source / f'garbs_{hero}.png').exists() else {1: 1, 2: 1, 3: 1} for hero in classes}
+print('TALL in ui/dom.ts:', *(f'{hero}: {{ {", ".join(f"{garb}: {size}" for garb, size in sizes.items())} }}' for hero, sizes in tall.items()), sep='\n  ')
 if all((source / f'walk_{hero}.png').exists() for hero in classes):
-    walks(classes)
+    walks(classes, tall)
 if (source / 'monsters2.png').exists():
     cut('monsters2.png', ['monster-slime', 'monster-goblin', 'monster-golem', 'monster-dragon'])
 if (source / 'items.png').exists():
@@ -213,20 +261,24 @@ if (source / 'decor.png').exists():
     grid('decor.png', [f'decor-{name}' for name in 'rug plant trophy suit aquarium dog'.split()], 260)
 
 
-def poses(hero, height=300):
+def poses(hero, figures, garb=1, height=300):
     """Three poses in a row. They share one scale and one floor, so a hero does not grow by sitting down."""
-    sheet = keyed(f'poses_{hero}.png')
-    figures = [lifted(sheet, body) for body in separate(sheet, 3)]
     tallest = max(figure.height for figure in figures)
+    height = round(height * tall[hero][garb])
     for name, figure in zip(('help', 'sleep', 'attack'), figures):
         cell = Image.new('RGBA', (figure.width, tallest))
         cell.paste(figure, (0, tallest - figure.height))
-        cell.resize((round(cell.width * height / tallest), height), Image.LANCZOS).save(target / f'pose-{hero}-{name}.webp', quality=88)
+        cell.resize((round(cell.width * height / tallest), height), Image.LANCZOS).save(target / f'pose-{hero}-{name}{f"-{garb}" if garb > 1 else ""}.webp', quality=88)
 
 
 for hero in classes:
     if (source / f'poses_{hero}.png').exists():
-        poses(hero)
+        sheet = keyed(f'poses_{hero}.png')
+        poses(hero, [lifted(sheet, body) for body in separate(sheet, 3)])
+    if (source / f'poses_garbs_{hero}.png').exists():
+        sheet, rows = garbed('poses', hero, 3)
+        for garb, bodies in rows.items():
+            poses(hero, [lifted(sheet, body) for body in bodies], garb)
 if (source / 'bosses.png').exists():
     grid('bosses.png', [f'boss-{region}' for region in ('forest', 'mine', 'tower', 'ruins', 'swamp')], 360)
 if (source / 'pets.png').exists():

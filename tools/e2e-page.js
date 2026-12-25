@@ -134,6 +134,26 @@ async function run() {
       }
     }
   }
+  // One victory away from the last outfit.
+  if (query.get('scene') === 'dressed') {
+    stored.save = {
+      journal: { 'a|claude|0': { entries: [], quests: 60, seen: now, xp: 890, open: null } }, guild: { gold: 1480, owned: {}, equipped: {}, log: [] },
+      roster: { heroes: { 'a|claude|0': { name: 'Iris', heroClass: 'mage' } }, sessions: {} }
+    }
+  }
+  // Every class in its two finer outfits.
+  if (query.get('scene') === 'garbs') {
+    for (const id of Object.keys(world)) delete world[id]
+    stored.save = { journal: {}, guild: { gold: 1480, owned: {}, equipped: {}, log: [] }, roster: { heroes: {}, sessions: {} } }
+    const team = [['Iris', 'mage'], ['Borin', 'smith'], ['Freya', 'ranger'], ['Edric', 'knight'], ['Mira', 'healer'], ['Zora', 'rogue'], ['Theo', 'mage'], ['Bryn', 'smith'], ['Odin', 'ranger'], ['Hilda', 'knight'], ['Juno', 'healer'], ['Kael', 'rogue']]
+    team.forEach(([name, heroClass], i) => {
+      const id = `garb-${i}`
+      const state = ['working', 'working', 'working', 'done', 'done', 'waiting'][(i + Math.floor(i / 6)) % 6]
+      world[id] = [{ ...agent(`g${i}`, 'claude', state, `garb-term${i}`), title: 'Checkout page' }]
+      stored.save.journal[`${id}|claude|0`] = { entries: [], quests: 60, seen: now, xp: i < 6 ? 950 : 450, open: null }
+      stored.save.roster.heroes[`${id}|claude|0`] = { name, heroClass }
+    })
+  }
   // A week that ended, before one just like it but quieter.
   if (query.get('scene') === 'chronicle') {
     const DAY = 86_400_000
@@ -261,11 +281,21 @@ async function run() {
       await tab('hero')
     }
     if (query.get('scene') === 'camp') await click($('.clan'))
+    if (query.get('scene') === 'garbs' && query.has('who')) {
+      await click($$('.card').find((node) => node.textContent.includes(query.get('who'))).querySelector('.pick'))
+      await tab('hero')
+      if (query.has('garb')) await click($$('.garb')[Number(query.get('garb')) - 1])
+    }
     // Two moments too short to catch by chance.
     if (query.get('scene') === 'walk') $$('.sprite').forEach((sprite) => sprite.classList.add('walk'))
     if (query.get('scene') === 'moved') {
       const next = await handlers['tavern.state']({})
       for (const hero of Object.values(next.journal)) hero.xp = 700
+      listeners['tavern.changed'](structuredClone(next))
+    }
+    if (query.get('scene') === 'dressed') {
+      const next = await handlers['tavern.state']({})
+      next.journal['a|claude|0'].xp = 905
       listeners['tavern.changed'](structuredClone(next))
     }
     if (['farewell', 'legend', 'return'].includes(query.get('scene'))) {
@@ -346,7 +376,7 @@ async function run() {
 
     const strips = $$('.sprite .legs img')
     for (let i = 0; i < 100 && !strips.every((img) => img.complete); i++) await wait()
-    check('loads a walking strip per hero', strips.every((img) => img.naturalWidth === img.naturalHeight * 4 * 249 / 300))
+    check('loads a walking strip per hero', strips.every((img) => img.naturalWidth === img.naturalHeight * 4 * 278 / 300))
     await pick('claude')
     listeners['agent.tool.after']({ terminalId: 't1', tool: 'Bash' })
     await wait()
@@ -510,6 +540,21 @@ async function run() {
     check('the demo heroes have a diary', $('.diary').textContent.includes('set out'))
     await tab('hero')
     check('the demo heroes fight', !$('.fighter.foe').hidden)
+    const garb = (n) => $$('.garb')[n - 1]
+    const wardrobe = () => $('.garbs').parentElement.textContent
+    const wears = (n) => garb(n).classList.contains('on') && $$('.garb.on').length === 1 && $('.card.selected .portrait').getAttribute('src').endsWith(`mage${n > 1 ? `-${n}` : ''}.webp`)
+    check('an outfit still to come is only a shadow', garb(1).classList.contains('on') && garb(2).disabled && garb(3).disabled && garb(3).textContent.includes('🔒 level 10'))
+    await pick('antigravity')
+    check('finer clothes come with the level', wears(2) && garb(3).disabled && wardrobe().includes('change by themselves'))
+    await Promise.all($$('.garb img').map((img) => img.decode()))
+    const bodies = $$('.garb img').map((img) => img.getBoundingClientRect().height / img.naturalHeight)
+    check('and the body keeps its size under them', Math.max(...bodies) - Math.min(...bodies) < .003)
+    await click(garb(3))
+    await click(garb(1))
+    check('an earlier outfit can be put on again', wears(1) && wardrobe().includes('your choice'))
+    await click(garb(2))
+    check('and left for the finest', wears(2) && wardrobe().includes('change by themselves'))
+    await pick('claude')
     await tab('hall')
     await click($('[data-place=yard]'))
     await click($$('.plot')[0])

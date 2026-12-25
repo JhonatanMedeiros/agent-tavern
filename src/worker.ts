@@ -20,7 +20,8 @@ import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
 import { type Sight, fateOf, follow, goneOf } from '../ui/legends.ts'
 import { apprentice, graduate, mentorOf, settleIn } from '../ui/mentors.ts'
 import { guildLevel } from '../ui/world.ts'
-import { type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
+import { putOn } from '../ui/garb.ts'
+import { type Look, type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { arrive, reportOf } from '../ui/report.ts'
 import { isForged, outfit, smith, wearersOf } from '../ui/gear.ts'
 import { BACKUP_SLOTS, openStore } from './store.ts'
@@ -307,14 +308,28 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
   const present = () => state.heroes.map((hero) => hero.key)
 
+  /** Changes how a hero looks, in its record and on the screens. */
+  function restyle(key: string, look: Look) {
+    const { roster } = store.data
+    store.data = { ...store.data, roster: { ...roster, heroes: { ...roster.heroes, [key]: look } } }
+    // An outfit no longer picked by hand has to go from both.
+    const restyled = ({ garb: _, ...hero }: Hero): Hero => ({ ...hero, ...look })
+    state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? restyled(hero) : hero)) }
+  }
+
   orca.panels.handle('tavern.hero', async ({ key, name, heroClass }) => {
     const clean = typeof name === 'string' ? cleanName(name) : ''
     if (!clean || !CLASSES.includes(heroClass) || !present().includes(key)) return { done: false }
-    const look = { name: clean, heroClass }
-    const { roster, guild } = store.data
-    store.data = { ...store.data, roster: { ...roster, heroes: { ...roster.heroes, [key]: look } } }
-    state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? { ...hero, ...look } : hero)) }
-    return change(reclass(guild, key, heroClass))
+    restyle(key, { ...store.data.roster.heroes[key], name: clean, heroClass })
+    return change(reclass(store.data.guild, key, heroClass))
+  })
+
+  orca.panels.handle('tavern.garb', async ({ key, garb }) => {
+    const look = present().includes(key) ? store.data.roster.heroes[key] : undefined
+    const dressed = look && putOn(look, garb, xpOf(store.data.journal[key]))
+    if (!dressed) return { done: false }
+    restyle(key, dressed)
+    return change(store.data.guild)
   })
 
   orca.panels.handle('tavern.project', async ({ key, project }) => {

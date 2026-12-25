@@ -1,6 +1,6 @@
 /** The weekly chronicle on paper, the shelf of earlier ones, and the note that a new one is out. */
 import { type Edition, comparable, leadOf } from './chronicle.ts'
-import { arrange, el, heroArt } from './dom.ts'
+import { arrange, el, garbArt, heroArt } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Guild, facesLord } from './rpg.ts'
 import { monsterArt } from './world.ts'
@@ -73,7 +73,7 @@ export function pressView(t: Texts, locale: string) {
     const lead = leadOf(edition)
     if (lead === 'legend') {
       const legend = edition.legends[0]!
-      return { title: t.becameLegend(legend.name), words: t.legendStory(t.tasks(legend.quests), legend.clan), src: heroArt(legend.heroClass) }
+      return { title: t.becameLegend(legend.name), words: t.legendStory(t.tasks(legend.quests), legend.clan), src: heroArt(legend, legend.xp) }
     }
     if (lead === 'boss') return { title: t.beat(best!.name, foe(best!)), words: t.bossStory(t.lasting(best!.workedMs ?? 0), best!.quest), src: art(best!) }
     if (lead === 'work') {
@@ -82,12 +82,12 @@ export function pressView(t: Texts, locale: string) {
     }
     if (lead === 'graduate') {
       const one = edition.graduates[0]!
-      return { title: t.graduated(one.name), words: one.mentor ? t.taughtAll(one.mentor) : '', src: heroArt(one.heroClass) }
+      return { title: t.graduated(one.name), words: one.mentor ? t.taughtAll(one.mentor) : '', src: garbArt(one.heroClass) }
     }
     const top = days.indexOf(Math.max(...days))
     const day = new Date(edition.start)
     day.setDate(day.getDate() + top)
-    return { title: t.bigDay(weekday(day.getTime()), days[top]!), words: '', src: hero ? heroArt(hero.heroClass) : '../assets/icon-scroll.webp' }
+    return { title: t.bigDay(weekday(day.getTime()), days[top]!), words: '', src: hero ? garbArt(hero.heroClass, hero.garb) : '../assets/icon-scroll.webp' }
   }
 
   function write(edition: Edition, before: Edition | undefined) {
@@ -118,7 +118,7 @@ export function pressView(t: Texts, locale: string) {
     const parts: HTMLElement[] = [el('h2', '', t.chronicle), issue, lead, totals]
     const { hero, best } = edition
     if (hero) {
-      const box = line(heroArt(hero.heroClass), hero.name, [t.victories(hero.wins), t.lasting(hero.workedMs), hero.levels && t.levelsUp(hero.levels)].filter(Boolean).join(' · '))
+      const box = line(garbArt(hero.heroClass, hero.garb), hero.name, [t.victories(hero.wins), t.lasting(hero.workedMs), hero.levels && t.levelsUp(hero.levels)].filter(Boolean).join(' · '))
       box.className = 'star'
       box.querySelector('.info')!.prepend(el('small', '', `👑 ${t.heroOfWeek}`))
       parts.push(box)
@@ -127,8 +127,8 @@ export function pressView(t: Texts, locale: string) {
       parts.push(el('h4', '', t.greatest), line(art(best), t.beat(best.name, foe(best)), [best.quest, t.lasting(best.workedMs ?? 0)].filter(Boolean).join(' · ')))
     }
     const happened = [
-      ...edition.legends.map((one) => ({ at: one.at, row: () => line(heroArt(one.heroClass), t.becameLegend(one.name), [one.clan, weekday(one.at)].filter(Boolean).join(' · ')) })),
-      ...edition.graduates.map((one) => ({ at: one.at, row: () => line(heroArt(one.heroClass), t.graduated(one.name), [one.mentor && t.apprenticeOf(one.mentor), weekday(one.at)].filter(Boolean).join(' · ')) })),
+      ...edition.legends.map((one) => ({ at: one.at, row: () => line(heroArt(one, one.xp), t.becameLegend(one.name), [one.clan, weekday(one.at)].filter(Boolean).join(' · ')) })),
+      ...edition.graduates.map((one) => ({ at: one.at, row: () => line(garbArt(one.heroClass), t.graduated(one.name), [one.mentor && t.apprenticeOf(one.mentor), weekday(one.at)].filter(Boolean).join(' · ')) })),
       ...edition.works.map((one) => ({ at: one.at, row: () => line(yardArt(one.id, one.level), t.ready(t.works[one.id][0], one.level), `${t.effect[one.id](effectAt(one.id, one.level))} · ${weekday(one.at)}`) }))
     ]
     const rows = happened.sort((a, b) => a.at - b.at).map((one) => one.row())

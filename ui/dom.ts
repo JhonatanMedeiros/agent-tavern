@@ -1,3 +1,6 @@
+import { type Garb, garbOf } from './garb.ts'
+import type { HeroClass } from './model.ts'
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
   node.className = className
@@ -56,12 +59,37 @@ export function twice(button: HTMLButtonElement, label: string, question: string
 }
 
 export type Pose = 'help' | 'sleep' | 'attack'
-export const heroArt = (heroClass: string, pose: Pose | null = null) =>
-  pose ? `../assets/pose-${heroClass}-${pose}.webp` : `../assets/${heroClass}.webp`
+type Dressed = { heroClass: HeroClass; garb?: Garb }
+
+/** A class in one of its outfits. The drawings of the first have no number. */
+export const garbArt = (heroClass: HeroClass, garb: Garb = 1, pose: Pose | 'walk' | null = null) =>
+  `../assets/${pose === 'walk' ? `walk-${heroClass}` : pose ? `pose-${heroClass}-${pose}` : heroClass}${garb > 1 ? `-${garb}` : ''}.webp`
+/** A hero in what it wears with this much XP. */
+export const heroArt = (hero: Dressed, xp: number, pose: Pose | null = null) => garbArt(hero.heroClass, garbOf(hero, xp), pose)
+
+/**
+ * How much taller each outfit is than the first of its class. Heroes who stand together are drawn that much
+ * larger, or a plume would make the body under it smaller. Comes from tools/sprites.py.
+ */
+export const TALL: Record<HeroClass, Record<Garb, number>> = {
+  mage: { 1: 1, 2: 1.02, 3: 1.06 },
+  smith: { 1: 1, 2: 1, 3: 1.01 },
+  ranger: { 1: 1, 2: 1, 3: 1.14 },
+  knight: { 1: 1, 2: 1.15, 3: 1.11 },
+  healer: { 1: 1, 2: 1, 3: 1.13 },
+  rogue: { 1: 1, 2: 1, 3: 1 }
+}
+const stretch = (node: HTMLElement, hero: Dressed, xp: number) => node.style.setProperty('--tall', String(TALL[hero.heroClass][garbOf(hero, xp)]))
 
 /** Changes a picture only when it is another one: setting the same again makes it load again. */
 export function wear(img: HTMLImageElement, src: string) {
   if (img.getAttribute('src') !== src) img.src = src
+}
+
+/** Draws a hero who stands among others. `around` is what else has to know its height. */
+export function pose(img: HTMLImageElement, hero: Dressed, xp: number, stance: Pose, around: HTMLElement = img) {
+  wear(img, heroArt(hero, xp, stance))
+  stretch(around, hero, xp)
 }
 
 /** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
@@ -88,9 +116,10 @@ export function walker(host: HTMLElement) {
   host.append(still, legs, pet)
   let timer: number | undefined
   return {
-    dress(heroClass: string, pose: Pose | null = null, companion?: string) {
-      wear(still, heroArt(heroClass, pose))
-      wear(strip, `../assets/walk-${heroClass}.webp`)
+    dress(hero: Dressed, xp: number, pose: Pose | null = null, companion?: string) {
+      wear(still, heroArt(hero, xp, pose))
+      wear(strip, garbArt(hero.heroClass, garbOf(hero, xp), 'walk'))
+      stretch(host, hero, xp)
       pet.hidden = !companion
       if (companion) wear(pet, `../assets/item-${companion}.webp`)
     },

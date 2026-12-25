@@ -38,7 +38,8 @@ _Screenshots come from the automated test, with simulated agents._
   level and gear.
 - While an agent works its hero fights a monster. Finishing the task wins XP and gold by the time
   worked, and sometimes an item.
-- Six classes with skills unlocked by level, gear, relics, potions, pets and tavern decorations.
+- Six classes with skills and finer outfits unlocked by level, gear, relics, potions, pets and tavern
+  decorations.
 - Gear pays in gold and XP. One button dresses the whole guild, and a smith turns three equal pieces into
   a better one.
 - A hall that grows with the guild and turns to night in the evening.

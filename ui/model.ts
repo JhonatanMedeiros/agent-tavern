@@ -1,5 +1,6 @@
 /** Pure game rules: no DOM and no Orca calls, so `node --test` covers them. */
 import type { Backup } from '../src/store.ts'
+import type { Garb } from './garb.ts'
 import type { Gone } from './legends.ts'
 import type { Mentor } from './mentors.ts'
 import type { Visit } from './report.ts'
@@ -215,6 +216,8 @@ export type Hero = Agent & {
   session: string
   name: string
   heroClass: HeroClass
+  /** Clothes picked by hand, in place of the finest it has earned. */
+  garb?: Garb
   workspaceId: string
   workspace: string
   /** Its project, shared by every workspace of the same one. */

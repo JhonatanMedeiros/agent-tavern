@@ -1,6 +1,7 @@
 /** The moment a task is won: the monster falls, the gold rises, and a level or skill is announced. */
 import { effect, gainWords, icon } from './bag.ts'
-import { el, heroArt, paint } from './dom.ts'
+import { el, garbArt, heroArt, paint } from './dom.ts'
+import { type Garb, finest, garbOf } from './garb.ts'
 import { type ForgedId, FORGED_IDS } from './gear.ts'
 import { ACHIEVEMENTS, MISSIONS, missionGold } from './goals.ts'
 import type { strings } from './i18n.ts'
@@ -22,10 +23,12 @@ export type Prize = { kind: 'mission' | 'achievement'; id: string; gold: number 
 export type Move = { kind: 'hall'; hall: Hall }
 export type Raised = Built & { kind: 'work' }
 export type Forging = { kind: 'forged'; id: ForgedId }
-export type Return = { kind: 'back'; hero: Hero; away: number; level: number }
+export type Return = { kind: 'back'; hero: Hero; away: number; xp: number }
+/** `was` is what the hero had on, and `kept` says that it goes on wearing it. */
+export type Dress = { kind: 'garb'; hero: Hero; was: Garb; now: Garb; level: number; kept: boolean }
 export type Lesson = { kind: 'lesson'; hero: Hero; mentor: Mentor; arrived: boolean }
 export type Graduation = { kind: 'graduation'; hero: Hero; mentor: Mentor }
-export type News = Win | Prize | Move | Raised | Forging | Trip | Return | Lesson | Graduation
+export type News = Win | Prize | Move | Raised | Forging | Trip | Return | Lesson | Graduation | Dress
 
 /** Apprentices who met their mentor, or have nothing left to learn, since the last state. */
 export const newLessons = (before: Hero[], after: { heroes: Hero[]; journal: Journal }): (Lesson | Graduation)[] =>
@@ -41,7 +44,17 @@ export const newReturns = (before: Hero[], after: { heroes: Hero[]; journal: Jou
   after.heroes.flatMap((hero) => {
     const { back } = hero
     if (!back || before.some((other) => other.key === hero.key && other.back?.at === back.at)) return []
-    return [{ kind: 'back', hero, away: back.at - back.left, level: level(xpOf(after.journal[hero.key])).level }]
+    return [{ kind: 'back', hero, away: back.at - back.left, xp: xpOf(after.journal[hero.key]) }]
+  })
+
+/** Outfits earned since the last state. A hero whose past was not known has earned nothing just now. */
+export const newGarbs = (before: Journal, after: { heroes: Hero[]; journal: Journal }): Dress[] =>
+  after.heroes.flatMap((hero) => {
+    const past = before[hero.key]
+    const xp = xpOf(after.journal[hero.key])
+    const now = finest(xp)
+    if (!past || now <= finest(xpOf(past))) return []
+    return [{ kind: 'garb', hero, was: garbOf(hero, xpOf(past)), now, level: level(xp).level, kept: garbOf(hero, xp) !== now }]
   })
 
 /** What is said of a farewell: who, and where that leaves them. */
@@ -149,10 +162,29 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       setTimeout(next, SHOW_MS)
       return
     }
+    if ('kind' in win && win.kind === 'garb') {
+      const { hero, was, now } = win
+      const change = el('span', 'dressed')
+      change.append(
+        ...[was, now].map((garb) => {
+          const img = el('img')
+          img.src = garbArt(hero.heroClass, garb)
+          img.alt = ''
+          return img
+        })
+      )
+      const text = el('span', 'spoils')
+      text.append(el('b', 'levelup', t.reached(hero.name, win.level)), el('span', '', t.newGarb(t.garbNames[hero.heroClass][now - 1]!)))
+      if (win.kept) text.append(el('small', 'dim', t.garbKept))
+      root.replaceChildren(change, text)
+      announce(win)
+      setTimeout(next, SHOW_MS * 1.5)
+      return
+    }
     if ('kind' in win && 'mentor' in win) {
       const { hero, mentor } = win
       const picture = el('img', 'medal')
-      picture.src = heroArt(hero.heroClass)
+      picture.src = garbArt(hero.heroClass)
       picture.alt = ''
       const text = el('span', 'spoils')
       if (win.kind === 'lesson') {
@@ -161,7 +193,7 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
           el('span', '', t.willTeach(t.titled(mentor.name, t.titles[mentor.title]))),
           el('small', 'dim', t.lesson(mentor.percent, GRADUATE_LEVEL))
         )
-        root.replaceChildren(picture, framed(mentor.heroClass, mentor.xp), text)
+        root.replaceChildren(picture, framed(mentor), text)
       } else {
         text.append(el('b', 'levelup', t.graduated(hero.name)), el('span', '', t.taughtAll(mentor.name)), el('small', 'dim', t.onItsOwn(GRADUATE_LEVEL)))
         root.replaceChildren(picture, text)
@@ -171,9 +203,9 @@ export function victoryView(t: ReturnType<typeof strings>, announce: (news: News
       return
     }
     if ('kind' in win && 'hero' in win) {
-      const [title, note] = win.kind === 'back' ? [t.returned(win.hero.name), t.after(t.time(win.away), win.level)] : tripWords(t, win.kind, win.hero)
+      const [title, note] = win.kind === 'back' ? [t.returned(win.hero.name), t.after(t.time(win.away), level(win.xp).level)] : tripWords(t, win.kind, win.hero)
       const picture = el('img', 'medal')
-      picture.src = heroArt(win.hero.heroClass)
+      picture.src = heroArt(win.hero, win.kind === 'back' ? win.xp : win.hero.xp)
       picture.alt = ''
       const text = el('span', 'spoils')
       text.append(el('b', win.kind === 'back' ? 'levelup' : '', title), el('span', '', note))

@@ -1,4 +1,5 @@
 import type { HeroClass, TavernState } from '../ui/model.ts'
+import type { Garb } from '../ui/garb.ts'
 import type { ForgedId } from '../ui/gear.ts'
 import type { DecorId, ItemId, Slot } from '../ui/rpg.ts'
 import type { WorkId } from '../ui/works.ts'
@@ -9,6 +10,8 @@ declare module 'orca' {
     'tavern.state': { input: Record<string, never>; output: TavernState }
     'tavern.focus': { input: { key: string }; output: { focused: boolean } }
     'tavern.hero': { input: { key: string; name: string; heroClass: HeroClass }; output: { done: boolean } }
+    /** Puts on an outfit the hero has earned. */
+    'tavern.garb': { input: { key: string; garb: Garb }; output: { done: boolean } }
     'tavern.reset': { input: Record<string, never>; output: { done: boolean } }
     'tavern.restore': { input: { slot: BackupSlot }; output: { done: boolean } }
     /** Someone is at a screen; `close` puts the report of their absence away. */

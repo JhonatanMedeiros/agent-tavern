@@ -1,4 +1,5 @@
 /** The weekly chronicle: victories are added up as they come, the rest is read from its dates when the week ends. Pure rules. */
+import { type Garb, garbOf } from './garb.ts'
 import { greater } from './goals.ts'
 import { fateOf } from './legends.ts'
 import { type HeroClass, type Journal, XP_PER_QUEST, effort, xpOf } from './model.ts'
@@ -17,11 +18,12 @@ type Totals = { start: number; from?: number; wins: number; workedMs: number; go
  */
 export type Week = Totals & { told: number; heroes: { [heroKey: string]: Doer } }
 
-type Face = { name: string; heroClass: HeroClass; at: number }
+type Face = { name: string; heroClass: HeroClass; garb?: Garb; at: number }
 type Crowd = { count: number; names: string[] }
 export type Edition = Totals & {
   n: number
-  hero?: Doer & { key: string }
+  /** In the clothes it had on when the week ended. */
+  hero?: Doer & { key: string; garb?: Garb }
   legends: (Face & { clan?: string; quests: number; xp: number })[]
   graduates: (Face & { mentor?: string })[]
   works: { id: WorkId; level: number; at: number }[]
@@ -106,10 +108,11 @@ function print(week: Week, n: number, guild: Guild, roster: Roster, journal: Jou
     })
   const [best] = Object.entries(week.heroes).sort(([, a], [, b]) => b.xp - a.xp || b.wins - a.wins)
   const { heroes: _, told: _told, ...totals } = week
+  const star = best && roster.heroes[best[0]]
   return {
     ...totals,
     n,
-    ...(best && { hero: { key: best[0], ...best[1] } }),
+    ...(best && { hero: { key: best[0], ...best[1], ...(star && { garb: garbOf(star, xpOf(journal[best[0]])) }) } }),
     legends: legends.slice(0, MAX_EVENTS),
     graduates: graduates.slice(0, MAX_EVENTS),
     works: (guild.built ?? []).filter((one) => during(one.at)).slice(0, MAX_EVENTS),

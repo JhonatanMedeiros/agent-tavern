@@ -96,18 +96,19 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .doors.open .sign { visibility: hidden; }
 .more { position: absolute; z-index: 150; right: 8px; bottom: 8px; padding: 0 6px; border-radius: 4px; background: #14100ee6; color: var(--dim); font-size: 12px; }
 .sprite { position: absolute; height: 17%; translate: -50% -100%; padding: 0; border: 0; background: none;
-  transition: left 2.4s linear, top 2.4s linear; }
-.sprite > .still { display: block; height: 100%; filter: drop-shadow(0 3px 2px #0009); transform-origin: bottom;
-  animation: breathe 1.6s infinite alternate; }
+  transition: left 2.4s linear, top 2.4s linear; --rise: calc((var(--tall, 1) - 1) * 100%); }
+/* An outfit with a plume or a halo grows from the feet up, so the body under it stays as it was; `--rise` is what it adds above the head. */
+.still, .legs, .ally img, .mate { scale: var(--tall, 1); transform-origin: bottom; }
+.sprite > .still { display: block; height: 100%; filter: drop-shadow(0 3px 2px #0009); animation: breathe 1.6s infinite alternate; }
 .sprite.selected > .still, .sprite.selected .legs { filter: drop-shadow(0 0 5px #f0c35a); }
 /* At the hero's heels, on the side away from where they look. */
 .pet { position: absolute; left: 78%; bottom: -2%; height: 42%; width: auto; filter: drop-shadow(0 2px 2px #0009); }
 @keyframes breathe { to { transform: scaleY(1.025); } }
 .tag, .bubble { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; font-size: clamp(10px, 1.6cqw, 12px); }
 .tag { top: 100%; padding: 0 5px; border-radius: 4px; background: #14100ee6; }
-.bubble { z-index: 1; bottom: 101%; min-width: 1.6em; padding: 0 .3em; border-radius: 1em; line-height: 1.6; text-align: center; background: #14100eee; box-shadow: 0 0 0 1px var(--wood-light); }
+.bubble { z-index: 1; bottom: calc(101% + var(--rise)); min-width: 1.6em; padding: 0 .3em; border-radius: 1em; line-height: 1.6; text-align: center; background: #14100eee; box-shadow: 0 0 0 1px var(--wood-light); }
 /* Whoever sleeps is sitting down. */
-.rest:not(.walk) > .bubble { bottom: 76%; }
+.rest:not(.walk) > .bubble { bottom: calc(76% + var(--rise)); }
 .bubble.alert { background: var(--help); color: var(--ink); font-weight: 800; font-size: clamp(12px, 2cqw, 15px); }
 /* Names only where they are asked for; the list has them all. */
 /* Names lie over the heroes, but under those who call (from 72 on), whose sign must stay whole. */
@@ -224,6 +225,7 @@ input, select { font: inherit; color: var(--text); background: var(--hole); bord
 .hp { display: block; height: 6px; width: 12cqw; margin: 0 auto 3px; background: #000a; border-radius: 3px; overflow: hidden; }
 .hp i { display: block; height: 100%; background: #7ed070; transition: width 1s; }
 .foe .hp i { background: #ff6b5a; }
+.ally .hp { position: relative; bottom: calc((var(--tall, 1) - 1) * 100%); }
 .fighting .ally img { animation: hit 1.4s infinite; }
 .fighting .foe img { animation: hurt 1.4s infinite; }
 @keyframes hit { 0%, 55%, 100% { translate: 0 0; } 30% { translate: 40% -8%; } }
@@ -233,7 +235,7 @@ input, select { font: inherit; color: var(--text); background: var(--hole); bord
   text-shadow: 0 2px 0 #000; font-size: clamp(11px, 2.2cqw, 18px); opacity: 0; animation: rise 1.4s infinite; }
 @keyframes rise { 0%, 30% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160%); } }
 .fighter.foe.boss { height: 42%; }
-.mate { position: absolute; height: 20%; translate: -50% -100%; scale: -1 1; filter: drop-shadow(0 4px 3px #000a); }
+.mate { position: absolute; height: 20%; translate: -50% -100%; filter: drop-shadow(0 4px 3px #000a); }
 .fighting .mate { animation: lunge 1.4s infinite; }
 @keyframes lunge { 0%, 55%, 100% { transform: none; } 30% { transform: translate(-18%, -5%); } }
 .fighter { z-index: 70; }
@@ -242,6 +244,18 @@ input, select { font: inherit; color: var(--text); background: var(--hole); bord
 .skill small { font-size: 12px; color: var(--dim); }
 .skill.on { border-color: var(--gold); background: var(--raised); border-radius: 0 5px 5px 0; }
 .skill.locked b { color: #a99a80; }
+.garbs { display: grid; grid-template-columns: repeat(3, minmax(0, 120px)); gap: 6px; }
+.garb { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 4px 6px; border: 1px solid var(--wood-line); border-radius: 6px; background: var(--hole); text-align: center; }
+.garb img { height: 92px; max-width: 100%; object-fit: contain; object-position: bottom; transform-origin: bottom; margin-bottom: 4px; }
+.garb b { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.garb small { font-size: 11px; color: var(--dim); }
+.garb.on { border-color: var(--gold); background: var(--raised); }
+.garb.on small { color: var(--gold); }
+.garb:not(.on, :disabled):hover { border-color: var(--gold); }
+.garb:disabled { cursor: default; }
+/* A shadow of what is to come. */
+.garb.locked img { filter: brightness(0) invert(.27) sepia(.35); }
+.garb.locked b { color: #a99a80; }
 
 /* Gear and shop */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 6px; }
@@ -313,14 +327,14 @@ details > .feat { margin-bottom: 6px; }
 @keyframes coins { from { opacity: 0; transform: translateY(14px); } }
 
 /* Four poses side by side, one shown at a time. The cell shape comes from tools/sprites.py. */
-.legs { display: none; height: 100%; aspect-ratio: 249 / 300; overflow: hidden; filter: drop-shadow(0 3px 2px #0009); }
+.legs { display: none; height: 100%; aspect-ratio: 278 / 300; overflow: hidden; filter: drop-shadow(0 3px 2px #0009); }
 .legs img { display: block; height: 100%; width: 400%; max-width: none; animation: stride .6s steps(4) infinite; }
 .walk > .still { display: none !important; }
 .walk > .legs { display: block; }
-.flip > .still, .flip > .legs, .flip > .pet { scale: -1 1; }
+.flip > .pet { scale: -1 1; }
 .flip > .pet { left: auto; right: 78%; }
 /* The art faces left and the monster stands to the right. */
-.ally img { scale: -1 1; }
+.flip > .still, .flip > .legs, .ally img, .mate { scale: calc(var(--tall, 1) * -1) var(--tall, 1); }
 @keyframes stride { to { transform: translateX(-100%); } }
 
 .decor { position: absolute; translate: -50% -100%; pointer-events: none; filter: drop-shadow(0 3px 2px #0008); }
@@ -419,6 +433,9 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .hero-head .mentor b { font-size: 14px; color: var(--title); }
 .mentor strong { color: var(--rest); white-space: nowrap; }
 .victory .frame { width: 52px; padding: 4px; }
+.dressed { display: flex; align-items: flex-end; gap: 8px; }
+.dressed img { height: 84px; }
+.dressed img:first-child { height: 62px; opacity: .55; }
 .origin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .origin .dim { flex: 1 1 200px; }
 .origin select { flex: 1 1 140px; }
@@ -456,10 +473,10 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .paper .week .top { background: #8a5510; color: #fff8e4; }
 .paper .quote { margin: 16px 0 0; text-align: center; font: italic 14px/1.5 var(--serif); }
 /* The hero of the week, with the sign of what it does above the crown. */
-.crowned::after { content: '👑' / ''; position: absolute; left: 50%; bottom: 93%; translate: -50% 0; font-size: clamp(12px, 2.3cqw, 20px); line-height: 1; }
-.crowned > .bubble { bottom: 114%; }
-.crowned.rest:not(.walk)::after { bottom: 68%; }
-.crowned.rest:not(.walk) > .bubble { bottom: 89%; }
+.crowned::after { content: '👑' / ''; position: absolute; left: 50%; bottom: calc(93% + var(--rise)); translate: -50% 0; font-size: clamp(12px, 2.3cqw, 20px); line-height: 1; }
+.crowned > .bubble { bottom: calc(114% + var(--rise)); }
+.crowned.rest:not(.walk)::after { bottom: calc(68% + var(--rise)); }
+.crowned.rest:not(.walk) > .bubble { bottom: calc(89% + var(--rise)); }
 
 /* A side panel: the hall is zoomed in and the map keeps only what there is room for. */
 @media (max-width: 420px) {

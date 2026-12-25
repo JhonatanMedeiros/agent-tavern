@@ -2,6 +2,12 @@
 
 Notable changes. Nothing has been released yet; versions are those of `orca-plugin.json`.
 
+## 0.27.0
+
+- Heroes grow in looks as well: each class has a finer outfit at level 5 and another at level 10, worn in the
+  hall, on the map, in fights, on the walls and in the chronicle. A new one is announced.
+- The hero's page shows the three outfits and lets you go back to an earlier one.
+
 ## 0.26.0
 
 - Gear pays: each point of attack a hero wears adds 1% to the gold of its tasks, and each point of defense

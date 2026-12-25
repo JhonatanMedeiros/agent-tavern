@@ -1,4 +1,5 @@
 /** Heroes who left: some may return, others are legends of the guild. Pure rules. */
+import type { Garb } from './garb.ts'
 import { type Apprentice, apprenticesOf } from './mentors.ts'
 import { type Agent, type HeroClass, type Journal, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
@@ -87,6 +88,7 @@ export type Gone = {
   key: string
   name: string
   heroClass: HeroClass
+  garb?: Garb
   agent: string
   place?: string
   clan?: string
@@ -105,11 +107,11 @@ export type Gone = {
 export function goneOf(roster: Roster, journal: Journal, guild: Guild, present: ReadonlySet<string>, now: number): Gone[] {
   const teachers = new Set(Object.values(roster.trails ?? {}).map((trail) => trail.mentor))
   return Object.entries(roster.heroes)
-    .flatMap(([key, { name, heroClass }]): Gone[] => {
+    .flatMap(([key, look]): Gone[] => {
       const { left, ended, place, clan, since, chosen } = roster.trails?.[key] ?? {}
       if (present.has(key) || left === undefined || now - left < GRACE_MS) return []
       return [{
-        key, name, heroClass, left,
+        key, ...look, left,
         agent: partsOf(key).agent,
         ...(place && { place }),
         ...(clan && { clan }),

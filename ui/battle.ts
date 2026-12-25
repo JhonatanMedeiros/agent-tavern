@@ -1,6 +1,6 @@
 import type { Clan } from './clans.ts'
 import type { strings } from './i18n.ts'
-import { type Pose, el, heroArt, paint, wear } from './dom.ts'
+import { type Pose, el, paint, pose, wear } from './dom.ts'
 import { type Hero, type Journal, type HeroClass, level, moodOf, openQuest, workedSoFar, xpOf } from './model.ts'
 import { SKILLS, TIERS, skillFor } from './skills.ts'
 import { type RegionId, monsterArt } from './world.ts'
@@ -66,14 +66,14 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     scene.hidden = skills.hidden = wins.hidden = !who
     scene.classList.toggle('fighting', fighting && agent.state === 'working')
     if (who && agent) {
-      const pose: Pose = !fighting ? 'sleep' : agent.state === 'working' ? 'attack' : 'help'
-      wear(hero.img, heroArt(who.heroClass, pose))
+      const stance: Pose = !fighting ? 'sleep' : agent.state === 'working' ? 'attack' : 'help'
+      pose(hero.img, agent, xpOf(journal[agent.key]), stance, hero.box)
       hero.name.textContent = who.name
     }
     const beside = raid && agent ? raid.members.filter((one) => one.state === 'working' && one.key !== agent.key) : []
     for (const [i, img] of mates.entries()) {
       img.hidden = !beside[i]
-      if (beside[i]) wear(img, heroArt(beside[i].heroClass, 'attack'))
+      if (beside[i]) pose(img, beside[i], xpOf(journal[beside[i].key]), 'attack')
     }
     if (fighting) {
       const monster = monsterFor(`${agent.key}:${quest.id}`)

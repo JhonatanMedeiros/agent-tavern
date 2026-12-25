@@ -3,17 +3,19 @@ import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
 import { battleView } from './battle.ts'
 import { outfit, smith, wearersOf } from './gear.ts'
-import { type Pose, arrange, el, paint, walker, wear } from './dom.ts'
+import { type Pose, arrange, el, heroArt, paint, walker, wear } from './dom.ts'
 import { galleryView } from './gallery.ts'
 import { type Edition, type Week, crowned, unread, weekOf } from './chronicle.ts'
 import { noteView, pressView } from './press.ts'
+import { putOn } from './garb.ts'
 import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
 import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
 import { type Gone, newTrips } from './legends.ts'
 import { play } from './sound.ts'
-import { newForgings, newHall, newLessons, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
+import { newForgings, newGarbs, newHall, newLessons, newPrizes, newReturns, newWins, newWorks, victoryView } from './victory.ts'
+import { wardrobeView } from './wardrobe.ts'
 import { mapView } from './map.ts'
 import { build } from './works.ts'
 import { yardView } from './yard.ts'
@@ -90,13 +92,16 @@ function demoPast(now: number) {
   const start = weekOf(now - 7 * DAY)
   const edition: Edition = {
     n: 3, start, wins: 212, workedMs: 38 * 60 * 60_000, gold: 9840, days: [28, 47, 61, 39, 33, 4, 0],
-    hero: { key: 'demo-3', name: 'Theo', heroClass: 'mage', wins: 41, workedMs: 9 * 60 * 60_000, xp: 520, levels: 5 },
+    hero: { key: 'demo-3', name: 'Theo', heroClass: 'mage', garb: 2, wins: 41, workedMs: 9 * 60 * 60_000, xp: 520, levels: 5 },
     best: { at: start + DAY, monster: 'golem', region: 'mine', boss: true, workedMs: 112 * 60_000, quest: 'Payments API', name: 'Theo', heroClass: 'mage' },
     legends: [{ name: 'Edric', heroClass: 'knight', at: start + 3 * DAY, clan: 'web-shop', quests: 84, xp: 1140 }],
     graduates: [], works: [], arrived: { count: 2, names: ['Lyra', 'Borin'] }, left: { count: 1, names: ['Kael'] }
   }
+  // Lyra has just arrived; the others are past the levels of the finer outfits.
+  const veteran = (quests: number, xp: number) => ({ entries: [], quests, seen: now, xp })
+  const deeds: Journal = { 'demo-2': veteran(71, 1040), 'demo-3': veteran(44, 640) }
   const week: Week = { start: weekOf(now), told: now, wins: 18, workedMs: 3 * 60 * 60_000, gold: 610, days: [18, 0, 0, 0, 0, 0, 0], heroes: {} }
-  return { gone: past, careers, week, editions: [edition] }
+  return { gone: past, deeds, careers, week, editions: [edition] }
 }
 
 type View = { sprite: HTMLButtonElement; tag: HTMLElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
@@ -175,6 +180,18 @@ export async function mount(root: HTMLElement) {
     outfit: () => void trade(() => orca.plugin.request('tavern.outfit', {}), (g) => outfit(g, wearersOf(agents, journal), everyone())),
     auto: (on) => void trade(() => orca.plugin.request('tavern.auto', { on }), (g) => ({ ...g, auto: on })),
     shop: () => open('shop')
+  })
+  const wardrobe = wardrobeView(t, {
+    putOn: async (garb) => {
+      const key = selected!
+      if (demo) {
+        agents = agents.map((agent) => (agent.key === key ? (putOn(agent, garb, xpOf(journal[key])) ?? agent) : agent))
+        render()
+        return
+      }
+      const { done } = await orca.plugin.request('tavern.garb', { key, garb }).catch(() => ({ done: false }))
+      if (!done) await refresh()
+    }
   })
   const head = headView(t, {
     go: () => void go(selected),
@@ -259,7 +276,7 @@ export async function mount(root: HTMLElement) {
   const strip = el('div', 'strip')
   const heroPage = el('div', 'page')
   const heroBoxes = el('div', 'boxes')
-  heroBoxes.append(gear.gear, gear.pack, battle.skills, battle.wins, sheet.deeds, sheet.history)
+  heroBoxes.append(gear.gear, gear.pack, wardrobe.root, battle.skills, battle.wins, sheet.deeds, sheet.history)
   heroPage.append(sheet.form, battle.scene, heroBoxes)
   const settings = el('div', 'page')
   const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: boardPage, settings }
@@ -526,7 +543,7 @@ export async function mount(root: HTMLElement) {
       const mood = moodOf(agent.state)
       const name = names.get(key)!
       const v = view(key)
-      v.body.dress(agent.heroClass, POSES[mood], guild.equipped[key]?.pet)
+      v.body.dress(agent, xpOf(journal[key]), POSES[mood], guild.equipped[key]?.pet)
       v.sprite.setAttribute('aria-label', `${name}: ${t.mood[mood]}`)
       v.sprite.classList.toggle('selected', key === selected)
       v.sprite.classList.toggle('help', mood === 'help')
@@ -552,7 +569,7 @@ export async function mount(root: HTMLElement) {
     for (const { key, agent } of keyed) {
       const mood = moodOf(agent.state)
       const name = names.get(key)!
-      const src = `../assets/${agent.heroClass}.webp`
+      const src = heroArt(agent, xpOf(journal[key]))
 
       let c = cardViews.get(key)
       if (!c) cardViews.set(key, (c = newCard(key)))
@@ -646,6 +663,7 @@ export async function mount(root: HTMLElement) {
       battle.render(chosen, known, journal, guild, chosen && places.get(chosen.key), raidOf(clans, selected ?? ''))
       const heroes = wearersOf(agents, journal)
       gear.render(guild, heroes.find((one) => one.key === selected) ?? null, heroes)
+      wardrobe.render(chosen, xpOf(journal[selected ?? '']))
     }
     if (tab === 'shop') shop.render(guild)
     if (tab === 'board') {
@@ -663,7 +681,7 @@ export async function mount(root: HTMLElement) {
     if (demo || swapping) return
     // The first state is history, not news.
     if (loaded) {
-      victory.push([...newWins({ guild, journal }, state, portuguese), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newForgings(guild, state.guild), ...newHall(journal, state.journal),
+      victory.push([...newWins({ guild, journal }, state, portuguese), ...newGarbs(journal, state), ...newPrizes(guild, state.guild), ...newWorks(guild, state.guild), ...newForgings(guild, state.guild), ...newHall(journal, state.journal),
         ...newReturns(agents, state), ...newLessons(agents, state), ...newTrips(gone, state.gone ?? [])])
       const calls = state.heroes.some((hero) => {
         const before = agents.find((other) => other.key === hero.key)
@@ -739,8 +757,8 @@ export async function mount(root: HTMLElement) {
     loaded = false
     selected = null
     agents = demo ? demoHeroes() : []
-    journal = demo ? record({}, agents, Date.now()).journal : {}
     const past = demo ? demoPast(Date.now()) : null
+    journal = past ? record(past.deeds, agents, Date.now()).journal : {}
     gone = past?.gone ?? []
     projects = []
     guild = past ? { ...newGuild(), gold: 500, owned: { boots: 4, helmet: 2 }, works: { forge: 1 }, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
