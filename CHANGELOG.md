@@ -2,6 +2,10 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.27.3
+
+- Give Agent Tavern a marketplace icon featuring a cheerful wizard raising a tankard.
+
 ## 0.27.2
 
 - Reduce the plugin download by sharing the catalog screenshots with the README and optimizing

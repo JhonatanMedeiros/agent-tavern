@@ -155,7 +155,7 @@ and [manifest reference](https://github.com/stablyai/orca/blob/main/docs/referen
 
 ## Art
 
-The art was generated with an AI image tool (Google Antigravity).
+The game art was generated with Google Antigravity. The marketplace icon was generated with ChatGPT.
 
 ## License
 
