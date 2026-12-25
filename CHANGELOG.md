@@ -2,6 +2,11 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.27.2
+
+- Reduce the plugin download by sharing the catalog screenshots with the README and optimizing
+  WebP artwork for the sizes used in the tavern, yard and battles.
+
 ## 0.27.1
 
 - Convert the catalog cover and six screenshots to WebP, keeping their 1280 × 800 resolution and

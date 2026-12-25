@@ -9,15 +9,15 @@ An [Orca](https://github.com/stablyai/orca) plugin that shows your AI agents as 
 guild tavern. You see at a glance who is working, who needs you and who is done, and the work they
 finish turns into XP, gold and gear.
 
-![The tavern with three heroes](docs/images/tavern.webp)
+![The tavern with three heroes](docs/catalog/hall.webp)
 
 | While you were away | The yard | Battle |
 | --- | --- | --- |
-| ![The innkeeper's report](docs/images/away.webp) | ![Buildings in the yard](docs/images/yard.webp) | ![A hero fighting the lord of a region](docs/images/battle.webp) |
+| ![The innkeeper's report](docs/catalog/away.webp) | ![Buildings in the yard](docs/catalog/yard-full.webp) | ![A hero fighting the lord of a region](docs/catalog/boss.webp) |
 
 | Clans | Map | Shop |
 | --- | --- | --- |
-| ![A crowded guild in clans](docs/images/clans.webp) | ![The island map](docs/images/map.webp) | ![The tavern shop](docs/images/shop.webp) |
+| ![A crowded guild in clans](docs/catalog/clans.webp) | ![The island map](docs/catalog/map.webp) | ![The tavern shop](docs/images/shop.webp) |
 
 _Screenshots come from the automated test, with simulated agents._
 
