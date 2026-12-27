@@ -82,3 +82,27 @@ test('abandoned imports are bounded and expire without changing progress', async
   assert.equal((await orca.call('tavern.import.confirm', { id: last.id })).result, 'stale')
   assert.equal(orca.stored['backup.restore'], undefined)
 })
+
+test('portable activity round trips and rejects inconsistent checkpoints', async () => {
+  const orca = await start({ w: [{ sessionId: 'a', terminalId: null, title: null, agent: 'agent', state: 'working', stateStartedAt: Date.now() }] })
+  await orca.state()
+  const saved = orca.stored.save as any
+  assert.ok(saved.activity.rows.length)
+  assert.deepEqual(decodeImport(encode(saved)), saved)
+  const broken = structuredClone(saved)
+  broken.activity.pending = []
+  assert.equal(decodeImport(encode(broken)), null)
+  broken.activity = { ...saved.activity, rows: [...saved.activity.rows, saved.activity.rows[0]] }
+  assert.equal(decodeImport(encode(broken)), null)
+})
+
+test('polling activity and journal checkpoints does not stale an import preview', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const orca = await start({ w: [{ sessionId: 'a', terminalId: null, title: null, agent: 'agent', state: 'working', stateStartedAt: now }] })
+  await orca.state()
+  const p = await preview(orca, encode(save()))
+  now += 70_000
+  await orca.state()
+  assert.equal((await orca.call('tavern.import.confirm', { id: p.id })).result, 'done')
+})

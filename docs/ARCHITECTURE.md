@@ -65,8 +65,9 @@ category is kept (`read`, `forge`, `run`, `search`, `other`), in memory. Orca **
 ## Storage
 
 One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it or none. Orca limits
-a value to 256 KiB; `fit` keeps it under 220 KiB by trimming diary lines first and only then
-dropping the heroes unseen the longest.
+a value to 256 KiB; `fit` targets 220 KiB by trimming diary lines first, then the oldest activity
+rows and their checkpoints, and only then dropping the heroes unseen the longest. Completion
+receipts are retained until the activity rows have been removed.
 
 `roster.heroes` holds the name and class of each hero, and `garb` only when an outfit was picked by hand:
 the finest one follows from the XP.

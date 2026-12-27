@@ -104,6 +104,20 @@ command to approve it. Read it before approving.
 - **Show a demo** appears when no agent is running.
 - The interface follows Orca's language: English or Portuguese.
 
+### Read the Guild Record Book
+
+Open **Records** to filter activity by period, agent and project. Compare completed tasks,
+working time and waiting time across projects, or check the daily report for today or yesterday.
+The weekly chronicle compares matching weekdays through yesterday and flags gaps.
+
+The book keeps observations from this week and the previous week, starting on Monday in local
+time. Earlier activity cannot be reconstructed from the diary. A waiting hero counts once at
+their latest observation. If a hero changed projects on the same day, their waiting status may
+be unknown. Counts can lag behind live activity.
+
+Activity stays local unless you export your guild. To preserve game progress, the plugin can
+omit activity records when storage or message limits are reached.
+
 ### Make the guild your own
 
 Open the gear menu to name your guild, choose an emblem or select **Review the tutorial**.

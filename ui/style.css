@@ -28,7 +28,7 @@ h3 small { font: 12px system-ui, sans-serif; color: var(--dim); }
 .icon { display: inline-block; width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -.25em; }
 
 /* Pages */
-nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var(--wood-line); }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-bottom: 2px solid var(--wood-line); }
 .tab { padding: 8px 10px; margin-bottom: -2px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); font-weight: 600; white-space: nowrap; }
 .tab .words { margin-left: 5px; }
 .tab:hover { color: var(--text); }
@@ -56,6 +56,7 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .deed .portrait { width: 30px; height: 38px; object-fit: contain; flex: none; }
 .deed.help .go { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 .deed small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deed.trends small { white-space: normal; overflow: visible; }
 .end { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .end .demo { flex: none; margin-left: auto; }
 
@@ -513,3 +514,8 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .guild-emblem { display: grid; place-items: center; width: 4rem; height: 4.5rem; color: #fff; border: 2px solid #e8cb83; border-radius: 0.4rem 0.4rem 50% 50%; font-size: 2rem; }
 .emblem-editor label { display: block; flex: none; margin-top: 0.5rem; }
 .emblem-editor select { margin-inline-start: 0.5rem; }
+
+.ledger-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.ledger-filters label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 4px; min-width: 0; }
+.ledger-result p { overflow-wrap: anywhere; }
+.ledger-line { padding: 8px; background: var(--hole); border-radius: 6px; }

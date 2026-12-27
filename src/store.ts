@@ -4,12 +4,13 @@
  */
 import type { OrcaWorkerApi } from 'orca/worker'
 import { dayOf } from '../ui/goals.ts'
+import type { ActivityLedger } from '../ui/activity.ts'
 import type { Journal } from '../ui/model.ts'
 import { type Roster, newRoster } from '../ui/roster.ts'
 import type { Visit } from '../ui/report.ts'
 import { type Guild, newGuild } from '../ui/rpg.ts'
 
-export type Save = { journal: Journal; guild: Guild; roster: Roster }
+export type Save = { journal: Journal; guild: Guild; roster: Roster; activity?: ActivityLedger }
 export const BACKUP_SLOTS = ['daily', 'reset', 'earlier', 'restore', 'upgrade'] as const
 export type BackupSlot = (typeof BACKUP_SLOTS)[number]
 export type Backup = { slot: BackupSlot; at: number; heroes: number; gold: number }
@@ -21,7 +22,7 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 
 /**
  * Makes the save fit: diary lines go first, oldest heroes first. Only if that is not enough do whole
- * heroes go, the longest unseen first and never one in `present`. Sizes are tallied piece by piece.
+ * activity rows and then whole heroes go, oldest first and never a present hero. Sizes are tallied piece by piece.
  */
 export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save {
   let size = bytes(save)
@@ -37,13 +38,33 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
     }
   }
 
+  if (save.activity) {
+    // A checkpoint must leave with its row. Keep completion receipts as long as possible,
+    // even when their row is gone, so an observed task is not counted twice.
+    const activity = structuredClone(save.activity)
+    const oldest = [...activity.rows].sort((a, b) => a.day.localeCompare(b.day))
+    for (const row of oldest) {
+      activity.rows = activity.rows.filter(r => r !== row)
+      activity.pending = activity.pending.filter(p => !(p.day === row.day && p.heroKey === row.heroKey && p.projectKey === row.projectKey))
+      const next = { ...save, journal, activity }
+      if (bytes(next) <= MAX_BYTES) return next
+    }
+    activity.completions.sort((a, b) => a.day.localeCompare(b.day))
+    while (activity.completions.length) {
+      activity.completions.shift()
+      const next = { ...save, journal, activity }
+      if (bytes(next) <= MAX_BYTES) return next
+    }
+    save = { ...save, activity }
+  }
+
   const sessions = Object.fromEntries(Object.entries(save.roster.sessions).slice(-50))
   const heroes = { ...save.roster.heroes }
   const careers = { ...save.guild.careers }
   const equipped = { ...save.guild.equipped }
   const trails = { ...save.roster.trails }
   const parts: Record<string, unknown>[] = [journal, heroes, careers, equipped, trails]
-  const trimmed = (): Save => ({ journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions, trails } })
+  const trimmed = (): Save => ({ ...save, journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions, trails } })
   size = bytes(trimmed())
   const known = new Set(parts.flatMap(Object.keys))
   const gone = [...known].filter((key) => !present.has(key)).sort((a, b) => (journal[a]?.seen ?? 0) - (journal[b]?.seen ?? 0))
@@ -64,7 +85,8 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
 }
 
 /** Nothing a player would miss: no task finished, nothing bought, the starting gold. */
-const untouched = ({ journal, guild }: Save) =>
+const untouched = ({ journal, guild, activity }: Save) =>
+  !activity?.rows.some(row => row.completed || row.workedMs || row.waitedMs || row.pending) &&
   Object.values(journal).every((hero) => !hero.quests && !hero.xp) &&
   !guild.name &&
   !Object.keys(guild.nicknames ?? {}).length &&
@@ -125,6 +147,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
   let chain = Promise.resolve()
   let dirty = false
   let revision = 0
+  let generation = 0
   // Heroes on screen, which a save too large to keep everyone must not drop.
   let present: ReadonlySet<string> = new Set()
   function write(): Promise<void> {
@@ -155,7 +178,18 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       return data
     },
     set data(next: Save) {
-      if (JSON.stringify(data) !== JSON.stringify(next)) revision++
+      if (JSON.stringify(data) !== JSON.stringify(next)) generation++
+      const { activity: _oldActivity, ...oldProgress } = data
+      const { activity: _newActivity, ...newProgress } = next
+      const meaningful = (value: typeof oldProgress) => ({ ...value, journal: Object.fromEntries(
+        Object.entries(value.journal).map(([key, hero]) => {
+          const { seen: _seen, open, ...rest } = hero
+          if (!open) return [key, { ...rest, open }]
+          const { seenAt: _seenAt, ...quest } = open
+          return [key, { ...rest, open: quest }]
+        })
+      ) })
+      if (JSON.stringify(meaningful(oldProgress)) !== JSON.stringify(meaningful(newProgress))) revision++
       data = next
     },
     get visit() {
@@ -191,21 +225,21 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       const attempt = chain.then(async () => {
         if (revision !== expected) return false
         const before = data
-        const started = revision
+        const started = generation
         await keep('restore', before)
-        if (revision !== started || data !== before) return false
+        if (generation !== started) return false
         await put('save', next)
-        if (revision !== started || data !== before) {
+        if (generation !== started) {
           // A synchronous caller changed memory while storage was writing. Preserve that change
           // and leave a failed reconciliation dirty for the normal write retry.
           dirty = true
           while (true) {
             const current = data
-            const version = revision
+            const version = generation
             const fitted = fit(current, present)
             await put('save', fitted)
             written = fitted
-            if (version === revision && current === data) {
+            if (version === generation && current === data) {
               dirty = false
               return false
             }
@@ -213,6 +247,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
         }
         data = next
         revision++
+        generation++
         written = next
         dirty = false
         return true
@@ -237,6 +272,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       await keep('restore', data)
       data = stored.save
       revision++
+      generation++
       await write()
       return true
     }

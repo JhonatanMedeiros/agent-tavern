@@ -230,6 +230,7 @@ export type Hero = Agent & {
 }
 
 export type TavernState = {
+  activity?: import('./activity.ts').ActivityRow[]
   heroes: Hero[]
   journal: Journal
   guild: Guild

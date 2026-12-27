@@ -1,3 +1,6 @@
+import { accumulateActivity, emptyActivity, pruneActivity } from '../ui/activity.ts'
+import { workedSlices } from '../ui/work-time.ts'
+import { waitedSlices } from '../ui/wait-time.ts'
 import { renameGuild } from '../ui/guild-name.ts'
 import { setEmblem } from '../ui/emblem.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -56,12 +59,14 @@ export default async function activate(orca: OrcaWorkerApi) {
   type Seen = { activity: Activity; until: number }
   // Per terminal: the tools under way, and the last one that ended.
   const tools = new Map<string, { running: Seen[]; last?: Seen }>()
+  let observations = new Map<string, { hero: Hero; at: number }>()
   let synced = false
   // Every project Orca listed at the last look, by id.
   let projects = new Map<string, string>()
   // Only the worker writes, and changes memory first, so two writers never race.
   const store = await openStore(orca.storage, (message) => orca.log(message))
   state.guild = store.data.guild
+  let ledger = store.data.activity ?? emptyActivity()
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
@@ -86,12 +91,15 @@ export default async function activate(orca: OrcaWorkerApi) {
           return [key, { ...hero, entries: shown ? hero.entries.slice(-shown) : [] }]
         })
       )
-      sent = { ...state, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
+      sent = { ...sent, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
+    // Only discard activity after trying to fit it alongside the trimmed diaries.
+    sent = { ...sent, activity: [] }
+    if (fits(sent)) return sent
     // Last resort: only those on screen.
     const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
-    return { ...sent, journal, gone: [], projects: [] }
+    return { ...sent, journal, gone: [], projects: [], activity: [] }
   }
 
   function publish() {
@@ -173,6 +181,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const enrolled = enrol(before.roster, found)
     const present = new Set(enrolled.heroes.map((hero) => hero.key))
     const now = Date.now()
+    ledger = pruneActivity(ledger, now)
     const followed = follow(enrolled.roster, enrolled.heroes, sight, before.journal, now)
     const heroes: Hero[] = enrolled.heroes.map((hero) => {
       const back = followed.roster.trails?.[hero.key]?.back
@@ -183,6 +192,56 @@ export default async function activate(orca: OrcaWorkerApi) {
     const library = effectOf(adopted.guild, 'library')
     const lessons = (key: string) => mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0
     const next = record(adopted.journal, heroes, Date.now(), (key) => library + lessons(key) + gainsOf(wornBy(adopted.guild, key)).xp)
+    // Only intervals bounded by two nearby observations are counted. A hero has one
+    // checkpoint even if Orca lists the same hero through more than one session.
+    const observed = new Map<string, Hero>()
+    for (const hero of heroes) if (hero.clan && !observed.has(hero.key)) observed.set(hero.key, hero)
+    for (const [key, hero] of observed) {
+      const previous = observations.get(key)
+      const project = hero.clan!
+      if (previous?.hero.clan && previous.hero.clan.id !== project.id) {
+        const d = new Date(now)
+        const oldDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        ledger = accumulateActivity(ledger, { id: `${key}:${oldDay}:${now}:left`, day: oldDay, heroKey: key,
+          projectKey: previous.hero.clan.id, projectName: previous.hero.clan.name, observedAt: now,
+          workedMs: 0, waitedMs: 0, pending: 0, completions: [] }, now)
+      }
+      const intervals: { start: number; end: number; state: Hero['state'] }[] = []
+      if (previous && previous.hero.session === hero.session && now >= previous.at && now - previous.at <= 180_000 && previous.hero.clan?.id === project.id) {
+        const transition = Math.max(previous.at, Math.min(now, hero.stateStartedAt))
+        if (hero.state === previous.hero.state) {
+          // A later start reveals an unobserved transition. Only the current run is known.
+          const start = hero.stateStartedAt > previous.hero.stateStartedAt ? transition : previous.at
+          intervals.push({ start, end: now, state: hero.state })
+        }
+        else {
+          // Earlier states may have changed more than once between observations.
+          intervals.push({ start: transition, end: now, state: hero.state })
+        }
+      }
+      const work = workedSlices(intervals.filter(i => i.state === 'working'))
+      const wait = waitedSlices(intervals.filter(i => i.state === 'waiting' || i.state === 'blocked'))
+      const day = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+      const today = day(now)
+      const completionAt = Number.isFinite(hero.stateStartedAt) && hero.stateStartedAt <= now &&
+        hero.stateStartedAt >= (adopted.journal[key]?.open?.startedAt ?? 0) ? hero.stateStartedAt : now
+      const completionDay = day(completionAt)
+      const completed = next.finished.filter(q => q.key === key).map(q => q.seed)
+      const days = new Set([today, ...work.map(x => x.day), ...wait.map(x => x.day), ...(completed.length ? [completionDay] : [])])
+      for (const date of days) {
+        const isToday = date === today
+        const [year, month, dayOfMonth] = date.split('-').map(Number) as [number, number, number]
+        const midnight = new Date(year, month - 1, dayOfMonth + 1).getTime()
+        const boundary = intervals.find(i => i.start < midnight && i.end >= midnight)
+        const priorPending = ledger.rows.find(r => r.day === date && r.heroKey === key && r.projectKey === project.id)?.pending ?? 0
+        ledger = accumulateActivity(ledger, { id: `${key}:${date}:${now}`, day: date, heroKey: key,
+          projectKey: project.id, projectName: project.name, observedAt: now,
+          workedMs: work.find(x => x.day === date)?.ms ?? 0, waitedMs: wait.find(x => x.day === date)?.ms ?? 0,
+          pending: isToday ? Number(hero.state === 'waiting' || hero.state === 'blocked') : boundary ? Number(boundary.state === 'waiting' || boundary.state === 'blocked') : priorPending,
+          completions: date === completionDay ? completed : [] }, now)
+      }
+    }
+    observations = new Map([...observed].map(([key, hero]) => [key, { hero, at: now }]))
     const roster = graduate(taught, next.journal, now)
     // Before the victories of now, which belong to the new week.
     let guild = turn(adopted.guild, taught, adopted.journal, now)
@@ -208,10 +267,12 @@ export default async function activate(orca: OrcaWorkerApi) {
       const arrived = heroes.filter(({ key }) => !known[key] || trails?.[key]?.left !== undefined)
       guild = outfit(guild, wearersOf(arrived, next.journal), [...present])
     }
-    const save = { journal: next.journal, guild, roster }
+    const activityChanged = JSON.stringify(before.activity ?? emptyActivity()) !== JSON.stringify(ledger)
+    const save = { journal: next.journal, guild, roster, activity: ledger }
     const fitted = store.fitFor(save, present)
     store.data = fitted
-    const changed = fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
+    ledger = fitted.activity ?? emptyActivity()
+    const changed = activityChanged || fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
     // A finished turn has no tool left running, whether or not its end was reported.
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
@@ -224,7 +285,7 @@ export default async function activate(orca: OrcaWorkerApi) {
       const mentor = mentorOf(fitted.roster, hero.key, fitted.journal, fitted.guild)
       return mentor ? { ...hero, mentor } : hero
     })
-    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, gone, ...(lost && { projects: known }), ...room }
+    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, activity: ledger.rows, gone, ...(lost && { projects: known }), ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -357,7 +418,9 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   /** Shows progress that was swapped wholesale. */
   async function reload() {
-    state = { ...state, journal: store.data.journal, guild: store.data.guild }
+    ledger = store.data.activity ?? emptyActivity()
+    observations = new Map()
+    state = { ...state, journal: store.data.journal, guild: store.data.guild, activity: ledger.rows }
     await refresh()
     publish()
   }
@@ -429,8 +492,9 @@ export default async function activate(orca: OrcaWorkerApi) {
   const exports = new Map<number, string[]>()
   orca.panels.handle('tavern.export', async ({ id, index }) => {
     if (id === undefined) {
+      const snapshot = store.data
       id = ++exportId
-      exports.set(id, portableChunks(store.data))
+      exports.set(id, portableChunks(snapshot.activity ? { ...snapshot, activity: pruneActivity(snapshot.activity, Date.now()) } : snapshot))
       if (exports.size > 8) exports.delete(exports.keys().next().value!)
     }
     const chunks = exports.get(id)
