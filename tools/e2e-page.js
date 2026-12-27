@@ -1,10 +1,14 @@
 // Runs inside the browser for tools/e2e.mjs: a pretend Orca, the real worker, then the real panel.
 import activate from './src/worker.js'
+import { exportFrame } from './src/export-frame.js'
+import { portableChunks } from './src/portable.js'
+import { portableView } from './ui/portable.js'
 import { mount } from './ui/app.js'
 import { shopView } from './ui/bag.js'
 import { galleryView } from './ui/gallery.js'
 import { strings } from './ui/i18n.js'
 import { reportView } from './ui/keeper.js'
+import { arrange } from './ui/dom.js'
 
 const query = new URLSearchParams(location.search)
 
@@ -15,6 +19,24 @@ if (query.has('narrow')) {
   query.delete('narrow')
   frame.src = `index.html?${query}`
   document.body.replaceChildren(frame)
+  if (query.has('compact-check')) {
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    const doc = frame.contentDocument
+    const side = doc.querySelector('.side')
+    const main = doc.querySelector('.main')
+    const button = side.querySelector('.card.help .pick')
+    button.focus()
+    await new Promise((resolve) => setTimeout(resolve, 6000))
+    const checks = [
+      ['no horizontal overflow', doc.documentElement.scrollWidth <= doc.documentElement.clientWidth],
+      ['attention list comes first', side.getBoundingClientRect().top < main.getBoundingClientRect().top],
+      ['focus survives refresh', doc.activeElement === button],
+    ]
+    const report = document.createElement('pre')
+    report.id = 'report'
+    report.textContent = checks.map(([name, ok]) => `${ok ? 'ok' : 'FAIL'} ${name}`).join('\n')
+    document.body.append(report)
+  }
 } else await run()
 
 async function run() {
@@ -27,6 +49,7 @@ async function run() {
     b: [agent('s2', 'codex', 'waiting')],
     c: [agent('s3', 'antigravity', 'done')]
   }
+  if (query.has('onboarding')) for (const key of Object.keys(world)) delete world[key]
   const projects = {}
   // A full guild, with the long names of real life. A number asks for a crowd that large, in three projects.
   if (Number(query.get('crowd'))) clans(Number(query.get('crowd')))
@@ -185,7 +208,7 @@ async function run() {
   const listeners = {}
   let focusWorks = true
 
-  await activate({
+  const workerApi = {
     host: {
       async call(method, params) {
         calls.push([method, params])
@@ -204,7 +227,8 @@ async function run() {
     panels: { handle: (name, handler) => (handlers[name] = handler), post: (name, data) => listeners[name]?.(structuredClone(data)) },
     commands: { register: () => {} },
     log: (message) => fail(message)
-  })
+  }
+  await activate(workerApi)
 
   // Orca refuses a message with a field set to undefined.
   const json = (value) => {
@@ -214,7 +238,10 @@ async function run() {
     })
     return value
   }
+  let saveOutcome = 'saved'
+  const savedExports = []
   window.orca = {
+    files: { saveAs: (options) => { savedExports.push(options); return saveOutcome === 'failed' ? Promise.reject(new Error('save failed')) : Promise.resolve({ status: saveOutcome }) } },
     locale: query.get('lang') ?? 'en',
     // Orca tells a new listener which workspace is open.
     on: (name, handler) => {
@@ -231,8 +258,8 @@ async function run() {
   addEventListener('unhandledrejection', (event) => errors.push(String(event.reason)))
   // An Orca that never answers leaves the doors shut.
   if (query.get('scene') === 'doors') orca.plugin = { request: () => new Promise(() => {}), on: () => {} }
-  if (query.get('scene') === 'doors') return void mount(document.getElementById('app'))
-  await mount(document.getElementById('app'))
+  if (query.get('scene') === 'doors') return void mount(document.getElementById('app'), exportFrame(orca))
+  await mount(document.getElementById('app'), exportFrame(orca))
 
   const $ = (selector) => document.querySelector(selector)
   const $$ = (selector) => [...document.querySelectorAll(selector)]
@@ -245,6 +272,38 @@ async function run() {
   const pick = (type) => click(card(type).querySelector('.pick'))
   const tab = (name) => click($(`[data-tab=${name}]`))
 
+  if (query.get('onboarding') === 'test') {
+    const lines = []
+    const check = (name, ok) => lines.push(`${ok ? 'ok' : 'FAIL'} ${name}`)
+    const guide = () => $('.onboarding')
+    const visible = () => guide().checkVisibility()
+    const reopen = async () => { document.getElementById('app').replaceChildren(); await mount(document.getElementById('app')) }
+    const buttons = () => guide().querySelectorAll('button')
+    check('new empty guild offers welcome', visible())
+    await click(buttons()[1])
+    check('skip is stored separately', stored['tutorial.dismissed'] === true && !visible())
+    await reopen()
+    check('skip survives reopening', !visible())
+    await tab('settings')
+    await click($('.tutorial-replay'))
+    check('tutorial can be replayed', visible())
+    const saved = JSON.stringify(stored.save)
+    await click(buttons()[0])
+    check('replay starts demo', $$('.card').length === 3)
+    await click(buttons()[0]); await click(buttons()[0]); await click(buttons()[0])
+    check('completion leaves saved game untouched', !visible() && JSON.stringify(stored.save) === saved)
+    await click($('.news .demo'))
+    delete stored['tutorial.dismissed']
+    await activate(workerApi)
+    await reopen()
+    check('fresh preference offers welcome again', visible())
+    await click(buttons()[0]); await click(buttons()[0]); await click(buttons()[0]); await click(buttons()[0])
+    await click($('.news .demo'))
+    await reopen()
+    check('completion survives reopening', stored['tutorial.dismissed'] === true && !visible())
+    const pre = document.createElement('pre'); pre.id = 'report'; pre.textContent = lines.join('\n'); document.body.append(pre)
+    return
+  }
   if (!query.has('run')) {
     const place = $(`[data-place=${query.get('tab')}]:not([data-place=hall])`)
     if (place) await click(place)
@@ -341,6 +400,15 @@ async function run() {
   }
 
   try {
+    const list = document.createElement('div')
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    list.append(first, second)
+    document.body.append(list)
+    first.focus()
+    arrange(list, [second, first])
+    check('reordering keeps focus on the same control', document.activeElement === first && list.firstElementChild === second)
+    list.remove()
     check('opens on the tavern only', visible().join() === '.stage')
     check('draws a card and a hero for each agent', $$('.card').length === 3 && $$('.sprite').length === 3)
     check('lists who needs you first', $$('.card')[0] === card('codex'))
@@ -464,9 +532,36 @@ async function run() {
     check('and stays chosen after a refresh', plot === $$('.plot')[1] && plot.classList.contains('selected'))
     await click($('[data-place=hall]'))
     await tab('settings')
+    const nameBox = $('.guild-name-settings')
+    const nameInput = nameBox.querySelector('input')
+    const [saveName, resetName] = nameBox.querySelectorAll('button')
+    nameInput.value = '  <b>Guild</b>  '
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await change()
+    check('refresh keeps the guild name being typed', nameInput.value === '  <b>Guild</b>  ')
+    await click(saveName)
+    check('saves the trimmed guild name', stored.save.guild.name === '<b>Guild</b>')
+    await tab('hall')
+    check('shows markup as text in the hall', $('.guild-name').textContent === '<b>Guild</b>' && !$('.guild-name b'))
+    await tab('settings')
+    await click(resetName)
+    await tab('hall')
+    check('restores the default guild name', $('.guild-name').textContent === 'The Guild' && !('name' in stored.save.guild))
+    await tab('settings')
     const speaker = () => $$('.page .demo').find((node) => /[🔊🔇]/u.test(node.textContent))
     await click(speaker())
     check('turns sounds on', speaker().textContent.includes('🔊') && stored.save.guild.sound === true)
+    const emblemControls = $$('.emblem-editor select')
+    const preview = () => $('.guild-emblem')
+    emblemControls[0].value = '★'
+    emblemControls[0].dispatchEvent(new Event('change', { bubbles: true }))
+    await wait()
+    emblemControls[1].value = '#173d50'
+    emblemControls[1].dispatchEvent(new Event('change', { bubbles: true }))
+    await wait()
+    check('saves both emblem choices and updates the preview', stored.save.guild.emblem?.symbol === '★' && stored.save.guild.emblem?.color === '#173d50' && preview().textContent === '★' && getComputedStyle(preview()).backgroundColor === 'rgb(23, 61, 80)')
+    await change()
+    check('keeps the emblem choices after refresh', emblemControls[0].value === '★' && emblemControls[1].value === '#173d50')
     await tab('board')
     check('shows missions and achievements', visible().length === 0 && $$('.goal').filter((node) => node.closest('.press + .boxes')).length === 13)
     check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
@@ -500,17 +595,72 @@ async function run() {
     await click($('.edit button'))
     check('renames a hero and changes the class', card('claude').textContent.includes('Sir Reads-a-lot') && $('.hero-head').textContent.includes('Healer') && !seen('.edit'))
     await click($('.hero-head .pencil'))
+    check('the original name remains accessible', field().value === 'Sir Reads-a-lot')
+    const nickname = () => $$('.edit input')[1]
+    nickname().value = 'Scout'
+    await click($('.edit button'))
+    check('the hall shows the nickname and keeps other heroes separate', card('claude').textContent.includes('Scout') && !card('codex').textContent.includes('Scout'))
+    await click($('[data-place=map]'))
+    check('the map shows the nickname', $$('.map .token').some((token) => token.title.includes('Scout')))
+    await click($('[data-place=hall]'))
+    await click($('.hero-head .pencil'))
+    check('the original name remains editable beside the nickname', field().value === 'Sir Reads-a-lot' && nickname().value === 'Scout')
+    nickname().value = ''
+    await click($('.edit button'))
+    check('removing the nickname restores the original name', card('claude').textContent.includes('Sir Reads-a-lot') && !card('claude').textContent.includes('Scout'))
+    await click($('.hero-head .pencil'))
     field().value = 'half typed'
     await change()
     check('a refresh keeps what is being typed', field().value === 'half typed')
     check('shows the deeds', $('.page .boxes').textContent.includes('Tasks finished: 1'))
     await tab('settings')
 
+    // The save adapter receives the prepared JSON directly from a fresh save click.
+    const beforeExport = structuredClone(stored.save)
+    stored['backup.test'] = { privateBackupSentinel: true }
+    stored.visit = { privateVisitSentinel: true }
+    const beforeStorage = structuredClone(stored)
+    const button = (text) => $$('.page button').find((node) => node.textContent === text)
+    check('settings explains the private data in an export', button('Prepare export').parentElement.textContent.includes('task names'))
+    await click(button('Prepare export'))
+    check('prepares before asking to save', savedExports.length === 0 && !button('Save export').hidden)
+    saveOutcome = 'cancelled'
+    await click(button('Save export'))
+    check('reports cancellation and permits retry', button('Save export').parentElement.textContent.includes('Save cancelled') && !button('Save export').disabled)
+    saveOutcome = 'failed'
+    await click(button('Save export'))
+    check('reports save failure and permits retry', button('Save export').parentElement.textContent.includes('Could not export') && !button('Save export').disabled)
+    saveOutcome = 'saved'
+    await click(button('Save export'))
+    const saved = savedExports.at(-1)
+    const exported = JSON.parse(saved.data)
+    check('saves the complete simulated save with the Orca contract', saved.suggestedName === 'agent-tavern-guild.json' && saved.mimeType === 'application/json' && exported.format === 'agent-tavern' && exported.version === 1 && JSON.stringify(exported.save) === JSON.stringify(beforeExport))
+    check('reports success and excludes private local state', button('Save export').parentElement.textContent.includes('Guild export saved') && !saved.data.includes('privateBackupSentinel') && !saved.data.includes('privateVisitSentinel'))
+    check('export does not mutate storage', JSON.stringify(stored) === JSON.stringify(beforeStorage))
+
+    const large = structuredClone(beforeExport)
+    large.journal.large = { entries: [{ quest: '😀"\\'.repeat(90000), at: 1, mood: 'rest' }], seen: 1, quests: 0 }
+    const chunks = portableChunks(large)
+    const exportHandler = handlers['tavern.export']
+    handlers['tavern.export'] = async ({ index = 0 }) => ({ id: 100, index, total: chunks.length, chunk: chunks[index] })
+    await click(button('Prepare export'))
+    await click(button('Save export'))
+    check('saves a snapshot above 256 KiB without losing data', chunks.length > 1 && JSON.stringify(JSON.parse(savedExports.at(-1).data).save) === JSON.stringify(large))
+    handlers['tavern.export'] = exportHandler
+
+    const fallback = portableView(strings('en'), { prepare: async () => saved.data })
+    document.body.append(fallback)
+    await click(fallback.querySelector('button'))
+    check('unsupported frames offer private JSON for manual copying', fallback.textContent.includes('Copy the private JSON') && fallback.querySelector('textarea').value === saved.data && !fallback.querySelector('textarea').hidden)
+    fallback.remove()
+    delete stored['backup.test']
+
     const erase = () => $('.danger')
     await click(erase())
     check('asks before erasing', Object.keys(stored.save.journal).length > 0)
     await click(erase())
     for (let i = 0; i < 20 && gold() !== 100; i++) await wait()
+    check('erasing returns the emblem preview to its default', preview().textContent === '⚔' && emblemControls[1].value === '#572c30')
     check('erases all progress', gold() === 100 && !card('claude').textContent.includes('Sir Reads-a-lot') && $('.hero-head').textContent.includes('lv 1'))
     await tab('settings')
     const copy = () => $$('.goal').find((row) => row.textContent.includes('Before erasing'))
@@ -527,6 +677,7 @@ async function run() {
     await click(copy().querySelector('button'))
     await click(copy().querySelector('button'))
     for (let i = 0; i < 20 && !card('claude').textContent.includes('Sir Reads-a-lot'); i++) await wait()
+    check('restores the emblem choices', preview().textContent === '★' && emblemControls[0].value === '★' && emblemControls[1].value === '#173d50')
     check('brings the progress back', card('claude').textContent.includes('Sir Reads-a-lot'))
     check('without announcing old victories', $('.victory').hidden)
     await tab('hall')
@@ -682,6 +833,10 @@ async function run() {
     await change()
     check('and it stays unfolded', shownCards() === 12)
 
+    // Keep fixture timestamps and rendered wait durations on the same clock.
+    const realNow = Date.now
+    let clanNow = now + 59_999
+    Date.now = () => clanNow
     for (const id of Object.keys(world)) delete world[id]
     clans(43)
     await change()
@@ -719,6 +874,13 @@ async function run() {
     check('the map shows camps, not everyone', tokens >= 6 && tokens <= 12 && $$('.pin .number').filter(seenNode).length === 3)
     const lit = $$('.pin').find((node) => node.textContent.includes('53 min · signal lit'))
     check('a call lights a signal on the map', lit?.textContent.includes('Agent Tavern'))
+    clanNow += 1
+    await change()
+    await click($('[data-place=hall]'))
+    check('calls remain ordered across a minute', calls_().length === 3 && calls_()[0].textContent.includes('54 min') && calls_()[1].textContent.includes('13 min') && calls_()[2].textContent.includes('3 min'))
+    await click($('[data-place=map]'))
+    check('the signal advances across a minute', $$('.pin').some((node) => node.textContent.includes('54 min · signal lit') && node.textContent.includes('Agent Tavern')))
+    Date.now = realNow
     await click(lit)
     check('which leads to the caller', visible().join() === '.battle' && $('.hero-head').textContent.includes('review-ui'))
     await tab('hall')

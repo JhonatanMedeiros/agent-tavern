@@ -95,7 +95,10 @@ export type Loot = {
 }
 export const facesLord = (loot: Pick<Loot, 'boss' | 'raid'>) => !!(loot.boss || loot.raid)
 export type Guild = {
+  name?: string
+  emblem?: import('./emblem.ts').Emblem
   gold: number
+  nicknames?: Record<string, string>
   owned: Partial<Record<ItemId, number>>
   equipped: { [heroKey: string]: Gear }
   /** Whoever arrives is given the best spare pieces. */

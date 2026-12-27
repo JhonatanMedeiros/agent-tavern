@@ -94,6 +94,24 @@ export function pose(img: HTMLImageElement, hero: Dressed, xp: number, stance: P
 
 /** Puts these in order, moving only what is out of place, which keeps focus and clicks. */
 export function arrange(parent: HTMLElement, nodes: HTMLElement[]) {
+  // Moving the focused row itself blurs its control. Move its siblings around it instead.
+  const focused = nodes.findIndex((node) => node.contains(document.activeElement))
+  if (focused >= 0 && nodes[focused]!.parentElement === parent) {
+    for (const child of [...parent.children]) if (!nodes.includes(child as HTMLElement)) child.remove()
+    let next = nodes[focused]!
+    for (let i = focused - 1; i >= 0; i--) {
+      const node = nodes[i]!
+      if (node.nextElementSibling !== next) parent.insertBefore(node, next)
+      next = node
+    }
+    let previous = nodes[focused]!
+    for (let i = focused + 1; i < nodes.length; i++) {
+      const node = nodes[i]!
+      if (previous.nextElementSibling !== node) parent.insertBefore(node, previous.nextElementSibling)
+      previous = node
+    }
+    return
+  }
   for (const [index, node] of nodes.entries()) {
     if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null)
   }

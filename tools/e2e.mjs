@@ -52,13 +52,25 @@ const chrome = (size, ...args) =>
     { maxBuffer: 20e6 }
   )
 
+const reports = ['', '']
 let report = ''
+const compactReports = []
 const shot = (size, name, query, ...args) => () => chrome(size, ...args, `--screenshot=${join(out, `${name}.png`)}`, `${url}?${query}&lang=pt`)
 const jobs = [
   async () => {
     const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?run`)
-    report = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
+    reports[0] = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL the page did not finish'
   },
+  async () => {
+    const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?onboarding=test`)
+    reports[1] = (/<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL onboarding did not finish')
+  },
+  shot('1100,900', 'onboarding', 'onboarding=welcome'),
+  shot('900,1300', 'narrow-onboarding', 'onboarding=welcome&narrow=340'),
+  ...[320, 340].map((width) => async () => {
+    const { stdout } = await chrome('900,1300', '--dump-dom', `${url}?narrow=${width}&compact-check`)
+    compactReports.push(`${width}px: ${/<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL compact check did not finish'}`)
+  }),
   ...['hall', 'map', 'hero', 'shop', 'board', 'settings'].flatMap((tab) => [
     shot('1100,900', tab, `tab=${tab}`),
     shot('900,1300', `narrow-${tab}`, `tab=${tab}&narrow=340`)
@@ -119,6 +131,8 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }))
 rmSync(join(out, 'profiles'), { recursive: true, force: true })
 server.close()
+report = reports.join('\n')
+report += `\n${compactReports.join('\n')}`
 console.log(report)
 console.log(`screenshots: ${out}`)
 process.exit(report.includes('FAIL') ? 1 : 0)

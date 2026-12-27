@@ -237,6 +237,7 @@ export type TavernState = {
   /** Workspaces there was no room for, and how many of them wait for an answer. */
   leftOut?: { count: number; calling: number }
   visit?: Visit
+  tutorialDismissed?: boolean
   /** Heroes who left. */
   gone?: Gone[]
   /** Those a legend of unknown origin may have come from; there only when one needs it. */

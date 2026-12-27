@@ -1,3 +1,6 @@
+import { renameGuild, MAX_GUILD_NAME } from './guild-name.ts'
+import { emblemView, setEmblem } from './emblem.ts'
+import type { ExportAdapter } from './portable.ts'
 import type { Backup } from '../src/store.ts'
 import { gearView, shopView } from './bag.ts'
 import { boardView } from './board.ts'
@@ -10,6 +13,7 @@ import { noteView, pressView } from './press.ts'
 import { putOn } from './garb.ts'
 import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
+import { onboardingView, welcomeEligible } from './onboarding.ts'
 import { diaryView, reportView } from './keeper.ts'
 import { type Visit, absence, reportOf } from './report.ts'
 import { type Gone, newTrips } from './legends.ts'
@@ -20,6 +24,7 @@ import { mapView } from './map.ts'
 import { build } from './works.ts'
 import { yardView } from './yard.ts'
 import { sheetView } from './sheet.ts'
+import { importView } from './import.ts'
 import { clanLine, crestView } from './camp.ts'
 import { type Clan, byNeed, byRank, callNames, clanOf, clansOf, crowded, placeOf, raidOf, regionsOf, urgency } from './clans.ts'
 import { guildLevel, hallArt } from './world.ts'
@@ -106,7 +111,7 @@ function demoPast(now: number) {
 
 type View = { sprite: HTMLButtonElement; tag: HTMLElement; body: ReturnType<typeof walker>; bubble: HTMLElement; name: HTMLElement; crest: ReturnType<typeof crestView> }
 
-export async function mount(root: HTMLElement) {
+export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   const t = strings(orca.locale)
   const app = el('div', 'app')
   const stage = el('div', 'stage')
@@ -222,7 +227,7 @@ export async function mount(root: HTMLElement) {
     smith: (item) => void trade(() => orca.plugin.request('tavern.smith', { item }), (g) => smith(g, item, everyone()))
   })
   const gallery = galleryView(t, orca.locale, {
-    settle: (key, project) => void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh)
+    settle: (key, project) => { if (!demo) void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh) }
   })
   const board = boardView(t)
   const press = pressView(t, orca.locale)
@@ -243,21 +248,21 @@ export async function mount(root: HTMLElement) {
     dismiss: putAway
   })
   const sheet = sheetView(t, orca.locale, {
-    save: async (name, heroClass) => {
+    save: async (name, heroClass, nickname) => {
       const key = selected!
       editing = false
       if (demo) {
         agents = agents.map((agent) => (agent.key === key ? { ...agent, name, heroClass } : agent))
-        guild = reclass(guild, key, heroClass)
+        guild = { ...reclass(guild, key, heroClass), nicknames: { ...guild.nicknames, [key]: nickname } }
         render()
         return
       }
-      await orca.plugin.request('tavern.hero', { key, name, heroClass }).catch(() => ({ done: false }))
+      await orca.plugin.request('tavern.hero', { key, name, heroClass, nickname }).catch(() => ({ done: false }))
       await refresh()
     },
     reset: () => void swap(() => orca.plugin.request('tavern.reset', {})),
     restore: (slot) => void swap(() => orca.plugin.request('tavern.restore', { slot }))
-  })
+  }, exportAdapter)
   const places_ = { hall: stage, yard: yard.root, map: map.root, legends: gallery.root }
   const placeButtons = (Object.keys(places_) as Place[]).map((name) => {
     const button = el('button', '', t.places[name])
@@ -313,10 +318,43 @@ export async function mount(root: HTMLElement) {
   })
   const soundBox = el('div', 'box')
   soundBox.append(el('h3', '', t.sound), soundButton)
-  settings.append(soundBox, sheet.guildBoxes)
+  const nameBox = el('div', 'box guild-name-settings')
+  const nameLabel = el('label', '', t.guildName)
+  const nameInput = document.createElement('input')
+  nameInput.maxLength = MAX_GUILD_NAME * 2
+  let nameDirty = false
+  nameInput.oninput = () => { nameDirty = true }
+  nameLabel.append(nameInput)
+  const nameSave = el('button', 'demo', t.saveName)
+  const nameReset = el('button', 'demo', t.defaultName)
+  const setName = (name: string) => {
+    guild = renameGuild(guild, name)
+    nameDirty = false
+    nameInput.value = guild.name ?? ''
+    render()
+    if (!demo) void orca.plugin.request('tavern.guildName', { name }).catch(() => refresh())
+  }
+  nameSave.onclick = () => setName(nameInput.value)
+  nameReset.onclick = () => setName('')
+  nameBox.append(el('h3', '', t.guildName), nameLabel, nameSave, nameReset)
+  const guildHeading = el('h2', 'guild-name')
+  const emblem = emblemView(t.emblem, (value) => void trade(() => orca.plugin.request('tavern.emblem', { emblem: value }), (g) => setEmblem(g, value)))
+  const importer = importView(t, refresh)
+  const tutorialButton = el('button', 'demo tutorial-replay', t.tutorial.replay)
+  const tutorialBox = el('div', 'box')
+  tutorialBox.append(el('h3', '', t.tutorial.title), tutorialButton)
+  settings.append(nameBox, soundBox, emblem.root, tutorialBox, sheet.guildBoxes, importer)
   nav.append(...tabButtons, purse, cog)
   tabButtons.push(cog)
-  main.append(nav, victory.root, news, report.root, note.root, strip, scene, yard.page, head.root, diary.root, heroPage, shop.root, boardPage, settings)
+  const tutorial = onboardingView(t, {
+    start: () => { if (!demo) demoButton.click() },
+    show: (step) => { place = 'hall'; tab = step === 2 ? 'hero' : 'hall'; render() },
+    close: (dismiss) => {
+      if (dismiss) void orca.plugin.request('tavern.tutorial.dismiss', {}).catch(() => {})
+    }
+  })
+  tutorialButton.onclick = () => { tab = 'hall'; place = 'hall'; tutorial.offer(); render() }
+  main.append(nav, victory.root, tutorial.root, news, report.root, note.root, strip, guildHeading, scene, yard.page, head.root, diary.root, heroPage, shop.root, boardPage, settings)
   // Until the first answer arrives only the hall shows.
   for (const node of [map.root, yard.root, yard.page, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, settings, strip, news]) node.hidden = true
   app.append(main, side)
@@ -338,6 +376,7 @@ export async function mount(root: HTMLElement) {
   let guild: Guild = newGuild()
   let demo = false
   let loaded = false
+  let offered = false
   let swapping = false
   let backups: Backup[] = []
   let failed = false
@@ -498,12 +537,15 @@ export async function mount(root: HTMLElement) {
   }
 
   function render() {
+    guildHeading.textContent = guild.name || t.guild
+    guildHeading.hidden = tab !== 'hall' || place !== 'hall'
+    if (!nameDirty && document.activeElement !== nameInput) nameInput.value = guild.name ?? ''
     const now = Date.now()
     const keyed = [...agents].sort(byNeed).map((agent) => ({ key: agent.key, agent }))
     const crowd = crowded(agents)
     const clans = crowd ? clansOf(agents, journal) : []
     const leaders = new Set(clans.map((clan) => clan.leader.key))
-    const names = callNames(agents, crowd ? t.ofClan : (name) => name)
+    const names = callNames(agents.map((agent) => ({ ...agent, name: guild.nicknames?.[agent.key] || agent.name })), crowd ? t.ofClan : (name) => name)
     const staged = (crowd ? byRank(agents, clans) : keyed.map((h) => h.agent)).slice(0, MAX_SPRITES)
     const onStage = new Set(staged.map((agent) => agent.key))
     const heroes = new Map(keyed.map((h) => [h.key, h.agent]))
@@ -654,6 +696,7 @@ export async function mount(root: HTMLElement) {
       else button.removeAttribute('aria-current')
     }
     paint(purse, `🪙 ${guild.gold}`)
+    importer.hidden = demo
     soundButton.textContent = guild.sound ? `🔊 ${t.soundOff}` : `🔇 ${t.soundOn}`
     const who = selected ? heroes.get(selected) : undefined
     const known = who && { name: names.get(who.key)!, heroClass: who.heroClass }
@@ -670,6 +713,7 @@ export async function mount(root: HTMLElement) {
       press.render(guild)
       board.render(guild, journal)
     }
+    if (tab === 'settings') emblem.render(guild)
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 
     diary.root.hidden = !selected || outside || tab !== 'hall'
@@ -688,6 +732,10 @@ export async function mount(root: HTMLElement) {
         return moodOf(hero.state) === 'help' && (!before || moodOf(before.state) !== 'help')
       })
       if (calls && state.guild.sound) play('help')
+    }
+    if (!offered) {
+      offered = true
+      if (welcomeEligible(state)) tutorial.offer()
     }
     loaded = true
     leftOut = state.leftOut
@@ -751,6 +799,7 @@ export async function mount(root: HTMLElement) {
 
   demoButton.onclick = () => {
     demo = !demo
+    if (!demo) tutorial.hide()
     editing = false
     restFolded = null
     // The next real state is where we left off, not a list of fresh victories.
@@ -769,7 +818,7 @@ export async function mount(root: HTMLElement) {
 
   let told = 0
   function present() {
-    if (Date.now() - told < PRESENT_MS) return
+    if (demo || Date.now() - told < PRESENT_MS) return
     told = Date.now()
     void orca.plugin.request('tavern.visit', {}).catch(() => {})
   }

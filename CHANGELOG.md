@@ -2,6 +2,13 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.28.0
+
+- Name the guild, design its emblem and give heroes nicknames that follow them across sessions.
+- Export progress to a private JSON file and preview an import before replacing the current guild.
+- Replay the welcome guide from settings and use a demo without changing saved progress.
+- Keep agents waiting for input easy to reach in a narrow sidebar without losing keyboard focus.
+
 ## 0.27.4
 
 - Use a wizard hat for the Agent Tavern panel in Orca's right sidebar.

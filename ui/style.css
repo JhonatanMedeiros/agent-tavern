@@ -38,7 +38,7 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 .cog .symbol { font-size: 16px; }
 .bubble .icon { width: 1.4em; height: 1.4em; vertical-align: -.3em; }
 .price:disabled .icon { filter: grayscale(.8); }
-.news { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.onboarding-actions, .news { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .notice { margin: 0; color: var(--dim); }
 .notice.calling { color: var(--help); }
 
@@ -74,6 +74,9 @@ nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var
 :is(.demo, .price, .pill):hover:not(:disabled) { filter: brightness(1.15); }
 :is(.demo, .price):active:not(:disabled) { translate: 0 1px; }
 .price:disabled { cursor: default; background: #2a2421; border-color: #463c35; color: #a89c8a; }
+
+.guild-name { margin: 0; color: var(--title); font: 700 18px var(--serif); overflow-wrap: anywhere; }
+.guild-name-settings label { flex: none; }
 
 /* The hall */
 .place { position: relative; }
@@ -480,6 +483,10 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 
 /* A side panel: the hall is zoomed in and the map keeps only what there is room for. */
 @media (max-width: 420px) {
+  /* Calls come into view before the hall; the list remains the same set of controls. */
+  .app[data-tab=hall]:has(.side .card.help) > .side { grid-row: 1; max-height: 40vh; overflow-y: auto; }
+  .app[data-tab=hall]:has(.side .card.help) > .main { grid-row: 2; }
+  .card .head > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab { padding: 8px 6px; font-size: 12px; }
   .tab .words { margin-left: 3px; }
   .purse { font-size: 12px; }
@@ -502,3 +509,7 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
   .strike { animation: none; opacity: 1; }
   .doors.open { visibility: hidden; }
 }
+
+.guild-emblem { display: grid; place-items: center; width: 4rem; height: 4.5rem; color: #fff; border: 2px solid #e8cb83; border-radius: 0.4rem 0.4rem 50% 50%; font-size: 2rem; }
+.emblem-editor label { display: block; flex: none; margin-top: 0.5rem; }
+.emblem-editor select { margin-inline-start: 0.5rem; }
