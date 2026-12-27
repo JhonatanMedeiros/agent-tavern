@@ -354,6 +354,24 @@ async function run() {
     await click($('.news .demo'))
     await tab('board')
     check('leaving demo restores the saved event result without another reward', JSON.stringify(stored.save.guild.event) === realEvent && stored.save.guild.gold === 150 && eventBox().textContent.includes('Success!') && $('.purse').textContent.includes('150'))
+    const fought = structuredClone(await handlers['tavern.state']({}))
+    const fighter = fought.heroes[0]
+    fighter.state = 'working'
+    fought.journal[fighter.key].open = { id: 'raid', session: fighter.session, startedAt: now, worked: 0, since: now, seenAt: now }
+    fought.dungeons = [{ clan: 'alpha', members: [fighter.key], contributions: 2, defeated: false, receipts: ['one', 'two'], day: 1, tasks: [{ hero: fighter.key, seed: `${fighter.key}:raid` }] }]
+    fought.guild.owned.cat = 1
+    fought.guild.equipped[fighter.key] = { pet: 'cat' }
+    fought.guild.companions = { [fighter.key]: { cat: 3 } }
+    listeners['tavern.changed'](structuredClone(fought))
+    await tab('hall')
+    await pick(fighter.agent)
+    await tab('hero')
+    check('the fight tells the progress of the shared dungeon', $('.banner').textContent.includes('Shared boss · 2/5 tasks') && $('.fighter.foe').innerHTML.includes('width: 60%'))
+    check('a grown companion shows its stage and what is next', !!$('.pet[data-stage="2"]') && document.body.textContent.includes('Companion stage 2 · Next stage: 3/10 tasks'))
+    fought.heroes[0].state = 'waiting'
+    listeners['tavern.changed'](structuredClone(fought))
+    await wait()
+    check('news of the dungeon never covers a call for help', !$('.banner').textContent.includes('Shared boss') && $('.banner').textContent !== '')
     check('no browser errors in event interaction', errors.length === 0)
     const pre = document.createElement('pre'); pre.id = 'report'; pre.textContent = lines.join('\n'); document.body.append(pre)
     return
