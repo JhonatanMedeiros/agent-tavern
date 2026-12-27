@@ -38,27 +38,36 @@ const validDay = (day: string) => {
 const finite = (n: number) => Number.isSafeInteger(n) && n >= 0
 const same = (a: { day: string; heroKey: string; projectKey: string }, b: { day: string; heroKey: string; projectKey: string }) => a.day === b.day && a.heroKey === b.heroKey && a.projectKey === b.projectKey
 
-/**
- * Retain the current and previous calendar week (Monday to Sunday). Rejected observations leave
- * the retained ledger unchanged, including when the cap is reached: checkpoints are not evicted early.
- * Each row accepts only a strictly newer observation timestamp. Deltas must cover only time
- * after its checkpoint. Pass now explicitly for deterministic retention.
- */
-export function accumulateActivity(ledger: ActivityLedger, observation: ActivityObservation, now: number): ActivityLedger {
-  if (!Number.isFinite(now)) return ledger
+function retentionStart(now: number): string | null {
+  if (!Number.isFinite(now)) return null
   const date = new Date(now)
-  if (!Number.isFinite(date.getTime())) return ledger
+  if (!Number.isFinite(date.getTime())) return null
   date.setHours(12, 0, 0, 0)
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7) - 7)
-  const first = dayAt(date.getTime())
+  return dayAt(date.getTime())
+}
+
+/** Retain the current and previous calendar week, even when there are no observations. */
+export function pruneActivity(ledger: ActivityLedger, now: number): ActivityLedger {
+  const first = retentionStart(now)
+  if (!first) return ledger
   const today = dayAt(now)
   const keep = (day: string) => day >= first && day <= today
-  const base: ActivityLedger = {
+  return {
     rows: ledger.rows.filter(x => keep(x.day)),
     completions: ledger.completions.filter(x => keep(x.day)), pending: ledger.pending.filter(x => keep(x.day))
   }
+}
+
+/**
+ * Rejected observations leave the retained ledger unchanged, including when the cap is reached.
+ * Each row accepts only a strictly newer timestamp; deltas cover time after its checkpoint.
+ */
+export function accumulateActivity(ledger: ActivityLedger, observation: ActivityObservation, now: number): ActivityLedger {
+  const base = pruneActivity(ledger, now)
   const o = observation
-  if (!validDay(o.day) || !keep(o.day) || !o.id || !o.heroKey || !o.projectKey || !o.projectName ||
+  const first = retentionStart(now)
+  if (!first || !validDay(o.day) || o.day < first || o.day > dayAt(now) || !o.id || !o.heroKey || !o.projectKey || !o.projectName ||
       !finite(o.observedAt) || o.observedAt > now || !finite(o.workedMs) || !finite(o.waitedMs) ||
       !finite(o.pending) || !Array.isArray(o.completions) || o.completions.some(id => typeof id !== 'string' || !id)) return base
   const checkpoint = base.pending.find(p => same(p, o))

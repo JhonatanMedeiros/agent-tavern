@@ -1,4 +1,4 @@
-import { accumulateActivity, emptyActivity } from '../ui/activity.ts'
+import { accumulateActivity, emptyActivity, pruneActivity } from '../ui/activity.ts'
 import { workedSlices } from '../ui/work-time.ts'
 import { waitedSlices } from '../ui/wait-time.ts'
 import { renameGuild } from '../ui/guild-name.ts'
@@ -84,7 +84,6 @@ export default async function activate(orca: OrcaWorkerApi) {
     const present = new Set(state.heroes.map((hero) => hero.key))
     const left = new Set(state.gone?.map((hero) => hero.key))
     let sent = state
-    if (!fits({ ...state, backups: store.backups() })) sent = { ...state, activity: [] }
     for (const lines of [30, 8, 2, 0]) {
       const journal = Object.fromEntries(
         Object.entries(state.journal).map(([key, hero]) => {
@@ -95,6 +94,9 @@ export default async function activate(orca: OrcaWorkerApi) {
       sent = { ...sent, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
+    // Only discard activity after trying to fit it alongside the trimmed diaries.
+    sent = { ...sent, activity: [] }
+    if (fits(sent)) return sent
     // Last resort: only those on screen.
     const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
     return { ...sent, journal, gone: [], projects: [], activity: [] }
@@ -179,6 +181,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const enrolled = enrol(before.roster, found)
     const present = new Set(enrolled.heroes.map((hero) => hero.key))
     const now = Date.now()
+    ledger = pruneActivity(ledger, now)
     const followed = follow(enrolled.roster, enrolled.heroes, sight, before.journal, now)
     const heroes: Hero[] = enrolled.heroes.map((hero) => {
       const back = followed.roster.trails?.[hero.key]?.back
@@ -204,11 +207,15 @@ export default async function activate(orca: OrcaWorkerApi) {
           workedMs: 0, waitedMs: 0, pending: 0, completions: [] }, now)
       }
       const intervals: { start: number; end: number; state: Hero['state'] }[] = []
-      if (previous && now >= previous.at && now - previous.at <= 180_000 && previous.hero.clan?.id === project.id) {
+      if (previous && previous.hero.session === hero.session && now >= previous.at && now - previous.at <= 180_000 && previous.hero.clan?.id === project.id) {
         const transition = Math.max(previous.at, Math.min(now, hero.stateStartedAt))
-        if (hero.state === previous.hero.state) intervals.push({ start: previous.at, end: now, state: hero.state })
+        if (hero.state === previous.hero.state) {
+          // A later start reveals an unobserved transition. Only the current run is known.
+          const start = hero.stateStartedAt > previous.hero.stateStartedAt ? transition : previous.at
+          intervals.push({ start, end: now, state: hero.state })
+        }
         else {
-          intervals.push({ start: previous.at, end: transition, state: previous.hero.state })
+          // Earlier states may have changed more than once between observations.
           intervals.push({ start: transition, end: now, state: hero.state })
         }
       }
@@ -216,14 +223,22 @@ export default async function activate(orca: OrcaWorkerApi) {
       const wait = waitedSlices(intervals.filter(i => i.state === 'waiting' || i.state === 'blocked'))
       const day = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
       const today = day(now)
-      const days = new Set([today, ...work.map(x => x.day), ...wait.map(x => x.day)])
+      const completionAt = Number.isFinite(hero.stateStartedAt) && hero.stateStartedAt <= now &&
+        hero.stateStartedAt >= (adopted.journal[key]?.open?.startedAt ?? 0) ? hero.stateStartedAt : now
+      const completionDay = day(completionAt)
+      const completed = next.finished.filter(q => q.key === key).map(q => q.seed)
+      const days = new Set([today, ...work.map(x => x.day), ...wait.map(x => x.day), ...(completed.length ? [completionDay] : [])])
       for (const date of days) {
         const isToday = date === today
+        const [year, month, dayOfMonth] = date.split('-').map(Number) as [number, number, number]
+        const midnight = new Date(year, month - 1, dayOfMonth + 1).getTime()
+        const boundary = intervals.find(i => i.start < midnight && i.end >= midnight)
+        const priorPending = ledger.rows.find(r => r.day === date && r.heroKey === key && r.projectKey === project.id)?.pending ?? 0
         ledger = accumulateActivity(ledger, { id: `${key}:${date}:${now}`, day: date, heroKey: key,
           projectKey: project.id, projectName: project.name, observedAt: now,
           workedMs: work.find(x => x.day === date)?.ms ?? 0, waitedMs: wait.find(x => x.day === date)?.ms ?? 0,
-          pending: isToday ? Number(hero.state === 'waiting' || hero.state === 'blocked') : Number(previous?.hero.state === 'waiting' || previous?.hero.state === 'blocked'),
-          completions: isToday ? next.finished.filter(q => q.key === key).map(q => q.seed) : [] }, now)
+          pending: isToday ? Number(hero.state === 'waiting' || hero.state === 'blocked') : boundary ? Number(boundary.state === 'waiting' || boundary.state === 'blocked') : priorPending,
+          completions: date === completionDay ? completed : [] }, now)
       }
     }
     observations = new Map([...observed].map(([key, hero]) => [key, { hero, at: now }]))
@@ -477,8 +492,9 @@ export default async function activate(orca: OrcaWorkerApi) {
   const exports = new Map<number, string[]>()
   orca.panels.handle('tavern.export', async ({ id, index }) => {
     if (id === undefined) {
+      const snapshot = store.data
       id = ++exportId
-      exports.set(id, portableChunks(store.data))
+      exports.set(id, portableChunks(snapshot.activity ? { ...snapshot, activity: pruneActivity(snapshot.activity, Date.now()) } : snapshot))
       if (exports.size > 8) exports.delete(exports.keys().next().value!)
     }
     const chunks = exports.get(id)

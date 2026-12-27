@@ -28,7 +28,7 @@ h3 small { font: 12px system-ui, sans-serif; color: var(--dim); }
 .icon { display: inline-block; width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -.25em; }
 
 /* Pages */
-nav { display: flex; align-items: center; gap: 4px; border-bottom: 2px solid var(--wood-line); }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-bottom: 2px solid var(--wood-line); }
 .tab { padding: 8px 10px; margin-bottom: -2px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); font-weight: 600; white-space: nowrap; }
 .tab .words { margin-left: 5px; }
 .tab:hover { color: var(--text); }
@@ -519,5 +519,3 @@ button.deed:hover, button.deed[aria-pressed=true] { background: var(--raised); }
 .ledger-filters label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 4px; min-width: 0; }
 .ledger-result p { overflow-wrap: anywhere; }
 .ledger-line { padding: 8px; background: var(--hole); border-radius: 6px; }
-
-@media (max-width: 420px) { nav { flex-wrap: wrap; } }

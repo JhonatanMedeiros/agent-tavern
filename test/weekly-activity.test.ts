@@ -17,7 +17,7 @@ test('compares equivalent weekdays and stable identities, ignoring later weekday
   assert.deepEqual(result.previous, { completed: 3, workedMs: 3000, waitedMs: 6000 })
   assert.equal(result.days, 2)
   assert.equal(result.pairs, 2)
-  assert.equal(result.partial, false)
+  assert.equal(result.partial, true)
 })
 
 test('missing baseline or a different identity is unknown, not zero', () => {

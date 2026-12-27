@@ -719,7 +719,11 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
       press.render(guild, demo ? [] : activityRows)
       board.render(guild, journal)
     }
-    if (tab === 'book') ledger.render(activity, names, now)
+    if (tab === 'book') {
+      const labels = new Map(names)
+      for (const hero of gone) if (!labels.has(hero.key)) labels.set(hero.key, guild.nicknames?.[hero.key] || hero.name)
+      ledger.render(activity, labels, now, agents)
+    }
     if (tab === 'settings') emblem.render(guild)
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 

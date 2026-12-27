@@ -30,7 +30,7 @@ if (query.has('narrow')) {
     await new Promise((resolve) => setTimeout(resolve, 6000))
     const checks = [
       ['no horizontal overflow', doc.documentElement.scrollWidth <= doc.documentElement.clientWidth],
-      ['attention list comes first', side.getBoundingClientRect().top < main.getBoundingClientRect().top],
+      ['attention list comes first at compact widths', frame.clientWidth > 420 || side.getBoundingClientRect().top < main.getBoundingClientRect().top],
       ['focus survives refresh', doc.activeElement === button],
     ]
     const report = document.createElement('pre')
@@ -247,6 +247,17 @@ async function run() {
     handlers['tavern.state'] = async (input) => ({ ...await state(input), activity })
   }
 
+  if (query.get('scene') === 'ledger') {
+    const day = new Date(now)
+    const localDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    previewActivity = [
+      { day: localDay, heroKey: 'a|claude|0', projectKey: 'p1', projectName: 'Alpha', completed: 2, workedMs: 600000, waitedMs: 60000, pending: 1 },
+      { day: localDay, heroKey: 'b|codex|0', projectKey: 'p2', projectName: 'Beta', completed: 3, workedMs: 120000, waitedMs: 0, pending: 1 }
+    ]
+    const state = handlers['tavern.state']
+    handlers['tavern.state'] = async (input) => ({ ...await state(input), activity: previewActivity })
+  }
+
   // Orca refuses a message with a field set to undefined.
   const json = (value) => {
     JSON.stringify(value, (key, one) => {
@@ -336,7 +347,6 @@ async function run() {
     if (query.get('scene') === 'yard-forge') await click($('.plot'))
     else if (['legends', 'mentor', 'origin'].includes(query.get('scene')) && query.get('tab') === 'legends') await click($('.portrait-of'))
     else if (query.get('tab') && !place) await tab(query.get('tab'))
-    if (query.get('scene') === 'ledger') listeners['tavern.changed'](await ledgerState())
     if (query.get('scene') === 'yard-pets') {
       const wolf = () => $$('.ware').find((node) => /wolf|lobo/i.test(node.textContent)).querySelector('.price')
       await click($('[data-section=pets]'))
@@ -597,10 +607,19 @@ async function run() {
     const noHistory = structuredClone(workerState); delete noHistory.activity
     listeners['tavern.changed'](noHistory)
     check('ledger shows missing history', $('.ledger-result').textContent.includes('No activity recorded'))
+    const absent = structuredClone(workerState)
+    absent.activity = [{ ...workerState.activity[0], heroKey: '/private/path|codex|0' }]
+    listeners['tavern.changed'](absent)
+    check('missing agents never expose workspace paths in ledger labels', $('.ledger').textContent.includes('Agent #') && !$('.ledger').textContent.includes('/private/path'))
     const ledgerSample = await ledgerState()
     listeners['tavern.changed'](ledgerSample)
     const filters = $$('.ledger-filters select')
     check('ledger shows observed totals', $('.ledger-result').textContent.includes('Alpha') && $('.ledger-result').textContent.includes('Beta'))
+    ledgerSample.heroes = ledgerSample.activity.map((row, i) => ({ ...workerState.heroes[i], key: row.heroKey, state: 'waiting', clan: { id: row.projectKey, name: row.projectName } }))
+    previewActivity = ledgerSample.activity
+    workerApi.panels.post('tavern.changed', { ...workerState, heroes: ledgerSample.heroes })
+    check('ledger preview survives a worker refresh', $('.ledger-result').textContent.includes('Alpha') && $('.ledger-result').textContent.includes('Beta') && $('.ledger-result').textContent.includes('12 min'))
+    previewActivity = undefined
     check('daily report shows distinct waiting heroes', $$('.ledger .sums b')[2].textContent === '2')
     filters[2].value = 'p1'; filters[2].dispatchEvent(new Event('change'))
     check('ledger filters projects', $('.ledger-result').textContent.includes('Alpha') && !$('.ledger-result').textContent.includes('Beta'))
@@ -609,13 +628,35 @@ async function run() {
     filters[1].value = 'a|claude|0'; filters[1].dispatchEvent(new Event('change')); filters[1].focus()
     listeners['tavern.changed'](structuredClone(ledgerSample))
     check('ledger preserves filters and focus on refresh', filters[1].value === 'a|claude|0' && filters[2].value === 'p1' && document.activeElement === filters[1])
+    const unavailable = structuredClone(ledgerSample); unavailable.activity = []
+    listeners['tavern.changed'](unavailable)
+    check('ledger preserves filters and focus when activity disappears', filters[1].value === 'a|claude|0' && filters[2].value === 'p1' && document.activeElement === filters[1] && $('.ledger-result').textContent.includes('No activity recorded'))
+    listeners['tavern.changed'](structuredClone(ledgerSample))
+    check('ledger restores filtered results when activity returns', filters[1].value === 'a|claude|0' && filters[2].value === 'p1' && $('.ledger-result').textContent.includes('Alpha') && !$('.ledger-result').textContent.includes('Beta'))
+    const earlier = new Date(now); earlier.setDate(earlier.getDate() - (earlier.getDay() + 6) % 7 - 7)
+    const later = new Date(earlier); later.setDate(later.getDate() + 1)
+    const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const ambiguous = structuredClone(ledgerSample)
+    ambiguous.activity = [
+      { ...ledgerSample.activity[0], day: localDay(earlier) },
+      { ...ledgerSample.activity[0], day: localDay(earlier), projectKey: 'p2', projectName: 'Beta' },
+      { ...ledgerSample.activity[0], day: localDay(later), projectKey: 'p2', projectName: 'Beta' }
+    ]
+    filters[0].value = 'previous'; filters[0].dispatchEvent(new Event('change'))
+    listeners['tavern.changed'](ambiguous)
+    check('daily report warns of ambiguity on its own day', $('.ledger > section.box').textContent.includes('unknown') && !$('.ledger-result').textContent.includes('unknown'))
+    filters[0].value = 'current'; filters[0].dispatchEvent(new Event('change'))
+    listeners['tavern.changed'](structuredClone(ledgerSample))
     const moved = structuredClone(ledgerSample)
+    moved.activity = moved.activity.map(row => ({ ...row, day: localDay(earlier) }))
+    filters[0].value = 'previous'; filters[0].dispatchEvent(new Event('change'))
     moved.activity.push({ ...moved.activity[0], projectKey: 'p2', projectName: 'Beta', pending: 1 })
     listeners['tavern.changed'](moved)
-    check('ledger updates ambiguity outside the selected project', $('.ledger-result').textContent.includes('unknown'))
+    check('ledger flags ambiguous historical project moves', $('.ledger-result').textContent.includes('unknown'))
     listeners['tavern.changed'](structuredClone(ledgerSample))
     filters[0].value = 'previous'; filters[0].dispatchEvent(new Event('change'))
     check('ledger filters period', $('.ledger-result').textContent.includes('No activity recorded'))
+    listeners['tavern.changed'](structuredClone(workerState))
     await tab('board')
     const trendState = structuredClone(workerState)
     const current = new Date(now); const weekday = (current.getDay() + 6) % 7

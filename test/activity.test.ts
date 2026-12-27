@@ -93,7 +93,7 @@ test('worker accounts for sustained observed work and clears waiting on close', 
   assert.equal(state.activity.reduce((n: number, r: any) => n + r.workedMs, 0), 21_000_000)
   assert.equal(state.activity.length, 2)
   agent.sessionId = 'reconnected'; now += 10_000; state = await orca.state()
-  assert.equal(state.activity.reduce((n: number, r: any) => n + r.workedMs, 0), 21_010_000)
+  assert.equal(state.activity.reduce((n: number, r: any) => n + r.workedMs, 0), 21_000_000)
   agent.state = 'waiting'; agent.stateStartedAt = now
   now += 10_000; await orca.state()
   now += 10_000; state = await orca.state()
@@ -129,5 +129,49 @@ test('reopen keeps checkpoints and a replacement session does not fabricate a co
   assert.equal(state.activity[0].completed, 1)
   now += 10_000; state = await reopened.state()
   assert.equal(state.activity[0].completed, 1)
+  deactivate()
+})
+
+test('does not fill unseen same-state transitions or session changes', async (t) => {
+  let now = local(2026, 12, 21)
+  t.mock.method(Date, 'now', () => now)
+  const agent = { terminalId: 'continuity', sessionId: 'one', title: null, agent: 'agent', state: 'working', stateStartedAt: now }
+  const orca = await start({ w: [agent] })
+  await orca.state()
+  now += 120_000; agent.stateStartedAt = now - 30_000
+  let state = await orca.state()
+  assert.equal(state.activity[0].workedMs, 30_000)
+  agent.sessionId = 'two'; now += 10_000
+  state = await orca.state()
+  assert.equal(state.activity[0].workedMs, 30_000)
+  agent.state = 'waiting'; agent.stateStartedAt = now + 5_000; now += 10_000
+  state = await orca.state()
+  assert.equal(state.activity[0].workedMs, 30_000)
+  assert.equal(state.activity[0].waitedMs, 5_000)
+  deactivate()
+})
+
+test('uses the state at midnight and dates late completion by its transition', async (t) => {
+  const midnight = new Date(2026, 11, 21).getTime()
+  let now = midnight - 20_000
+  t.mock.method(Date, 'now', () => now)
+  const agent = { terminalId: 'midnight', sessionId: 'one', title: null, agent: 'agent', state: 'working', stateStartedAt: now }
+  const orca = await start({ w: [agent] })
+  await orca.state()
+  agent.state = 'waiting'; agent.stateStartedAt = midnight - 10_000; now = midnight + 10_000
+  let state = await orca.state()
+  assert.equal(state.activity.find((r: any) => r.day === '2026-12-20').pending, 1)
+  assert.equal(state.activity.find((r: any) => r.day === '2026-12-20').waitedMs, 10_000)
+  deactivate()
+  now = midnight - 20_000
+  agent.state = 'waiting'; agent.stateStartedAt = now
+  const second = await start({ w: [agent] })
+  await second.state()
+  agent.state = 'done'; agent.stateStartedAt = midnight - 10_000; now = midnight + 10_000
+  state = await second.state()
+  const before = state.activity.find((r: any) => r.day === '2026-12-20')
+  assert.equal(before.pending, 0)
+  assert.equal(before.completed, 1)
+  assert.equal(state.activity.find((r: any) => r.day === '2026-12-21').completed, 0)
   deactivate()
 })

@@ -108,7 +108,7 @@ test('activity survives writes, backups, restore and reopen', async () => {
   assert.deepEqual(reopened.data.activity, ledger)
 })
 
-test('metrics are trimmed before journal and do not stale an import preview', async () => {
+test('diary is trimmed before metrics and metrics do not stale an import preview', async () => {
   const f = await fixture()
   const revision = f.store.revision
   f.store.data = { ...f.store.data, activity: activity() }
@@ -118,8 +118,8 @@ test('metrics are trimmed before journal and do not stale an import preview', as
   const without = { journal: large.journal, guild: large.guild, roster: large.roster }
   large.journal.hero.entries[0]!.quest = 'q'.repeat(220 * 1024 - Buffer.byteLength(JSON.stringify(without)) - 100)
   const fitted = fit(large)
-  assert.equal(fitted.activity, undefined)
-  assert.deepEqual(fitted.journal, large.journal)
+  assert.deepEqual(fitted.activity, large.activity)
+  assert.deepEqual(fitted.journal.hero!.entries, [])
 })
 
 test('failed activity write can be retried without losing it', async () => {
@@ -131,4 +131,32 @@ test('failed activity write can be retried without losing it', async () => {
   f.fail('')
   await f.store.write()
   assert.deepEqual(f.disk.save.activity, f.store.data.activity)
+})
+
+test('import protects activity and quest checkpoints changed during either storage write', async () => {
+  for (const blockedKey of ['backup.restore', 'save']) {
+    const f = await fixture()
+    const open = { id: 'long', session: 'session', startedAt: 1, worked: 0, since: 1, seenAt: 100 }
+    f.store.data = { ...f.store.data, journal: { hero: { entries: [], quests: 0, seen: 100, open } } }
+    await f.store.write()
+    const revision = f.store.revision
+    const ledger = activity()
+    let once = true
+    f.hook(async (key) => {
+      if (key !== blockedKey || !once) return
+      once = false
+      f.store.data = { ...f.store.data, activity: ledger, journal: { hero: { entries: [], quests: 0, seen: 200, open: { ...open, seenAt: 200 } } } }
+    })
+    assert.equal(await f.store.importSave(save(250), revision), false)
+    assert.equal(f.store.data.journal.hero!.open!.seenAt, 200)
+    assert.deepEqual(f.store.data.activity, ledger)
+    if (blockedKey === 'backup.restore') await f.store.write()
+    assert.deepEqual(f.disk.save, f.store.data)
+  }
+})
+
+test('an unchanged refresh during import does not reject it', async () => {
+  const f = await fixture()
+  f.hook(async (key) => { if (key === 'backup.restore') f.store.data = structuredClone(f.store.data) })
+  assert.equal(await f.store.importSave(save(250), f.store.revision), true)
 })

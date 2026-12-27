@@ -67,7 +67,7 @@ const jobs = [
   },
   shot('1100,900', 'onboarding', 'onboarding=welcome'),
   shot('900,1300', 'narrow-onboarding', 'onboarding=welcome&narrow=340'),
-  ...[320, 340].map((width) => async () => {
+  ...[320, 340, 425].map((width) => async () => {
     const { stdout } = await chrome('900,1300', '--dump-dom', `${url}?narrow=${width}&compact-check`)
     compactReports.push(`${width}px: ${/<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL compact check did not finish'}`)
   }),

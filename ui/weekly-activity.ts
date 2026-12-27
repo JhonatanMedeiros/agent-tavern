@@ -16,7 +16,7 @@ export function weeklyActivity(rows: readonly WeeklyActivityRow[], now: number):
   const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7), 12)
   const days = (today.getDay() + 6) % 7
   const current = empty(), previous = empty()
-  let pairs = 0, covered = 0, unmatched = false
+  let pairs = 0, covered = 0
   for (let offset = 0; offset < days; offset++) {
     const date = new Date(monday); date.setDate(date.getDate() + offset)
     const prior = new Date(date); prior.setDate(prior.getDate() - 7)
@@ -25,14 +25,13 @@ export function weeklyActivity(rows: readonly WeeklyActivityRow[], now: number):
     let matched = 0
     for (const row of a) {
       const other = b.find(x => x.heroKey === row.heroKey && x.projectKey === row.projectKey)
-      if (!other) { unmatched = true; continue }
+      if (!other) continue
       for (const field of ['completed', 'workedMs', 'waitedMs'] as const) {
         current[field] += row[field]; previous[field] += other[field]
       }
       pairs++; matched++
     }
-    if (b.some(row => !a.some(x => x.heroKey === row.heroKey && x.projectKey === row.projectKey))) unmatched = true
     if (matched) covered++
   }
-  return pairs ? { current, previous, days: covered, pairs, partial: covered < days || unmatched } : undefined
+  return pairs ? { current, previous, days: covered, pairs, partial: true } : undefined
 }
