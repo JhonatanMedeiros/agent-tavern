@@ -34,6 +34,8 @@ import { type Guild, SLOTS, buy, equip, furnish, gainsOf, isDecor, isItem, newGu
 // Orca refuses a message over 256 KiB.
 const MAX_MESSAGE_BYTES = 200 * 1024
 const POLL_MS = 10_000
+const MAX_IMPORTS = 8
+const IMPORT_IDLE_MS = 5 * 60_000
 // How long a finished tool stays on show, and a running one if its end is never reported.
 const ACTIVITY_MS = 30_000
 const RUNNING_MS = 30 * 60_000
@@ -361,33 +363,51 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
 
   let importId = 0
-  let pending: { id: number; text: string; save?: Save; revision?: number } | undefined
+  // The sidebar and each open editor can prepare different files at the same time.
+  type PendingImport = { expires: number } & ({ text: string } | { save: Save; revision: number })
+  const imports = new Map<number, PendingImport>()
+  function expireImports() {
+    const now = Date.now()
+    for (const [id, entry] of imports) if (entry.expires <= now) imports.delete(id)
+  }
   orca.panels.handle('tavern.import.start', async () => {
-    pending = { id: ++importId, text: '' }
-    return { id: importId }
+    expireImports()
+    if (imports.size >= MAX_IMPORTS) imports.delete(imports.keys().next().value!)
+    const id = ++importId
+    imports.set(id, { text: '', expires: Date.now() + IMPORT_IDLE_MS })
+    return { id }
   })
   orca.panels.handle('tavern.import.chunk', async ({ id, chunk }) => {
-    if (!pending || pending.id !== id || pending.save || typeof chunk !== 'string' || chunk.length > IMPORT_CHUNK || pending.text.length + chunk.length > IMPORT_MAX) return { done: false }
-    pending.text += chunk
+    expireImports()
+    const upload = imports.get(id)
+    if (!upload || !('text' in upload) || typeof chunk !== 'string' ||
+        chunk.length > IMPORT_CHUNK || upload.text.length + chunk.length > IMPORT_MAX) return { done: false }
+    upload.text += chunk
+    upload.expires = Date.now() + IMPORT_IDLE_MS
     return { done: true }
   })
   orca.panels.handle('tavern.import.preview', async ({ id }) => {
-    if (!pending || pending.id !== id || pending.save) return { valid: false }
-    const save = decodeImport(pending.text)
-    if (!save) { pending = undefined; return { valid: false } }
-    pending.text = ''
-    pending.save = save
-    pending.revision = store.revision
+    expireImports()
+    const upload = imports.get(id)
+    if (!upload || !('text' in upload)) return { valid: false }
+    const save = decodeImport(upload.text)
+    if (!save) {
+      imports.delete(id)
+      return { valid: false }
+    }
+    imports.set(id, { save, revision: store.revision, expires: Date.now() + IMPORT_IDLE_MS })
     return { valid: true, heroes: Object.keys(save.roster.heroes).length, gold: save.guild.gold }
   })
   orca.panels.handle('tavern.import.cancel', async ({ id }) => {
-    if (pending?.id === id) pending = undefined
+    imports.delete(id)
     return { done: true }
   })
   orca.panels.handle('tavern.import.confirm', async ({ id }) => {
-    if (!pending || pending.id !== id || !pending.save || pending.revision === undefined) return { result: 'stale' as const }
-    const { save, revision } = pending
-    pending = undefined
+    expireImports()
+    const preview = imports.get(id)
+    if (!preview || !('save' in preview)) return { result: 'stale' as const }
+    const { save, revision } = preview
+    imports.delete(id)
     try {
       if (!(await store.importSave(save, revision))) return { result: 'stale' as const }
       await reload()
@@ -485,7 +505,10 @@ export default async function activate(orca: OrcaWorkerApi) {
   clearInterval(timer)
   clearTimeout(drawing)
   drawing = undefined
-  timer = setInterval(() => void refresh(), POLL_MS)
+  timer = setInterval(() => {
+    expireImports()
+    void refresh()
+  }, POLL_MS)
   void refresh()
 }
 

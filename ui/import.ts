@@ -8,6 +8,8 @@ export function importView(t: ReturnType<typeof strings>, refresh: () => Promise
   const input = el('input')
   input.type = 'file'
   input.accept = '.json,application/json'
+  const fileLabel = el('label', '', t.importFileLabel)
+  fileLabel.append(input)
   const pasteLabel = el('label', '', t.importPasteLabel)
   const paste = el('textarea')
   paste.rows = 4
@@ -20,7 +22,7 @@ export function importView(t: ReturnType<typeof strings>, refresh: () => Promise
   const cancel = el('button', 'demo', t.importCancel)
   confirm.type = cancel.type = 'button'
   confirm.hidden = cancel.hidden = true
-  root.append(el('h3', '', t.importTitle), el('p', 'dim', t.importPrivacy), input, pasteLabel, previewButton, status, confirm, cancel)
+  root.append(el('h3', '', t.importTitle), el('p', 'dim', t.importPrivacy), fileLabel, pasteLabel, previewButton, status, confirm, cancel)
   let id: number | undefined
   let generation = 0
   const clear = () => { confirm.hidden = cancel.hidden = true; input.value = '' }

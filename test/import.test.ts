@@ -47,3 +47,38 @@ test('accepts a save produced by the running worker', async () => {
   await orca.call('tavern.sound', { on: true })
   assert.deepEqual(decodeImport(encode(orca.stored.save)), orca.stored.save)
 })
+
+test('interleaved panel and editor imports keep independent uploads and previews', async () => {
+  const orca = await start({}, { save: save() })
+  const { id } = await orca.call('tavern.import.start')
+  const text = encode(save())
+  await orca.call('tavern.import.chunk', { id, chunk: text.slice(0, 10) })
+  const editor = await preview(orca, encode({ ...save(), guild: { ...newGuild(), gold: 789 } }))
+  assert.equal(editor.gold, 789)
+  assert.ok((await orca.call('tavern.import.chunk', { id, chunk: text.slice(10) })).done)
+  assert.ok((await orca.call('tavern.import.preview', { id })).valid)
+  await orca.call('tavern.import.cancel', { id })
+  assert.equal((await orca.call('tavern.import.confirm', { id: editor.id })).result, 'done')
+  assert.equal((orca.stored.save as any).guild.gold, 789)
+})
+
+test('confirming one import invalidates another preview of the old progress', async () => {
+  const orca = await start({}, { save: save() })
+  const first = await preview(orca, encode(save()))
+  const second = await preview(orca, encode(save()))
+  assert.equal((await orca.call('tavern.import.confirm', { id: first.id })).result, 'done')
+  assert.equal((await orca.call('tavern.import.confirm', { id: second.id })).result, 'stale')
+})
+
+test('abandoned imports are bounded and expire without changing progress', async (t) => {
+  const orca = await start({}, { save: save() })
+  const now = Date.now()
+  const clock = t.mock.method(Date, 'now', () => now)
+  const first = await preview(orca, encode(save()))
+  for (let i = 0; i < 7; i++) await orca.call('tavern.import.start')
+  const last = await preview(orca, encode(save()))
+  assert.equal((await orca.call('tavern.import.confirm', { id: first.id })).result, 'stale')
+  clock.mock.mockImplementation(() => now + 5 * 60_000)
+  assert.equal((await orca.call('tavern.import.confirm', { id: last.id })).result, 'stale')
+  assert.equal(orca.stored['backup.restore'], undefined)
+})

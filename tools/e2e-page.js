@@ -2,6 +2,7 @@
 import activate from './src/worker.js'
 import { exportFrame } from './src/export-frame.js'
 import { portableChunks } from './src/portable.js'
+import { importView } from './ui/import.js'
 import { portableView } from './ui/portable.js'
 import { mount } from './ui/app.js'
 import { shopView } from './ui/bag.js'
@@ -614,6 +615,14 @@ async function run() {
     check('a refresh keeps what is being typed', field().value === 'half typed')
     check('shows the deeds', $('.page .boxes').textContent.includes('Tasks finished: 1'))
     await tab('settings')
+
+    const fileInput = $('.page input[type="file"]')
+    check('the import picker has a visible label in settings', fileInput?.labels[0]?.textContent === 'Guild progress file (JSON)' && seenNode(fileInput.labels[0]))
+    const ptImport = importView(strings('pt-BR'), async () => {})
+    document.body.append(ptImport)
+    const ptPicker = ptImport.querySelector('input[type="file"]')
+    check('the import picker has a Portuguese label', ptPicker.labels[0]?.textContent === 'Arquivo de progresso da guilda (JSON)')
+    ptImport.remove()
 
     // The save adapter receives the prepared JSON directly from a fresh save click.
     const beforeExport = structuredClone(stored.save)
