@@ -1,3 +1,5 @@
+import { renameGuild } from '../ui/guild-name.ts'
+import { setEmblem } from '../ui/emblem.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
 import {
   type Activity,
@@ -24,12 +26,16 @@ import { putOn } from '../ui/garb.ts'
 import { type Look, type Placed, adopt, enrol, newRoster } from '../ui/roster.ts'
 import { arrive, reportOf } from '../ui/report.ts'
 import { isForged, outfit, smith, wearersOf } from '../ui/gear.ts'
-import { BACKUP_SLOTS, openStore } from './store.ts'
+import { portableChunks } from './portable.ts'
+import { BACKUP_SLOTS, openStore, type Save } from './store.ts'
+import { decodeImport, IMPORT_CHUNK, IMPORT_MAX } from './import-codec.ts'
 import { type Guild, SLOTS, buy, equip, furnish, gainsOf, isDecor, isItem, newGuild, reclass, reward, unequip, wornBy } from '../ui/rpg.ts'
 
 // Orca refuses a message over 256 KiB.
 const MAX_MESSAGE_BYTES = 200 * 1024
 const POLL_MS = 10_000
+const MAX_IMPORTS = 8
+const IMPORT_IDLE_MS = 5 * 60_000
 // How long a finished tool stays on show, and a running one if its end is never reported.
 const ACTIVITY_MS = 30_000
 const RUNNING_MS = 30 * 60_000
@@ -80,7 +86,7 @@ export default async function activate(orca: OrcaWorkerApi) {
           return [key, { ...hero, entries: shown ? hero.entries.slice(-shown) : [] }]
         })
       )
-      sent = { ...state, journal, backups: store.backups(), ...(store.visit && { visit: store.visit }) }
+      sent = { ...state, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
     // Last resort: only those on screen.
@@ -317,11 +323,17 @@ export default async function activate(orca: OrcaWorkerApi) {
     state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? restyled(hero) : hero)) }
   }
 
-  orca.panels.handle('tavern.hero', async ({ key, name, heroClass }) => {
+  orca.panels.handle('tavern.hero', async ({ key, name, heroClass, nickname }) => {
     const clean = typeof name === 'string' ? cleanName(name) : ''
     if (!clean || !CLASSES.includes(heroClass) || !present().includes(key)) return { done: false }
     restyle(key, { ...store.data.roster.heroes[key], name: clean, heroClass })
-    return change(reclass(store.data.guild, key, heroClass))
+    const guild = reclass(store.data.guild, key, heroClass)
+    if (typeof nickname !== 'string') return change(guild)
+    const nicknames = { ...guild.nicknames }
+    const cleaned = cleanName(nickname)
+    if (cleaned) nicknames[key] = cleaned
+    else delete nicknames[key]
+    return change({ ...guild, nicknames })
   })
 
   orca.panels.handle('tavern.garb', async ({ key, garb }) => {
@@ -350,6 +362,59 @@ export default async function activate(orca: OrcaWorkerApi) {
     publish()
   }
 
+  let importId = 0
+  // The sidebar and each open editor can prepare different files at the same time.
+  type PendingImport = { expires: number } & ({ text: string } | { save: Save; revision: number })
+  const imports = new Map<number, PendingImport>()
+  function expireImports() {
+    const now = Date.now()
+    for (const [id, entry] of imports) if (entry.expires <= now) imports.delete(id)
+  }
+  orca.panels.handle('tavern.import.start', async () => {
+    expireImports()
+    if (imports.size >= MAX_IMPORTS) imports.delete(imports.keys().next().value!)
+    const id = ++importId
+    imports.set(id, { text: '', expires: Date.now() + IMPORT_IDLE_MS })
+    return { id }
+  })
+  orca.panels.handle('tavern.import.chunk', async ({ id, chunk }) => {
+    expireImports()
+    const upload = imports.get(id)
+    if (!upload || !('text' in upload) || typeof chunk !== 'string' ||
+        chunk.length > IMPORT_CHUNK || upload.text.length + chunk.length > IMPORT_MAX) return { done: false }
+    upload.text += chunk
+    upload.expires = Date.now() + IMPORT_IDLE_MS
+    return { done: true }
+  })
+  orca.panels.handle('tavern.import.preview', async ({ id }) => {
+    expireImports()
+    const upload = imports.get(id)
+    if (!upload || !('text' in upload)) return { valid: false }
+    const save = decodeImport(upload.text)
+    if (!save) {
+      imports.delete(id)
+      return { valid: false }
+    }
+    imports.set(id, { save, revision: store.revision, expires: Date.now() + IMPORT_IDLE_MS })
+    return { valid: true, heroes: Object.keys(save.roster.heroes).length, gold: save.guild.gold }
+  })
+  orca.panels.handle('tavern.import.cancel', async ({ id }) => {
+    imports.delete(id)
+    return { done: true }
+  })
+  orca.panels.handle('tavern.import.confirm', async ({ id }) => {
+    expireImports()
+    const preview = imports.get(id)
+    if (!preview || !('save' in preview)) return { result: 'stale' as const }
+    const { save, revision } = preview
+    imports.delete(id)
+    try {
+      if (!(await store.importSave(save, revision))) return { result: 'stale' as const }
+      await reload()
+      return { result: 'done' as const }
+    } catch { return { result: 'failed' as const } }
+  })
+
   orca.panels.handle('tavern.reset', async () => {
     // Without a copy of what is there, nothing is erased.
     await store.keepBeforeReset()
@@ -360,12 +425,38 @@ export default async function activate(orca: OrcaWorkerApi) {
     return { done: true }
   })
 
+  let exportId = 0
+  const exports = new Map<number, string[]>()
+  orca.panels.handle('tavern.export', async ({ id, index }) => {
+    if (id === undefined) {
+      id = ++exportId
+      exports.set(id, portableChunks(store.data))
+      if (exports.size > 8) exports.delete(exports.keys().next().value!)
+    }
+    const chunks = exports.get(id)
+    const part = index ?? 0
+    if (!chunks || !Number.isInteger(part) || part < 0 || part >= chunks.length) throw new Error('Invalid export')
+    const result = { id, index: part, total: chunks.length, chunk: chunks[part]! }
+    if (part === chunks.length - 1) exports.delete(id)
+    return result
+  })
+
   orca.panels.handle('tavern.restore', async ({ slot }) => {
     if (!BACKUP_SLOTS.includes(slot) || !(await store.restore(slot))) return { done: false }
     await reload()
     return { done: true }
   })
 
+  orca.panels.handle('tavern.tutorial.dismiss', async () => {
+    try {
+      await store.dismissTutorial()
+      publish()
+      return { done: true }
+    } catch (error) {
+      orca.log(`tutorial preference not saved: ${error instanceof Error ? error.message : error}`)
+      return { done: false }
+    }
+  })
   orca.panels.handle('tavern.visit', async ({ close }) => {
     const now = Date.now()
     // Before the first look at the agents nobody can say that there is no news.
@@ -378,6 +469,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     const last = store.data.guild.editions?.at(-1)
     return change(last ? { ...store.data.guild, read: last.n } : null)
   })
+  orca.panels.handle('tavern.guildName', async ({ name }) => change(renameGuild(store.data.guild, name)))
+  orca.panels.handle('tavern.emblem', async ({ emblem }) => change(setEmblem(store.data.guild, emblem)))
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))
   orca.panels.handle('tavern.buy', async ({ item }) => {
     const bought = isItem(item) ? buy(store.data.guild, item) : isDecor(item) ? furnish(store.data.guild, item) : null
@@ -412,7 +505,10 @@ export default async function activate(orca: OrcaWorkerApi) {
   clearInterval(timer)
   clearTimeout(drawing)
   drawing = undefined
-  timer = setInterval(() => void refresh(), POLL_MS)
+  timer = setInterval(() => {
+    expireImports()
+    void refresh()
+  }, POLL_MS)
   void refresh()
 }
 

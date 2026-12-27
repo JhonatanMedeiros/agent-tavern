@@ -66,8 +66,11 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
 /** Nothing a player would miss: no task finished, nothing bought, the starting gold. */
 const untouched = ({ journal, guild }: Save) =>
   Object.values(journal).every((hero) => !hero.quests && !hero.xp) &&
+  !guild.name &&
+  !Object.keys(guild.nicknames ?? {}).length &&
   guild.gold === newGuild().gold &&
   !Object.keys(guild.owned).length &&
+  !guild.emblem &&
   !guild.decor?.length &&
   !guild.works &&
   !guild.building
@@ -100,6 +103,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
 
   // Apart from the save: it is not progress, and going back to a copy must not change it.
   let visit = (await read<Visit>('visit')) ?? undefined
+  let tutorialDismissed = (await read<boolean>('tutorial.dismissed')) === true
 
   const empty = (): Save => ({ journal: {}, guild: newGuild(), roster: newRoster() })
   let written = await read<Save>('save')
@@ -120,6 +124,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
   // Writes run one at a time; a failed one leaves `dirty` set, so the next refresh tries again.
   let chain = Promise.resolve()
   let dirty = false
+  let revision = 0
   // Heroes on screen, which a save too large to keep everyone must not drop.
   let present: ReadonlySet<string> = new Set()
   function write(): Promise<void> {
@@ -150,6 +155,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       return data
     },
     set data(next: Save) {
+      if (JSON.stringify(data) !== JSON.stringify(next)) revision++
       data = next
     },
     get visit() {
@@ -158,6 +164,13 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
     async keepVisit(next: Visit) {
       visit = next
       await put('visit', next)
+    },
+    get tutorialDismissed() {
+      return tutorialDismissed
+    },
+    async dismissTutorial() {
+      await put('tutorial.dismissed', true)
+      tutorialDismissed = true
     },
     get dirty() {
       return dirty
@@ -169,6 +182,44 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       return fit(next, present)
     },
     backups: () => [...kept.values()].sort((a, b) => b.at - a.at),
+    /** Capture this revision when presenting a preview. */
+    get revision() { return revision },
+    /** Replaces a validated save only if the preview still describes the current state. */
+    async importSave(next: Save, expected: number): Promise<boolean> {
+      // Never silently discard progress from an imported file.
+      if (bytes(next) > MAX_BYTES) throw new Error('import exceeds save limit')
+      const attempt = chain.then(async () => {
+        if (revision !== expected) return false
+        const before = data
+        const started = revision
+        await keep('restore', before)
+        if (revision !== started || data !== before) return false
+        await put('save', next)
+        if (revision !== started || data !== before) {
+          // A synchronous caller changed memory while storage was writing. Preserve that change
+          // and leave a failed reconciliation dirty for the normal write retry.
+          dirty = true
+          while (true) {
+            const current = data
+            const version = revision
+            const fitted = fit(current, present)
+            await put('save', fitted)
+            written = fitted
+            if (version === revision && current === data) {
+              dirty = false
+              return false
+            }
+          }
+        }
+        data = next
+        revision++
+        written = next
+        dirty = false
+        return true
+      })
+      chain = attempt.then(() => {}, () => {})
+      return attempt
+    },
     /** Keeps what an erase is about to remove, moving the copy of the erase before out of its way. */
     async keepBeforeReset() {
       if (untouched(data)) return
@@ -185,6 +236,7 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       if (!stored) return false
       await keep('restore', data)
       data = stored.save
+      revision++
       await write()
       return true
     }

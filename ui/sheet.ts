@@ -4,19 +4,24 @@ import { el, paint, twice } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
+import { portableView, type ExportAdapter } from './portable.ts'
 
-export type SheetActions = { save(name: string, heroClass: HeroClass): void; reset(): void; restore(slot: BackupSlot): void }
+export type SheetActions = { save(name: string, heroClass: HeroClass, nickname: string): void; reset(): void; restore(slot: BackupSlot): void }
 
 export const NAME_LIMIT = 16
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT)
 
-export function sheetView(t: ReturnType<typeof strings>, locale: string, actions: SheetActions) {
+export function sheetView(t: ReturnType<typeof strings>, locale: string, actions: SheetActions, exportAdapter: ExportAdapter) {
   const who = el('form', 'box edit')
   const nameLabel = el('label', '', t.heroName)
   const nameInput = el('input')
   nameInput.maxLength = NAME_LIMIT
   nameInput.required = true
   nameLabel.append(nameInput)
+  const nicknameLabel = el('label', '', t.nickname)
+  const nicknameInput = el('input')
+  nicknameInput.maxLength = NAME_LIMIT
+  nicknameLabel.append(nicknameInput)
   const classLabel = el('label', '', t.heroClassLabel)
   const classSelect = el('select')
   for (const id of CLASSES) {
@@ -27,7 +32,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   classLabel.append(classSelect)
   const save = el('button', 'demo', t.save)
   save.type = 'button'
-  who.append(nameLabel, classLabel, save)
+  who.append(nameLabel, nicknameLabel, classLabel, save)
 
   const deeds = el('div', 'box')
   const history = el('div', 'box')
@@ -37,7 +42,8 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   const reset = el('button', 'demo danger', t.reset)
   danger.append(el('h3', '', t.reset), el('span', 'dim', t.resetHint), reset)
   const copies = el('div', 'box')
-  guildBoxes.append(copies, danger)
+  const portable = portableView(t, exportAdapter)
+  guildBoxes.append(portable, copies, danger)
   let shownCopies = ''
   let shownPast = ''
 
@@ -46,7 +52,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   twice(reset, t.reset, t.resetConfirm, actions.reset)
   const submit = () => {
     const name = cleanName(nameInput.value)
-    if (name) actions.save(name, classSelect.value as HeroClass)
+    if (name) actions.save(name, classSelect.value as HeroClass, cleanName(nicknameInput.value))
   }
   // No form submission: a sandboxed frame may refuse it.
   save.onclick = submit
@@ -62,6 +68,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
     demo: boolean,
     backups: Backup[]
   ) {
+    portable.hidden = demo
     danger.hidden = demo
     copies.hidden = demo || !backups.length
     const signature = JSON.stringify(backups)
@@ -82,11 +89,12 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
     deeds.hidden = history.hidden = !hero
     if (!hero) return
     // The fields are filled only when the hero changes, so a refresh never undoes typing.
-    const look = `${hero.name}|${hero.heroClass}`
+    const look = `${hero.name}|${hero.heroClass}|${guild.nicknames?.[hero.key] ?? ''}`
     if (hero.key !== shownKey || look !== shownLook) {
       shownKey = hero.key
       shownLook = look
       nameInput.value = hero.name
+      nicknameInput.value = guild.nicknames?.[hero.key] ?? ''
       classSelect.value = hero.heroClass
     }
 

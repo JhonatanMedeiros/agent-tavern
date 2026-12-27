@@ -38,6 +38,8 @@ _Screenshots come from the automated test, with simulated agents._
 - A diary of the whole guild, written even while the tavern is closed.
 - With more than 12 agents, those of the same project gather in clans, and whoever has waited longest
   comes first.
+- In a narrow sidebar, agents waiting for you appear above the hall. Keyboard focus follows the
+  selected agent when the list changes.
 
 **The game**
 
@@ -102,10 +104,34 @@ command to approve it. Read it before approving.
 - **Show a demo** appears when no agent is running.
 - The interface follows Orca's language: English or Portuguese.
 
+### Make the guild your own
+
+Open the gear menu to name your guild, choose an emblem or select **Review the tutorial**.
+The demo uses temporary progress. Skipping or finishing the tutorial keeps it from opening
+automatically next time.
+
+On a hero’s page, choose the pencil to set a nickname. It stays with the hero across sessions.
+Leave the nickname blank to show the original name again.
+
+### Move progress between installations
+
+1. In the source guild, open the gear menu and choose **Prepare export**, then **Save export**.
+   If the save dialog is unavailable, copy the JSON shown in the text box and keep it in a
+   private file. It can include task titles, project names, identifiers and diary entries.
+2. In the destination guild, open **Import progress** in the gear menu. Choose the JSON file
+   or paste its contents and select **Preview pasted JSON**.
+3. Check the hero count and gold balance. **Confirm import** replaces the current guild and
+   keeps a recovery copy under **Safety copies**. Choose **Cancel** to leave progress unchanged.
+
+The sidebar and editor can preview different files independently. Preview again if the guild
+changes or the preview sits idle for five minutes. The export includes current progress only.
+Safety copies, visit history and tutorial preferences stay on the original installation.
+
 ## Privacy and access
 
 The plugin has a worker, which Orca treats as **full access**: it is not sandboxed. Its code uses
-only Orca's plugin API, with no network, processes or file access.
+Orca's plugin API without network requests or external processes. The interface reads the import
+file you select and asks Orca to save exports through its file dialog.
 
 | It can | Why |
 | --- | --- |
