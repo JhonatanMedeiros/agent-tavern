@@ -106,6 +106,8 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-bott
 .sprite > .still { display: block; height: 100%; filter: drop-shadow(0 3px 2px #0009); animation: breathe 1.6s infinite alternate; }
 .sprite.selected > .still, .sprite.selected .legs { filter: drop-shadow(0 0 5px #f0c35a); }
 /* At the hero's heels, on the side away from where they look. */
+.pet[data-stage="2"] { height: 48%; }
+.pet[data-stage="3"] { height: 54%; filter: drop-shadow(0 0 4px #e8c46b) drop-shadow(0 2px 2px #0009); }
 .pet { position: absolute; left: 78%; bottom: -2%; height: 42%; width: auto; filter: drop-shadow(0 2px 2px #0009); }
 @keyframes breathe { to { transform: scaleY(1.025); } }
 .tag, .bubble { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; font-size: clamp(10px, 1.6cqw, 12px); }
@@ -275,6 +277,8 @@ input, select { font: inherit; color: var(--text); background: var(--hole); bord
 .count { position: absolute; right: 3px; bottom: 1px; font-size: 11px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .relic { filter: drop-shadow(0 0 4px #ffd24a); }
 .steel { border-color: #7fb4d8; box-shadow: inset 0 0 9px #7fb4d855; }
+.legendary { border-color: #ffcd51; box-shadow: inset 0 0 12px #ffad33aa, 0 0 10px #ffc13c99; background: radial-gradient(circle, #b64eae88, #5e2938); }
+.legendary img { filter: drop-shadow(0 0 4px #ffe888); }
 .rune { border-color: var(--gold); box-shadow: inset 0 0 10px #3bd3ff66; }
 .up { color: var(--rest); font-weight: 700; white-space: nowrap; }
 .goods { display: contents; }

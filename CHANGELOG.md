@@ -2,6 +2,13 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.30.0
+
+- In a guild of more than 12 agents, team up with four other working clan members to clear a shared dungeon in five tasks.
+- Choose a specialization at level 8 and earn one-time prestige rewards at levels 10, 20 and 30.
+- Find legendary equipment after boss victories and watch equipped pets grow alongside their heroes.
+- Visit the Board for optional merchant encounters, visitors and invasions.
+
 ## 0.29.0
 
 - Open Records to compare completed tasks, time working and time waiting by agent or project.

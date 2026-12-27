@@ -46,6 +46,7 @@ const ptBosses: Record<RegionId, string> = {
 
 const en = {
   tutorial: { title: 'Welcome to the tavern', welcome: 'Meet your agents, answer their calls and follow their rewards in a safe demo.', start: 'Start the demo', skip: 'Skip', next: 'Next', finish: 'Finish', close: 'Close tutorial', replay: 'Review the tutorial', steps: ['Find agents in the hall and the list. Select a hero to see their work.', 'Heroes under Need you are waiting for your help. For a real agent, use the button beside them to open Orca.', 'Completed work earns rewards. Visit the hero page for experience and victories, and the board for guild rewards. Demo progress is temporary.'] },
+  specialization: { title: 'Veteran specialization', requirement: 'Available at level 8. These stats change the fight animation. You can switch paths.', champion: 'Champion: +5 attack', guardian: 'Guardian: +5 defense', choose: 'Choose', selected: 'Selected' },
   guild: 'The Guild',
   guildName: 'Guild name',
   saveName: 'Save name',
@@ -64,6 +65,7 @@ const en = {
   clans: '⚜ Clans',
   moreClans: (count: number) => `+${count} ${count > 1 ? 'clans' : 'clan'}`,
   signal: 'signal lit',
+  dungeon: (done: number, goal: number, defeated: boolean) => defeated ? '⚔ Dungeon cleared · 10 gold per hero' : `⚔ Shared boss · ${done}/${goal} tasks`,
   raiding: 'on a raid',
   raid: (count: number, clan: string) => `⚔ Raid · ${count} heroes of Clan ${clan}`,
   clan: (name: string) => `Clan ${name}`,
@@ -112,6 +114,7 @@ const en = {
   theFoe: (region: RegionId = 'forest', monster: MonsterId, boss?: boolean) =>
     boss ? `👑 ${enBosses[region]}` : enFoes[region][monster],
   onlyFor: (heroClass: string) => `${heroClass} only`,
+  events: { title: 'Tavern events', merchant: 'A merchant arrives', visitor: 'A visitor arrives', invasion: 'Invaders approach', offer: 'Take a 70% chance to earn 50 gold? The offer lasts 30 minutes.', accept: 'Take part', skip: 'Pass', won: 'Success! The guild earned 50 gold.', lost: 'The event ended without a reward.', skipped: 'The event passed without a reward.', waiting: 'The tavern is quiet.' },
   dailyTitle: "Today's missions",
   achievementsTitle: 'Achievements',
   missions: { wins: 'Finish 5 tasks', minutes: 'Work for 30 minutes', heroes: 'Win with 2 different heroes' },
@@ -126,6 +129,9 @@ const en = {
   nickname: 'Nickname (leave empty to remove)',
   heroClassLabel: 'Class',
   save: 'Save',
+  prestige: 'Prestige',
+  prestigeHint: 'Reach these levels to earn each reward once. Your history and achievements stay intact.',
+  prestigeMilestone: (level: number, gold: number, paid: boolean) => `Level ${level} · ${gold} gold · ${paid ? 'Earned' : 'Not yet earned'}`,
   deeds: 'Deeds',
   history: 'History',
   stat: {
@@ -167,6 +173,7 @@ const en = {
     `Beat the ${monster}: +${gold} gold${potion ? ' (potion used)' : ''}${item ? `, found ${item}` : ''}`,
   items: { sword: 'Iron sword', bow: 'Hunting bow', hammer: 'War hammer', staff: 'Old staff', boots: 'Leather boots',
     helmet: 'Iron helmet', armor: 'Leather armor', ring: 'Ruby ring', book: 'Grimoire', hp: 'Health potion',
+    dawnblade: 'Dawn blade', starhelm: 'Star helm', swiftboots: 'Swift boots',
     steelsword: 'Steel sword', steelboots: 'Steel boots', steelhelm: 'Steel helmet',
     runesword: 'Runic sword', runeboots: 'Runic boots', runehelm: 'Runic helmet',
     archstaff: 'Archmage staff', anvil: 'Anvil breaker', windbow: 'Wind bow', oathblade: 'Oath blade', psalter: 'Holy psalter', signet: 'Shadow signet',
@@ -272,6 +279,8 @@ const en = {
   greatest: 'Greatest deed',
   companion: 'Companion',
   petStays: 'Waits in the guild backpack',
+  petProgress: (stage: number, wins: number, next: number) => `Companion stage ${stage} · Next stage: ${wins}/${next} tasks`,
+  petComplete: (stage: number) => `Companion stage ${stage} · Fully grown`,
   lastLines: 'Last lines of the diary',
   chronicle: 'The Guild Chronicle',
   chronicleOut: "This week's chronicle is out",
@@ -378,6 +387,7 @@ const en = {
 
 const pt: typeof en = {
   tutorial: { title: 'Boas-vindas à taverna', welcome: 'Conheça seus agentes, atenda seus pedidos e acompanhe recompensas em uma demonstração segura.', start: 'Iniciar demonstração', skip: 'Pular', next: 'Próximo', finish: 'Concluir', close: 'Fechar tutorial', replay: 'Rever tutorial', steps: ['Encontre agentes no salão e na lista. Selecione um herói para ver seu trabalho.', 'Heróis em Precisam de você aguardam sua ajuda. Para um agente real, use o botão ao lado para abri-lo no Orca.', 'Trabalhos concluídos geram recompensas. Veja experiência e vitórias na página do herói e recompensas da guilda no mural. O progresso da demonstração é temporário.'] },
+  specialization: { title: 'Especialização veterana', requirement: 'Disponível no nível 8. Estes atributos mudam a animação da luta. Você pode trocar de caminho.', champion: 'Campeão: +5 de ataque', guardian: 'Guardião: +5 de defesa', choose: 'Escolher', selected: 'Selecionado' },
   guild: 'A Guilda',
   guildName: 'Nome da guilda',
   saveName: 'Salvar nome',
@@ -396,6 +406,7 @@ const pt: typeof en = {
   clans: '⚜ Clãs',
   moreClans: (count) => `+${count} ${count > 1 ? 'clãs' : 'clã'}`,
   signal: 'sinal aceso',
+  dungeon: (done, goal, defeated) => defeated ? '⚔ Masmorra vencida · 10 de ouro por herói' : `⚔ Chefe compartilhado · ${done}/${goal} tarefas`,
   raiding: 'em incursão',
   raid: (count, clan) => `⚔ Incursão · ${count} heróis do Clã ${clan}`,
   clan: (name) => `Clã ${name}`,
@@ -443,6 +454,7 @@ const pt: typeof en = {
   theFoe: (region = 'forest', monster, boss) =>
     boss ? ptBosses[region].replace(' ', ' 👑 ') : ptFoes[region][monster],
   onlyFor: (heroClass) => `só ${heroClass}`,
+  events: { title: 'Eventos da taverna', merchant: 'Um comerciante chegou', visitor: 'Uma visita chegou', invasion: 'Invasores se aproximam', offer: 'Aceitar uma chance de 70% de ganhar 50 de ouro? A oferta dura 30 minutos.', accept: 'Participar', skip: 'Dispensar', won: 'Sucesso! A guilda ganhou 50 de ouro.', lost: 'O evento terminou sem recompensa.', skipped: 'O evento passou sem recompensa.', waiting: 'A taverna está tranquila.' },
   dailyTitle: 'Missões de hoje',
   achievementsTitle: 'Conquistas',
   missions: { wins: 'Termine 5 tarefas', minutes: 'Trabalhe 30 minutos', heroes: 'Vença com 2 heróis diferentes' },
@@ -457,6 +469,9 @@ const pt: typeof en = {
   nickname: 'Apelido (deixe vazio para remover)',
   heroClassLabel: 'Classe',
   save: 'Salvar',
+  prestige: 'Prestígio',
+  prestigeHint: 'Alcance estes níveis para receber cada recompensa uma vez. Seu histórico e suas conquistas permanecem.',
+  prestigeMilestone: (level: number, gold: number, paid: boolean) => `Nível ${level} · ${gold} de ouro · ${paid ? 'Recebido' : 'Ainda não recebido'}`,
   deeds: 'Feitos',
   history: 'Histórico',
   stat: {
@@ -499,6 +514,7 @@ const pt: typeof en = {
   items: { sword: 'Espada de ferro', bow: 'Arco de caça', hammer: 'Martelo de guerra', staff: 'Cajado antigo',
     boots: 'Botas de couro', helmet: 'Elmo de ferro', armor: 'Armadura de couro', ring: 'Anel de rubi', book: 'Grimório',
     hp: 'Poção de vida',
+    dawnblade: 'Lâmina da alvorada', starhelm: 'Elmo estelar', swiftboots: 'Botas velozes',
     steelsword: 'Espada de aço', steelboots: 'Botas de aço', steelhelm: 'Elmo de aço',
     runesword: 'Espada rúnica', runeboots: 'Botas rúnicas', runehelm: 'Elmo rúnico',
     archstaff: 'Cajado do arquimago', anvil: 'Quebra-bigornas', windbow: 'Arco dos ventos', oathblade: 'Lâmina do juramento', psalter: 'Saltério sagrado', signet: 'Sinete das sombras',
@@ -604,6 +620,8 @@ const pt: typeof en = {
   greatest: 'Maior feito',
   companion: 'Mascote',
   petStays: 'Espera na mochila da guilda',
+  petProgress: (stage, wins, next) => `Mascote · etapa ${stage} · Próxima etapa: ${wins}/${next} tarefas`,
+  petComplete: (stage) => `Mascote · etapa ${stage} · Crescimento completo`,
   lastLines: 'Últimas linhas do diário',
   chronicle: 'A Crônica da Guilda',
   chronicleOut: 'A crônica da semana chegou',

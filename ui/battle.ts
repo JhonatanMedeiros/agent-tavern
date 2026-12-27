@@ -1,3 +1,5 @@
+import { DUNGEON_GOAL, clearedOf, dungeonOf } from './dungeon.ts'
+import type { Dungeon } from './dungeon.ts'
 import type { Clan } from './clans.ts'
 import type { strings } from './i18n.ts'
 import { type Pose, el, paint, pose, wear } from './dom.ts'
@@ -54,7 +56,8 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     journal: Journal,
     guild: Guild,
     region: RegionId = 'forest',
-    raid?: Clan
+    raid?: Clan,
+    dungeons: Dungeon[] = []
   ) {
     const arena = `../assets/battle-${region}.webp`
     if (background.getAttribute('src') !== arena) background.src = arena
@@ -77,15 +80,19 @@ export function battleView(t: ReturnType<typeof strings>, portuguese: boolean) {
     }
     if (fighting) {
       const monster = monsterFor(`${agent.key}:${quest.id}`)
-      const boss = !!raid || workedSoFar(quest, Date.now()) >= BOSS_MS
+      const dungeon = dungeonOf(dungeons, agent.key, `${agent.key}:${quest.id}`)
+      const boss = !!raid || !!dungeon || workedSoFar(quest, Date.now()) >= BOSS_MS
       wear(foe.img, monsterArt(region, monster, boss))
       foe.box.classList.toggle('boss', boss)
       foe.name.textContent = t.foe(region, monster, boss)
       const hp = fight(Date.now() - quest.startedAt, stats(guild, agent.key, level(xpOf(journal[agent.key])).level))
-      foe.fill.style.width = `${hp.monster}%`
+      foe.fill.style.width = `${dungeon ? 100 * (DUNGEON_GOAL - dungeon.contributions) / DUNGEON_GOAL : hp.monster}%`
       hero.fill.style.width = `${hp.hero}%`
       const doing = agent.state !== 'working' ? t.bubble.help : agent.activity ? t.activity[agent.activity] : t.bubble.adventure
-      paint(banner, raid ? t.raid(raid.count.adventure, raid.name) : doing)
+      const shared = dungeon ?? (raid && clearedOf(dungeons, agent))
+      const news = [raid ? t.raid(raid.count.adventure, raid.name) : doing, shared && t.dungeon(shared.contributions, DUNGEON_GOAL, shared.defeated)]
+      // A call for help is never covered by the news of the clan.
+      paint(banner, agent.state !== 'working' ? doing : news.filter(Boolean).join(' · '))
     } else {
       hero.fill.style.width = '100%'
       paint(banner, who ? t.noFight(who.name) : '')

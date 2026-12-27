@@ -134,10 +134,11 @@ export function walker(host: HTMLElement) {
   host.append(still, legs, pet)
   let timer: number | undefined
   return {
-    dress(hero: Dressed, xp: number, pose: Pose | null = null, companion?: string) {
+    dress(hero: Dressed, xp: number, pose: Pose | null = null, companion?: string, companionStage = 1) {
       wear(still, heroArt(hero, xp, pose))
       wear(strip, garbArt(hero.heroClass, garbOf(hero, xp), 'walk'))
       stretch(host, hero, xp)
+      pet.dataset.stage = String(companionStage)
       pet.hidden = !companion
       if (companion) wear(pet, `../assets/item-${companion}.webp`)
     },

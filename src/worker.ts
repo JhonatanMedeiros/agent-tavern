@@ -1,3 +1,7 @@
+import { advanceDungeons, DUNGEON_GOLD } from '../ui/dungeon.ts'
+import { chooseSpecialization } from '../ui/specialization.ts'
+import { advanceCompanion } from '../ui/companions.ts'
+import { advanceEvents, answerEvent } from '../ui/events.ts'
 import { accumulateActivity, emptyActivity, pruneActivity } from '../ui/activity.ts'
 import { workedSlices } from '../ui/work-time.ts'
 import { waitedSlices } from '../ui/wait-time.ts'
@@ -20,6 +24,7 @@ import {
 import { cleanName } from '../ui/sheet.ts'
 import { tell, turn } from '../ui/chronicle.ts'
 import { count, dayOf, settle } from '../ui/goals.ts'
+import { settlePrestige } from '../ui/prestige.ts'
 import { brew, build, effectOf, isWork, raise } from '../ui/works.ts'
 import { byNeed, clansOf, crowded, raidOf, regionsOf } from '../ui/clans.ts'
 import { type Sight, fateOf, follow, goneOf } from '../ui/legends.ts'
@@ -249,6 +254,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     // As they stood until now, which is what the screens showed.
     const clans = next.finished.length && crowded(state.heroes) ? clansOf(state.heroes, state.journal) : []
     for (const quest of next.finished) {
+      guild = advanceCompanion(guild, quest.key, quest.workedMs)
       const heroLevel = level(xpOf(next.journal[quest.key])).level
       const region = places.get(quest.key)
       guild = reward(guild, quest.key, quest.seed, Date.now(), heroLevel, quest.workedMs, region, !!raidOf(clans, quest.key))
@@ -261,18 +267,21 @@ export default async function activate(orca: OrcaWorkerApi) {
       // Like the missions, a work does not count quick replies.
       if (quest.workedMs >= MIN_TASK_MS) guild = raise(guild, Date.now())
     }
-    guild = brew(settle(guild, next.journal, Date.now()), dayOf(Date.now()))
+    const dungeonTurn = advanceDungeons(before.dungeons ?? [], heroes, next.journal, next.finished.filter((quest) => quest.workedMs >= MIN_TASK_MS), now, before.journal)
+    if (dungeonTurn.paid.length) guild = { ...guild, gold: guild.gold + dungeonTurn.paid.length * DUNGEON_GOLD }
+    guild = brew(settlePrestige(settle(guild, next.journal, now), next.journal), dayOf(now))
+    guild = advanceEvents(guild, now, Math.random)
     if (guild.auto) {
       const { roster: { heroes: known, trails } } = before
       const arrived = heroes.filter(({ key }) => !known[key] || trails?.[key]?.left !== undefined)
       guild = outfit(guild, wearersOf(arrived, next.journal), [...present])
     }
     const activityChanged = JSON.stringify(before.activity ?? emptyActivity()) !== JSON.stringify(ledger)
-    const save = { journal: next.journal, guild, roster, activity: ledger }
+    const save = { journal: next.journal, guild, roster, activity: ledger, dungeons: dungeonTurn.dungeons }
     const fitted = store.fitFor(save, present)
     store.data = fitted
     ledger = fitted.activity ?? emptyActivity()
-    const changed = activityChanged || fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
+    const changed = JSON.stringify(before.dungeons ?? []) !== JSON.stringify(dungeonTurn.dungeons) || activityChanged || fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
     // A finished turn has no tool left running, whether or not its end was reported.
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
@@ -285,7 +294,7 @@ export default async function activate(orca: OrcaWorkerApi) {
       const mentor = mentorOf(fitted.roster, hero.key, fitted.journal, fitted.guild)
       return mentor ? { ...hero, mentor } : hero
     })
-    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, activity: ledger.rows, gone, ...(lost && { projects: known }), ...room }
+    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, dungeons: fitted.dungeons ?? [], activity: ledger.rows, gone, ...(lost && { projects: known }), ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -383,6 +392,13 @@ export default async function activate(orca: OrcaWorkerApi) {
     const restyled = ({ garb: _, ...hero }: Hero): Hero => ({ ...hero, ...look })
     state = { ...state, heroes: state.heroes.map((hero) => (hero.key === key ? restyled(hero) : hero)) }
   }
+
+  orca.panels.handle('tavern.specialize', async ({ key, specialization }) => {
+    if (!present().includes(key)) return { done: false }
+    const path = chooseSpecialization(level(xpOf(store.data.journal[key])).level, specialization)
+    if (!path) return { done: false }
+    return change({ ...store.data.guild, specializations: { ...store.data.guild.specializations, [key]: path } })
+  })
 
   orca.panels.handle('tavern.hero', async ({ key, name, heroClass, nickname }) => {
     const clean = typeof name === 'string' ? cleanName(name) : ''
@@ -533,6 +549,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const last = store.data.guild.editions?.at(-1)
     return change(last ? { ...store.data.guild, read: last.n } : null)
   })
+  orca.panels.handle('tavern.event', async ({ start, accept }) => change(answerEvent(store.data.guild, start, accept, Date.now())))
   orca.panels.handle('tavern.guildName', async ({ name }) => change(renameGuild(store.data.guild, name)))
   orca.panels.handle('tavern.emblem', async ({ emblem }) => change(setEmblem(store.data.guild, emblem)))
   orca.panels.handle('tavern.sound', async ({ on }) => change({ ...store.data.guild, sound: on === true }))

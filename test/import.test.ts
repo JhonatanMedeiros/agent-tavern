@@ -106,3 +106,9 @@ test('polling activity and journal checkpoints does not stale an import preview'
   await orca.state()
   assert.equal((await orca.call('tavern.import.confirm', { id: p.id })).result, 'done')
 })
+
+test('portable prestige receipts accept only valid milestone counts', () => {
+  const withReceipt = (value: unknown) => encode({ ...save(), guild: { ...newGuild(), prestige: { hero: value } } })
+  for (const count of [1, 2, 3]) assert.ok(decodeImport(withReceipt(count)))
+  for (const count of [0, -1, 1.5, 4, '1', null]) assert.equal(decodeImport(withReceipt(count)), null)
+})

@@ -4,7 +4,7 @@ import type { strings } from './i18n.ts'
 import type { Journal } from './model.ts'
 import type { Guild } from './rpg.ts'
 
-export function boardView(t: ReturnType<typeof strings>) {
+export function boardView(t: ReturnType<typeof strings>, answer: (start: number, accept: boolean) => void) {
   const root = el('div', 'boxes')
   let shown = ''
 
@@ -21,7 +21,7 @@ export function boardView(t: ReturnType<typeof strings>) {
   function render(guild: Guild, journal: Journal) {
     const day = today(guild, Date.now())
     const feats = featsOf(guild, journal)
-    const signature = JSON.stringify([day, guild.done, feats, guild.works])
+    const signature = JSON.stringify([day, guild.done, feats, guild.works, guild.event])
     if (signature === shown) return
     shown = signature
 
@@ -64,7 +64,27 @@ export function boardView(t: ReturnType<typeof strings>) {
       list.append(finished)
     }
 
-    root.replaceChildren(missions, list)
+    const events = el('div', 'box')
+    events.append(el('h3', '', t.events.title))
+    const event = guild.event
+    if (event?.active) {
+      const active = event.active
+      events.append(el('b', '', t.events[active.kind]), el('span', 'dim', t.events.offer))
+      const accept = el('button', 'demo', t.events.accept)
+      const skip = el('button', 'demo', t.events.skip)
+      accept.onclick = () => answer(active.start, true)
+      skip.onclick = () => answer(active.start, false)
+      events.append(accept, skip)
+    } else events.append(el('span', 'dim', event?.result ? t.events[event.result] : t.events.waiting))
+    // The keyboard stays in the box: on the same choice, or on the outcome once there is none.
+    const held = [...root.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
+    root.replaceChildren(events, missions, list)
+    if (held < 0) return
+    const next = events.querySelectorAll('button')[held]
+    if (next) return next.focus()
+    const outcome = events.lastElementChild as HTMLElement
+    outcome.tabIndex = -1
+    outcome.focus()
   }
 
   return { root, render }

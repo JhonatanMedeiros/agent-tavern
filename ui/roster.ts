@@ -100,11 +100,17 @@ export function adopt(journal: Journal, guild: Guild, heroes: { key: string; ses
       if (open !== undefined) nextJournal[key] = { ...nextJournal[key]!, open }
       delete nextJournal[session]
     }
+    // A legacy session may already have been paid before it was matched to its hero.
+    const prestige = nextGuild.prestige && { ...nextGuild.prestige }
+    if (prestige && prestige[session] !== undefined) {
+      prestige[key] = Math.max(prestige[key] ?? 0, prestige[session]!)
+      delete prestige[session]
+    }
     const equipped = { ...nextGuild.equipped }
     if (gear) equipped[key] = { ...gear, ...equipped[key] }
     delete equipped[session]
     const log = nextGuild.log.map((loot) => (loot.hero === session ? { ...loot, hero: key } : loot))
-    nextGuild = { ...nextGuild, equipped, log }
+    nextGuild = { ...nextGuild, equipped, log, ...(prestige && { prestige }) }
   }
   return { journal: nextJournal, guild: nextGuild, changed }
 }

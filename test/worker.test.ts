@@ -109,3 +109,48 @@ test('a victory beside the clan is kept as a raid, in the region of the clan', a
   const later = (await orca.state()).guild.log.find((loot: any) => loot.hero === 'w1|claude|0')
   assert.deepEqual([later.raid, later.region], [undefined, won('w0|claude|0').region])
 })
+
+test('a shared dungeon survives a worker restart and pays each participant once', async () => {
+  const world: World = {}
+  const rows: Record<string, object> = {}
+  const stored: Record<string, unknown> = {}
+  const one = (id: string, state: string) => ({ sessionId: id, terminalId: `t-${id}`, title: null, agent: 'claude', state, stateStartedAt: Date.now() - (state === 'working' ? 120_000 : 0) })
+  for (let n = 0; n < 13; n++) {
+    world[`d${n}`] = [one(`d${n}`, n < 5 ? 'working' : 'done')]
+    rows[`d${n}`] = { project: n < 5 ? 'Raid' : `other${n}`, projectId: n < 5 ? 'raid' : `other${n}` }
+  }
+  let orca = await start(world, stored, rows)
+  assert.equal((await orca.state()).dungeons[0].members.length, 5)
+  world.d0 = [one('d0', 'done')]
+  assert.equal((await orca.state()).dungeons[0].contributions, 1)
+  deactivate()
+  orca = await start(world, stored, rows)
+  assert.equal((await orca.state()).dungeons[0].contributions, 1)
+  const baseline = structuredClone(stored) as any
+  baseline.save.dungeons = []
+  for (let n = 1; n < 5; n++) world[`d${n}`] = [one(`d${n}`, 'done')]
+  const cleared = await orca.state()
+  assert.equal(cleared.dungeons[0].defeated, true)
+  const gold = cleared.guild.gold
+  deactivate()
+  const comparison = await start(world, baseline, rows)
+  assert.equal(gold - (await comparison.state()).guild.gold, 50)
+  deactivate()
+  orca = await start(world, stored, rows)
+  assert.equal((await orca.state()).guild.gold, gold)
+})
+
+test('a quick reply deals no blow to the dungeon', async () => {
+  const world: World = {}
+  const rows: Record<string, object> = {}
+  const one = (id: string, state: string) => ({ sessionId: id, terminalId: `t-${id}`, title: null, agent: 'claude', state, stateStartedAt: Date.now() })
+  for (let n = 0; n < 13; n++) {
+    world[`q${n}`] = [one(`q${n}`, n < 5 ? 'working' : 'done')]
+    rows[`q${n}`] = { project: n < 5 ? 'Raid' : `other${n}`, projectId: n < 5 ? 'raid' : `other${n}` }
+  }
+  const orca = await start(world, {}, rows)
+  await orca.state()
+  world.q0 = [one('q0', 'done')]
+  assert.equal((await orca.state()).dungeons[0].contributions, 0)
+  deactivate()
+})

@@ -1,4 +1,6 @@
+import { specializationBonus, type Specialization } from './specialization.ts'
 /** Gold, items and monsters. Pure rules, like model.ts, which it builds on. */
+import { LEGENDARY, legendaryDrop } from './legendary-gear.ts'
 import type { Edition, Week } from './chronicle.ts'
 import type { AchievementId, Daily, Tally } from './goals.ts'
 import { type HeroClass, FULL_TASK_MS, MIN_TASK_MS, effort, hash } from './model.ts'
@@ -37,6 +39,7 @@ export const ITEMS = {
   runesword: { slot: 'weapon', attack: 15 },
   runeboots: { slot: 'feet', defense: 8 },
   runehelm: { slot: 'head', defense: 11 },
+  ...LEGENDARY,
   hp: { slot: 'potion', price: 40 },
   // Relics: one per class, the best each can carry.
   archstaff: { slot: 'weapon', price: 2500, attack: 18, only: 'mage' },
@@ -95,12 +98,16 @@ export type Loot = {
 }
 export const facesLord = (loot: Pick<Loot, 'boss' | 'raid'>) => !!(loot.boss || loot.raid)
 export type Guild = {
+  event?: import('./events.ts').TavernEvent
   name?: string
   emblem?: import('./emblem.ts').Emblem
   gold: number
   nicknames?: Record<string, string>
+  specializations?: Record<string, Specialization>
   owned: Partial<Record<ItemId, number>>
   equipped: { [heroKey: string]: Gear }
+  /** Eligible tasks completed alongside each companion. */
+  companions?: Record<string, Partial<Record<import('./companions.ts').PetId, number>>>
   /** Whoever arrives is given the best spare pieces. */
   auto?: boolean
   log: Loot[]
@@ -109,6 +116,8 @@ export type Guild = {
   daily?: Daily
   done?: AchievementId[]
   careers?: { [heroKey: string]: Career }
+  /** Number of prestige milestones already paid to each lasting hero. */
+  prestige?: Record<string, number>
   decor?: DecorId[]
   /** The level of each building in the yard, the work under way, and those finished. */
   works?: Partial<Record<WorkId, number>>
@@ -141,6 +150,9 @@ export function gainsOf(pieces: Bonus[]) {
 export function stats(guild: Guild, hero: string, heroLevel: number) {
   const worn = wornBy(guild, hero)
   const total = { attack: 5 + heroLevel * 2, defense: 2 + heroLevel, luck: 0, gold: gainsOf(worn).gold }
+  const path = specializationBonus(guild.specializations?.[hero])
+  total.attack += path.attack
+  total.defense += path.defense
   const learned = TIERS.filter((tier) => heroLevel >= tier.level).map((tier) => tier.bonus)
   for (const item of [...worn, ...learned]) {
     total.attack += item.attack ?? 0
@@ -171,7 +183,7 @@ export function reward(guild: Guild, hero: string, seed: string, at: number, her
   const share = effort(workedMs)
   const gold = Math.round((MONSTERS[monster] * percent * share * (boss ? 2 : 1)) / 100)
   const lucky = boss || hash(`${seed}:drop`) % 100 < (DROP_PERCENT + power.luck * 2) * Math.min(1, share)
-  const item = lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null
+  const item = legendaryDrop(seed, boss) ?? (lucky ? DROPS[hash(`${seed}:item`) % DROPS.length]! : null)
   const owned = { ...guild.owned }
   if (potion) owned.hp = owned.hp! - 1
   if (item) owned[item] = (owned[item] ?? 0) + 1

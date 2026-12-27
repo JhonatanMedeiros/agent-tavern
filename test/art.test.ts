@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { isLegendary, legendaryArt } from '../ui/legendary-gear.ts'
 import { DECOR_IDS, ITEM_IDS, MONSTERS, furnish, newGuild } from '../ui/rpg.ts'
 import { ACHIEVEMENTS } from '../ui/goals.ts'
 import { ICONS, TALL, garbArt } from '../ui/dom.ts'
@@ -23,7 +24,7 @@ test('every monster, item and decoration has its drawing', () => {
     ...[1, 3, 8].flatMap((top) => [0, 12].map((hour) => hallArt(top, hour).slice(3))),
     ...Object.values(ICONS).map((name) => `assets/icon-${name}.webp`),
     ...ACHIEVEMENTS.map((one) => `assets/medal-${one.id}.webp`),
-    ...ITEM_IDS.map((id) => `assets/item-${id}.webp`),
+    ...ITEM_IDS.map((id) => `assets/item-${isLegendary(id) ? legendaryArt[id] : id}.webp`),
     'assets/yard.webp',
     'assets/legends.webp',
     yardArt('site').slice(3),

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { deactivate } from '../src/worker.ts'
+import { LEGENDARY_IDS } from '../ui/legendary-gear.ts'
 import { FORGED_IDS, RECIPES, idle, makeable, outfit, smith } from '../ui/gear.ts'
 import { type Agent, xpOf } from '../ui/model.ts'
 import { type Guild, ITEMS, ITEM_IDS, buy, gainsOf, newGuild, reward, spare, stats, wornBy } from '../ui/rpg.ts'
@@ -31,7 +32,7 @@ test('each piece the smith makes is better than what it is made of, and is not f
     assert.ok((made!.attack ?? 0) + (made!.defense ?? 0) > (from!.attack ?? 0) + (from!.defense ?? 0), id)
     assert.equal(buy(guildWith({ gold: 1e6 }), id), null)
   }
-  assert.deepEqual(ITEM_IDS.filter((id) => !buy(guildWith({ gold: 1e6 }), id)), FORGED_IDS)
+  assert.deepEqual(ITEM_IDS.filter((id) => !buy(guildWith({ gold: 1e6 }), id)), [...FORGED_IDS, ...LEGENDARY_IDS])
 })
 
 test('the smith melts three spare and equal pieces, and none in use', () => {
@@ -123,4 +124,23 @@ test('whoever arrives is dressed when asked to, and what is taken off stays off'
   assert.deepEqual((await again.state()).guild.equipped['a|claude|0'], { head: 'helmet' }, 'the sword is in use')
   await again.call('tavern.reset')
   assert.equal((await again.state()).guild.auto, true, 'a choice, not progress')
+})
+
+test('the worker persists legendary equipment while forging other pieces', async () => {
+  const now = Date.now()
+  const world: World = { a: [agent('a', 'working', now)] }
+  const orca = await start(world, saved({ owned: { dawnblade: 1, sword: 3 }, works: { forge: 1 } }))
+  await orca.state()
+  assert.deepEqual(await orca.call('tavern.outfit'), { done: true })
+  assert.deepEqual(await orca.call('tavern.smith', { item: 'steelsword' }), { done: true })
+  const { guild } = await orca.state()
+  assert.equal(guild.owned.dawnblade, 1)
+  assert.equal(Object.values(guild.equipped)[0]!.weapon, 'dawnblade')
+  assert.equal(guild.owned.steelsword, 1)
+  assert.deepEqual((orca.stored.save as any).guild, guild)
+})
+
+test('more points do not take away the defense of a relic', () => {
+  const guild = { ...newGuild(), owned: { anvil: 1, dawnblade: 1 }, equipped: { smith: { weapon: 'anvil' as const } } }
+  assert.equal(outfit(guild, [{ key: 'smith', heroClass: 'smith', xp: 0 }], ['smith']).equipped.smith?.weapon, 'anvil')
 })

@@ -52,7 +52,7 @@ const chrome = (size, ...args) =>
     { maxBuffer: 20e6 }
   )
 
-const reports = ['', '']
+const reports = ['', '', '']
 let report = ''
 const compactReports = []
 const shot = (size, name, query, ...args) => () => chrome(size, ...args, `--screenshot=${join(out, `${name}.png`)}`, `${url}?${query}&lang=pt`)
@@ -65,6 +65,12 @@ const jobs = [
     const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?onboarding=test`)
     reports[1] = (/<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL onboarding did not finish')
   },
+  async () => {
+    const { stdout } = await chrome('1100,900', '--virtual-time-budget=120000', '--dump-dom', `${url}?event-test`)
+    reports[2] = /<pre id="report">([\s\S]*?)<\/pre>/.exec(stdout)?.[1] ?? 'FAIL event test did not finish'
+  },
+  shot('1100,900', 'event', 'tab=board&scene=event'),
+  shot('900,1300', 'narrow-event', 'tab=board&scene=event&narrow=340'),
   shot('1100,900', 'onboarding', 'onboarding=welcome'),
   shot('900,1300', 'narrow-onboarding', 'onboarding=welcome&narrow=340'),
   ...[320, 340, 425].map((width) => async () => {

@@ -1,9 +1,14 @@
+import { PET_IDS, PET_STEPS } from '../ui/companions.ts'
 /** Validation for untrusted portable saves. The input is never merged into application objects. */
+import { validDungeons } from '../ui/dungeon.ts'
+import { SPECIALIZATIONS } from '../ui/specialization.ts'
+import { EVENT_DURATION, EVENT_KINDS } from '../ui/events.ts'
 import { validActivityLedger } from '../ui/activity.ts'
 import type { Save } from './store.ts'
 import { CLASSES } from '../ui/model.ts'
 import { ITEM_IDS, DECOR_IDS, SLOTS } from '../ui/rpg.ts'
 import { WORK_IDS } from '../ui/works.ts'
+import { PRESTIGE } from '../ui/prestige.ts'
 
 const CHUNK = 32 * 1024
 export const IMPORT_CHUNK = CHUNK
@@ -50,16 +55,19 @@ const owned: Check = x => ids(ITEM_IDS)(x) && Object.values(x).every(num)
 const works: Check = x => ids(WORK_IDS)(x) && Object.values(x).every(num)
 const emblem = shape({ symbol: one(['⚔', '★', '✦', '♜']), color: one(['#572c30', '#173d50', '#24452d', '#48345c']) })
 const guild = shape({ gold: num, owned, equipped: map(gear), log: array(loot) }, {
+  specializations: map(one(SPECIALIZATIONS)),
+  companions: map(x => ids(PET_IDS)(x) && Object.values(x).every(n => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= PET_STEPS[1])),
   auto: bool, sound: bool, tally: shape({ wins: num, bosses: num, dragons: num, earned: num }),
   daily: shape({ day: str, wins: num, workedMs: num, heroes: strArray, claimed: strArray }), done: strArray,
-  careers: map(career), decor: array(one(DECOR_IDS)), works, building, built: array(built), brewed: str,
+  careers: map(career), prestige: map(x => Number.isInteger(x) && x >= 1 && x <= PRESTIGE.length), decor: array(one(DECOR_IDS)), works, building, built: array(built), brewed: str,
+  event: x => shape({ next: num }, { active: shape({ kind: one(EVENT_KINDS), start: num, success: bool }), result: one(['won', 'lost', 'skipped']) })(x) && (!x.active || (x.next === x.active.start + EVENT_DURATION && x.result === undefined)),
   week, editions: array(edition), read: num, name: str, nicknames: map(str), emblem
 })
 const trail = shape({}, { place: str, clan: str, clanId: str, host: str, since: num, left: num, ended: num, asleep: num, back: shape({ at: num, left: num }), mentor: str, graduated: num, chosen: bool })
 const roster = shape({ heroes: map(shape({ name: str, heroClass }, { garb })), sessions: map(str) }, { trails: map(trail) })
 const activityRow = shape({ day: str, heroKey: str, projectKey: str, projectName: str, completed: num, workedMs: num, waitedMs: num, pending: num })
 const activity = shape({ rows: array(activityRow), completions: array(shape({ day: str, heroKey: str, id: str })), pending: array(shape({ day: str, heroKey: str, projectKey: str, at: num })) })
-const saveCheck = shape({ journal, guild, roster }, { activity })
+const saveCheck = shape({ journal, guild, roster }, { activity, dungeons: validDungeons })
 function safeKeys(value: unknown): boolean {
   if (!value || typeof value !== 'object') return true
   return Object.entries(value).every(([key, child]) => !['__proto__', 'prototype', 'constructor'].includes(key) && safeKeys(child))

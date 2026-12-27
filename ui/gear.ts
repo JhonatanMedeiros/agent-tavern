@@ -1,4 +1,5 @@
 /** Dressing everyone at once, and the better pieces the smith makes. Pure rules, above rpg.ts. */
+import { isLegendary } from './legendary-gear.ts'
 import { type Hero, type HeroClass, type Journal, xpOf } from './model.ts'
 import { type Guild, type Item, type ItemId, type Slot, ITEMS, ITEM_IDS, equip, recall, spare } from './rpg.ts'
 import { levelOf } from './works.ts'
@@ -12,6 +13,9 @@ function worth(id: ItemId): number {
   const { attack = 0, defense = 0, luck = 0, gold = 0 }: Item = ITEMS[id]
   return attack + defense + luck + gold
 }
+/** More points must not cost the defense or gold the worn piece gave. */
+const keeps = (worn: ItemId, id: ItemId) =>
+  (['defense', 'gold'] as const).every((stat) => ((ITEMS[id] as Item)[stat] ?? 0) >= ((ITEMS[worn] as Item)[stat] ?? 0))
 const BEST_FIRST = ITEM_IDS.filter((id) => worth(id) > 0).sort((a, b) => worth(b) - worth(a))
 
 export const hasPieces = (guild: Guild) => BEST_FIRST.some((id) => guild.owned[id])
@@ -30,7 +34,7 @@ export function outfit(guild: Guild, heroes: Wearer[], present: string[]): Guild
     for (const { key, heroClass } of order) {
       for (const id of pieces) {
         const worn = guild.equipped[key]?.[ITEMS[id].slot as Slot]
-        if (!worn || worth(worn) < worth(id)) guild = equip(guild, key, id, present, heroClass) ?? guild
+        if (!worn || (worth(worn) < worth(id) && keeps(worn, id))) guild = equip(guild, key, id, present, heroClass) ?? guild
       }
     }
   } while (guild !== before)
@@ -51,7 +55,7 @@ export const RECIPES = {
 export type ForgedId = keyof typeof RECIPES
 export const FORGED_IDS = Object.keys(RECIPES) as ForgedId[]
 export const isForged = (id: unknown): id is ForgedId => typeof id === 'string' && Object.hasOwn(RECIPES, id)
-export const qualityOf = (id: ItemId) => (!isForged(id) ? '' : RECIPES[id].level > 1 ? 'rune' : 'steel')
+export const qualityOf = (id: ItemId) => (isLegendary(id) ? 'legendary' : !isForged(id) ? '' : RECIPES[id].level > 1 ? 'rune' : 'steel')
 
 /** How many of a piece the smith could make right now. */
 export const makeable = (guild: Guild, id: ForgedId, present: string[]) =>

@@ -112,6 +112,8 @@ Relics cost 2500 each and only one class can wear each:
 | Holy psalter | Healer | +8 defense, +20% gold |
 | Shadow signet | Rogue | +6 attack, +15 luck |
 
+A pet grows alongside its hero after 3 and 10 eligible tasks (at least one minute of work). Progress belongs to that hero and pet type, stays when equipment or sessions change, and stops at 10; pets of the same type share that hero’s progress. Only the pet equipped when a task ends advances. Growth changes its appearance, not its stats.
+
 Pets fill a slot of their own and follow the hero who has them. They do not affect the
 Collector achievement, and bring luck only once the guild has a stable: courier rabbit (400), tavern cat (500), wise owl (600), clever fox (800), wolf
 pup (1000), baby dragon (3000).
@@ -124,7 +126,7 @@ rug (200), golden trophy (500), suit of armor (800), aquarium (1200), tavern dog
 Pieces that nobody present wears are spare. Heroes who are away keep theirs until someone needs them.
 
 **Equip everyone** gives each hero present the best spare piece for each slot, the most experienced hero
-first. Nobody loses a piece or gets a worse one, and pets are left for you to give. The guild can also equip
+first. Nobody loses a piece or gets a worse one, nor gives up defense or gold bonus for more points, and pets are left for you to give. The guild can also equip
 whoever arrives or returns from then on; what you take off a hero stays off until it leaves.
 
 ## The smith
@@ -233,6 +235,8 @@ The heroes of one project are a clan. Clans show once the guild is **crowded**: 
 - A **raid** is 5 or more members working at once. They face the lord of their region together. The
   victory pays what it would alone, and does not count as a boss or a dragon.
 
+A raid also opens a shared dungeon for its working members. Each completed task of at least one minute by a member deals one of five blows; joining is automatic while the raid is active. Members who leave keep their share. Once five tasks are completed, each participant earns 10 guild gold once, even after reconnecting. Each task remains assigned to the dungeon it joined, even if its hero changes project; the hero may join the new project and keep a share in both. A cleared dungeon closes when its clan stops working. An unfinished dungeon expires after seven UTC days without its clan working; at most 40 encounters and 48 KiB are kept, evicting the oldest inactive first (then the oldest active if needed). An encounter keeps at most 200 participants, so expired or evicted encounters lose their unpaid shares.
+
 A crest is picked from the clans present, so it can change when others come and go.
 
 ## Daily missions
@@ -260,3 +264,23 @@ different heroes.
 | Full company | Win with 4 heroes | 100 |
 | Collector | Own 5 different items | 100 |
 | Deep coffers | Earn 1000 gold from fights | 150 |
+
+## Specializations
+
+Veterans at level 8 can choose Champion (+5 attack) or Guardian (+5 defense). They can switch paths at any time; their base class, identity and equipment remain unchanged.
+
+## Legendary equipment
+
+Each boss victory (a task of at least 20 minutes) independently rolls a 3% chance of a legendary
+item, replacing its guaranteed ordinary drop. On success, the Dawn blade (+20 attack, +4 luck),
+Star helm (+14 defense, +3 luck), or Swift boots (+11 defense, +3 luck) is chosen with equal
+probability. The seed determines both rolls, so a victory cannot be rerolled. These items are not
+sold or used in smithing; they can be equipped and automatically assigned like other gear.
+
+## Tavern events
+
+Every four hours after the previous event, a merchant, visitor or invasion is drawn with equal probability. The offer lasts 30 minutes from the next observation; missed offers award nothing. Participation is optional and has a 70% chance of earning 50 gold. Passing or failure earns nothing. The next interval starts when the offer is answered or observed expired; time away does not accumulate offers.
+
+## Prestige
+
+Each hero earns a one-time guild gold reward at levels 10, 20 and 30: 250, 500 and 1000 gold respectively. Earlier milestones are paid together when an existing hero already qualifies. Prestige does not reset XP, history or achievements; receipts follow the lasting hero key.

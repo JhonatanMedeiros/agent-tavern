@@ -1,3 +1,4 @@
+import { companionStage } from './companions.ts'
 import { crestView } from './camp.ts'
 import { type Clan, byRank } from './clans.ts'
 import { el, walker } from './dom.ts'
@@ -113,7 +114,7 @@ export function mapView(t: ReturnType<typeof strings>, actions: MapActions) {
         tokens.set(agent.key, token)
         root.append(button)
       }
-      token.body.dress(agent, xpOf(journal[agent.key]), moodOf(agent.state) === 'help' ? 'help' : null, guild.equipped[agent.key]?.pet)
+      token.body.dress(agent, xpOf(journal[agent.key]), moodOf(agent.state) === 'help' ? 'help' : null, guild.equipped[agent.key]?.pet, companionStage(guild, agent.key))
       const place = REGIONS.find((region) => region.id === id) ?? TAVERN
       const { button, body } = token
       button.title = `${names.get(agent.key)} · ${agent.workspace}`

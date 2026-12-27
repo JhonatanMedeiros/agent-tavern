@@ -15,6 +15,7 @@ declare module 'orca' {
     'tavern.import.cancel': { input: { id: number }; output: { done: boolean } }
     'tavern.state': { input: Record<string, never>; output: TavernState }
     'tavern.focus': { input: { key: string }; output: { focused: boolean } }
+    'tavern.specialize': { input: { key: string; specialization: import('../ui/specialization.ts').Specialization }; output: { done: boolean } }
     'tavern.hero': { input: { key: string; name: string; heroClass: HeroClass; nickname?: string }; output: { done: boolean } }
     /** Puts on an outfit the hero has earned. */
     'tavern.garb': { input: { key: string; garb: Garb }; output: { done: boolean } }
@@ -27,6 +28,7 @@ declare module 'orca' {
     'tavern.project': { input: { key: string; project: string }; output: { done: boolean } }
     /** The last chronicle was read, or put away. */
     'tavern.read': { input: Record<string, never>; output: { done: boolean } }
+    'tavern.event': { input: { start: number; accept: boolean }; output: { done: boolean } }
     'tavern.guildName': { input: { name: string }; output: { done: boolean } }
     'tavern.emblem': { input: { emblem: import('../ui/emblem.ts').Emblem }; output: { done: boolean } }
     'tavern.sound': { input: { on: boolean }; output: { done: boolean } }

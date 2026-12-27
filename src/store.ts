@@ -10,7 +10,7 @@ import { type Roster, newRoster } from '../ui/roster.ts'
 import type { Visit } from '../ui/report.ts'
 import { type Guild, newGuild } from '../ui/rpg.ts'
 
-export type Save = { journal: Journal; guild: Guild; roster: Roster; activity?: ActivityLedger }
+export type Save = { journal: Journal; guild: Guild; roster: Roster; activity?: ActivityLedger; dungeons?: import('../ui/dungeon.ts').Dungeon[] }
 export const BACKUP_SLOTS = ['daily', 'reset', 'earlier', 'restore', 'upgrade'] as const
 export type BackupSlot = (typeof BACKUP_SLOTS)[number]
 export type Backup = { slot: BackupSlot; at: number; heroes: number; gold: number }
@@ -38,6 +38,16 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
     }
   }
 
+  // An encounter nobody here belongs to costs less than the history of the guild.
+  if (save.dungeons) {
+    const dungeons = save.dungeons.filter((one) => one.members.some((key) => present.has(key)))
+    if (dungeons.length < save.dungeons.length) {
+      save = { ...save, dungeons }
+      const next = { ...save, journal }
+      if (bytes(next) <= MAX_BYTES) return next
+    }
+  }
+
   if (save.activity) {
     // A checkpoint must leave with its row. Keep completion receipts as long as possible,
     // even when their row is gone, so an observed task is not counted twice.
@@ -61,10 +71,13 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
   const sessions = Object.fromEntries(Object.entries(save.roster.sessions).slice(-50))
   const heroes = { ...save.roster.heroes }
   const careers = { ...save.guild.careers }
+  const prestige = { ...save.guild.prestige }
   const equipped = { ...save.guild.equipped }
+  const companions = { ...save.guild.companions }
+  const specializations = { ...save.guild.specializations }
   const trails = { ...save.roster.trails }
-  const parts: Record<string, unknown>[] = [journal, heroes, careers, equipped, trails]
-  const trimmed = (): Save => ({ ...save, journal, guild: { ...save.guild, careers, equipped }, roster: { heroes, sessions, trails } })
+  const parts: Record<string, unknown>[] = [journal, heroes, careers, prestige, equipped, companions, specializations, trails]
+  const trimmed = (): Save => ({ ...save, journal, guild: { ...save.guild, careers, equipped, companions, specializations, ...(save.guild.prestige && { prestige }) }, roster: { heroes, sessions, trails } })
   size = bytes(trimmed())
   const known = new Set(parts.flatMap(Object.keys))
   const gone = [...known].filter((key) => !present.has(key)).sort((a, b) => (journal[a]?.seen ?? 0) - (journal[b]?.seen ?? 0))
@@ -181,7 +194,11 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       if (JSON.stringify(data) !== JSON.stringify(next)) generation++
       const { activity: _oldActivity, ...oldProgress } = data
       const { activity: _newActivity, ...newProgress } = next
-      const meaningful = (value: typeof oldProgress) => ({ ...value, journal: Object.fromEntries(
+      // An offer coming or going, and the day an encounter was last seen, are no progress.
+      const meaningful = (value: typeof oldProgress) => ({ ...value,
+        guild: { ...value.guild, event: undefined },
+        dungeons: value.dungeons?.map(({ day: _day, ...dungeon }) => dungeon),
+        journal: Object.fromEntries(
         Object.entries(value.journal).map(([key, hero]) => {
           const { seen: _seen, open, ...rest } = hero
           if (!open) return [key, { ...rest, open }]

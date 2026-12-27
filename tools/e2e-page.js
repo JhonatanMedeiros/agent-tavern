@@ -204,6 +204,12 @@ async function run() {
       }
     }
   }
+  if (query.has('event-test') || query.get('scene') === 'event') {
+    stored.save = {
+      journal: {}, roster: { heroes: {}, sessions: {} },
+      guild: { gold: 100, owned: {}, equipped: {}, log: [], event: { next: now + 30 * 60_000, active: { kind: 'merchant', start: now, success: true } } }
+    }
+  }
   const calls = []
   const handlers = {}
   const listeners = {}
@@ -309,6 +315,49 @@ async function run() {
   const pick = (type) => click(card(type).querySelector('.pick'))
   const tab = (name) => click($(`[data-tab=${name}]`))
 
+  if (query.has('event-test')) {
+    const lines = []
+    const check = (name, ok) => lines.push(`${ok ? 'ok' : 'FAIL'} ${name}`)
+    const eventBox = () => $$('.boxes > .box').find((node) => node.querySelector('h3')?.textContent === 'Tavern events')
+    const refresh = async () => { listeners['tavern.changed'](structuredClone(await handlers['tavern.state']({}))); await wait() }
+    await tab('board')
+    let box = eventBox()
+    check('event offer explains its chance, reward and duration', box.textContent.includes('A merchant arrives') && box.textContent.includes('70%') && box.textContent.includes('50 gold') && box.textContent.includes('30 minutes'))
+    const accept = [...box.querySelectorAll('button')].find((node) => node.textContent === 'Take part')
+    const skip = [...box.querySelectorAll('button')].find((node) => node.textContent === 'Pass')
+    check('event offers both optional choices', !!accept && !!skip)
+    await refresh()
+    check('refresh preserves the offer and its controls', accept.isConnected && eventBox().contains(accept))
+    await click(card('codex').querySelector('.go'))
+    check('waiting agent remains reachable while an event is offered', calls.some(([method, params]) => method === 'workspace.open' && params.workspaceId === 'b'))
+    await click(accept)
+    check('accepting the offer pays once and shows the result', stored.save.guild.gold === 150 && eventBox().textContent.includes('Success!'))
+    const repeat = await handlers['tavern.event']({ start: now, accept: true })
+    await refresh()
+    check('a repeated decision across refresh cannot pay again', !repeat.done && stored.save.guild.gold === 150 && eventBox().textContent.includes('Success!') && !eventBox().querySelector('button'))
+    const realSave = JSON.stringify(stored.save)
+    const realEvent = JSON.stringify(stored.save.guild.event)
+    await click($('.news .demo'))
+    await tab('board')
+    box = eventBox()
+    const demoAccept = [...box.querySelectorAll('button')].find((node) => node.textContent === 'Take part')
+    check('demo provides a playable event', box.textContent.includes('A merchant arrives') && !!demoAccept)
+    await click(demoAccept)
+    check('demo decision changes demo gold and leaves saved progress untouched', $('.purse').textContent.includes('550') && JSON.stringify(stored.save) === realSave && eventBox().textContent.includes('Success!'))
+    await pick('codex')
+    await tab('hero')
+    check('demo veteran has earned the first prestige reward', document.body.textContent.includes('Level 10 · 250 gold · Earned'))
+    const paths = () => $$('.goal button').filter(button => ['Choose', 'Selected'].includes(button.textContent))
+    await click(paths()[0])
+    await click(paths()[1])
+    check('demo veteran can switch paths without saving', paths()[1].textContent === 'Selected' && JSON.stringify(stored.save) === realSave)
+    await click($('.news .demo'))
+    await tab('board')
+    check('leaving demo restores the saved event result without another reward', JSON.stringify(stored.save.guild.event) === realEvent && stored.save.guild.gold === 150 && eventBox().textContent.includes('Success!') && $('.purse').textContent.includes('150'))
+    check('no browser errors in event interaction', errors.length === 0)
+    const pre = document.createElement('pre'); pre.id = 'report'; pre.textContent = lines.join('\n'); document.body.append(pre)
+    return
+  }
   if (query.get('onboarding') === 'test') {
     const lines = []
     const check = (name, ok) => lines.push(`${ok ? 'ok' : 'FAIL'} ${name}`)

@@ -1,12 +1,14 @@
+import { SPECIALIZATIONS, SPECIALIZATION_LEVEL, type Specialization } from './specialization.ts'
 /** One hero's name, class and past, and apart from them what concerns the whole guild: copies and starting over. */
 import type { Backup, BackupSlot } from '../src/store.ts'
 import { el, paint, twice } from './dom.ts'
 import type { strings } from './i18n.ts'
 import { type Entry, type HeroClass, type Journal, CLASSES, XP_PER_LEVEL, level, xpOf } from './model.ts'
 import type { Guild } from './rpg.ts'
+import { PRESTIGE } from './prestige.ts'
 import { portableView, type ExportAdapter } from './portable.ts'
 
-export type SheetActions = { save(name: string, heroClass: HeroClass, nickname: string): void; reset(): void; restore(slot: BackupSlot): void }
+export type SheetActions = { specialize(path: Specialization): void; save(name: string, heroClass: HeroClass, nickname: string): void; reset(): void; restore(slot: BackupSlot): void }
 
 export const NAME_LIMIT = 16
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT)
@@ -34,6 +36,9 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   save.type = 'button'
   who.append(nameLabel, nicknameLabel, classLabel, save)
 
+  const specialization = el('div', 'box')
+  let shownSpecialization = ''
+  const paths: { id: (typeof SPECIALIZATIONS)[number]; button: HTMLButtonElement }[] = []
   const deeds = el('div', 'box')
   const history = el('div', 'box')
   // Nothing here belongs to one hero, so it lives in the settings.
@@ -86,7 +91,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
       })
       copies.replaceChildren(el('h3', '', t.copiesTitle), ...rows)
     }
-    deeds.hidden = history.hidden = !hero
+    specialization.hidden = deeds.hidden = history.hidden = !hero
     if (!hero) return
     // The fields are filled only when the hero changes, so a refresh never undoes typing.
     const look = `${hero.name}|${hero.heroClass}|${guild.nicknames?.[hero.key] ?? ''}`
@@ -100,9 +105,33 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
 
     const record = journal[hero.key]
     const progress = level(xpOf(record))
+    const path = guild.specializations?.[hero.key]
+    const signaturePath = JSON.stringify([hero.key, progress.level, path])
+    if (signaturePath !== shownSpecialization) {
+      shownSpecialization = signaturePath
+      if (!paths.length) {
+        const rows = SPECIALIZATIONS.map((id) => {
+          const row = el('div', 'goal')
+          const button = el('button', 'demo')
+          button.type = 'button'
+          button.onclick = () => { if (button.getAttribute('aria-pressed') !== 'true') actions.specialize(id) }
+          paths.push({ id, button })
+          row.append(el('span', '', t.specialization[id]), button)
+          return row
+        })
+        specialization.replaceChildren(el('h3', '', t.specialization.title), el('span', 'dim', t.specialization.requirement), ...rows)
+      }
+      for (const { id, button } of paths) {
+        const label = id === path ? t.specialization.selected : t.specialization.choose
+        button.textContent = label
+        button.disabled = progress.level < SPECIALIZATION_LEVEL
+        button.setAttribute('aria-pressed', String(id === path))
+        button.setAttribute('aria-label', `${label}: ${t.specialization[id]}`)
+      }
+    }
     const career = guild.careers?.[hero.key]
     // Rebuilt only on a change, so a refresh does not scroll the history back to its top.
-    const past = JSON.stringify([hero.key, record?.entries, record?.quests, progress, career])
+    const past = JSON.stringify([hero.key, record?.entries, record?.quests, progress, career, guild.prestige?.[hero.key]])
     if (past === shownPast) return
     shownPast = past
     const minutes = Math.round((career?.workedMs ?? 0) / 60_000)
@@ -113,7 +142,10 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
       el('span', '', t.stat.gold(career?.gold ?? 0)),
       el('span', '', t.stat.worked(minutes)),
       el('span', '', t.stat.bosses(career?.bosses ?? 0)),
-      el('span', '', t.stat.dragons(career?.dragons ?? 0))
+      el('span', '', t.stat.dragons(career?.dragons ?? 0)),
+      el('h3', '', t.prestige),
+      el('span', 'dim', t.prestigeHint),
+      ...PRESTIGE.map((one, i) => el('span', '', t.prestigeMilestone(one.level, one.gold, i < (guild.prestige?.[hero.key] ?? 0))))
     )
     const line = (entry: Entry) => {
       const when = new Date(entry.at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
@@ -127,6 +159,7 @@ export function sheetView(t: ReturnType<typeof strings>, locale: string, actions
   return {
     form: who,
     deeds,
+    specialization,
     history,
     guildBoxes,
     /** Puts the cursor in the name, for when the form has just opened. */

@@ -1,4 +1,6 @@
+import { companionProgress, isPet } from './companions.ts'
 /** What a hero wears and the guild's backpack, and apart from them the shop. */
+import { isLegendary, legendaryArt } from './legendary-gear.ts'
 import type { strings } from './i18n.ts'
 import { el, paint, twice } from './dom.ts'
 import { type Wearer, hasPieces, idle, outfit, qualityOf } from './gear.ts'
@@ -19,7 +21,7 @@ const shelf = (id: ItemId): Section => (ITEMS[id].slot === 'pet' ? 'pets' : only
 
 export function icon(t: Text, id: ItemId) {
   const img = el('img', onlyOf(id) ? 'relic' : '')
-  img.src = `../assets/item-${id}.webp`
+  img.src = `../assets/item-${isLegendary(id) ? legendaryArt[id] : id}.webp`
   img.alt = t.items[id]
   return img
 }
@@ -76,7 +78,7 @@ export function gearView(t: Text, actions: GearActions) {
     arrivals.checked = !!guild.auto
     if (picking && guild.equipped[hero.key]?.[picking]) picking = null
     // Rebuilt only on a change, so a refresh never swallows a click.
-    const signature = JSON.stringify([guild.owned, guild.equipped, hero, heroes, picking])
+    const signature = JSON.stringify([guild.owned, guild.equipped, guild.companions, hero, heroes, picking])
     if (signature === shown) return
     shown = signature
     const pick = (name: Slot | null) => {
@@ -110,7 +112,10 @@ export function gearView(t: Text, actions: GearActions) {
     const gains = gainWords(t, wornBy(guild, hero.key))
     const pays = el('span', 'dim', gains.length ? `${t.gains[0]} ` : t.points)
     for (const [i, gain] of gains.entries()) pays.append(i ? ` ${t.gains[1]} ` : '', el('strong', 'up', gain))
-    gear.replaceChildren(title, worn, pays)
+    const pet = guild.equipped[hero.key]?.pet
+    const progress = isPet(pet) ? companionProgress(guild, hero.key, pet) : null
+    const petLine = progress ? el('div', 'dim', progress.next === null ? t.petComplete(progress.stage) : t.petProgress(progress.stage, progress.wins, progress.next)) : null
+    gear.replaceChildren(title, worn, pays, ...(petLine ? [petLine] : []))
 
     const slots = el('div', 'slots')
     for (const id of ITEM_IDS) {

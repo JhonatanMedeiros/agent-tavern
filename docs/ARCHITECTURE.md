@@ -14,7 +14,8 @@ Orca ──events, hooks──▶ worker (src/) ──'tavern.changed'──▶ 
   lists workspaces and agents, applies the rules, saves, and sends the result to the screens.
 - **Screens** (`panel/`, `editor/`): two entry points that both call `mount` in `ui/app.ts`. They
   keep no progress of their own; they draw what the worker sends and ask it for changes.
-- **Rules** (`ui/model.ts`, `garb.ts`, `rpg.ts`, `gear.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`,
+- **Rules** (`ui/model.ts`, `garb.ts`, `rpg.ts`, `gear.ts`, `roster.ts`, `goals.ts`, `skills.ts`, `clans.ts`, `dungeon.ts`, `events.ts`, `prestige.ts`, `specialization.ts`, `companions.ts`,
+  `legendary-gear.ts`,
   `legends.ts`, `world.ts`): pure functions with no DOM and no Orca calls, shared by worker and screens and
   covered by unit tests.
 
@@ -64,8 +65,8 @@ category is kept (`read`, `forge`, `run`, `search`, `other`), in memory. Orca **
 
 ## Storage
 
-One key, `save`, holds `{ journal, guild, roster }`, so a write keeps all of it or none. Orca limits
-a value to 256 KiB; `fit` targets 220 KiB by trimming diary lines first, then the oldest activity
+One key, `save`, holds `{ journal, guild, roster, activity?, dungeons? }`, so a write keeps all of it or none. Orca limits
+a value to 256 KiB; `fit` targets 220 KiB by trimming diary lines first, then dungeons without a present member, then the oldest activity
 rows and their checkpoints, and only then dropping the heroes unseen the longest. Completion
 receipts are retained until the activity rows have been removed.
 

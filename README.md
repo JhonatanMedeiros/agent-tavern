@@ -19,7 +19,7 @@ finish turns into XP, gold and gear.
 
 | Clans | Map | Shop |
 | --- | --- | --- |
-| ![A crowded guild in clans](docs/catalog/clans.webp) | ![The island map](docs/catalog/map.webp) | ![The tavern shop](docs/images/shop.webp) |
+| ![A crowded guild in clans](docs/catalog/clans.webp) | ![The island map](docs/catalog/map.webp) | ![The tavern shop](https://raw.githubusercontent.com/JhonatanMedeiros/agent-tavern/66a03e616e8cb9d7867dc69d52bcaaf2c6d557d1/docs/images/shop.webp) |
 
 _Screenshots come from the automated test, with simulated agents._
 
@@ -103,6 +103,20 @@ command to approve it. Read it before approving.
 - Start an agent in any workspace and its hero walks in.
 - **Show a demo** appears when no agent is running.
 - The interface follows Orca's language: English or Portuguese.
+
+### The Great Adventure
+
+- **Guild** — In a guild of more than 12 agents, when five members of a clan work simultaneously, they enter a shared dungeon.
+  Five completed tasks defeat the boss and earn the guild 10 gold per participant.
+  Unfinished encounters expire after seven inactive UTC days. [Retention limits](docs/GAME.md)
+  can also remove encounters and their unpaid rewards.
+- **Hero** — At level 8, switch between Champion (+5 attack) and Guardian (+5 defense).
+  Prestige automatically awards 250, 500 and 1,000 gold at levels 10, 20 and 30 respectively.
+  Existing heroes get credit for milestones already reached and keep their XP and equipment.
+- **Gear** — Each boss victory has a 3% chance to drop a legendary item. Equip a pet to see it
+  grow after three and ten tasks with at least one minute of work each.
+- **Board** — A merchant, visitor or invasion gives you 30 minutes to participate or pass.
+  Participation has a 70% chance to earn 50 gold. Ignoring the offer costs nothing.
 
 ### Read the Guild Record Book
 

@@ -1,3 +1,5 @@
+import { companionStage } from './companions.ts'
+import { answerEvent } from './events.ts'
 import { ledgerView } from './ledger.ts'
 import type { ActivityRow } from './task-history.ts'
 import { renameGuild, MAX_GUILD_NAME } from './guild-name.ts'
@@ -233,7 +235,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     settle: (key, project) => { if (!demo) void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh) }
   })
   const ledger = ledgerView(t, orca.locale)
-  const board = boardView(t)
+  const board = boardView(t, (start, accept) => void trade(() => orca.plugin.request('tavern.event', { start, accept }), (g) => answerEvent(g, start, accept, Date.now())))
   const press = pressView(t, orca.locale)
   const boardPage = el('div', 'page')
   boardPage.append(press.root, board.root)
@@ -252,6 +254,16 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     dismiss: putAway
   })
   const sheet = sheetView(t, orca.locale, {
+    specialize: async (specialization) => {
+      const key = selected!
+      if (demo) {
+        guild = { ...guild, specializations: { ...guild.specializations, [key]: specialization } }
+        render()
+        return
+      }
+      await orca.plugin.request('tavern.specialize', { key, specialization }).catch(() => ({ done: false }))
+      await refresh()
+    },
     save: async (name, heroClass, nickname) => {
       const key = selected!
       editing = false
@@ -285,7 +297,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   const strip = el('div', 'strip')
   const heroPage = el('div', 'page')
   const heroBoxes = el('div', 'boxes')
-  heroBoxes.append(gear.gear, gear.pack, wardrobe.root, battle.skills, battle.wins, sheet.deeds, sheet.history)
+  heroBoxes.append(gear.gear, gear.pack, wardrobe.root, battle.skills, battle.wins, sheet.specialization, sheet.deeds, sheet.history)
   heroPage.append(sheet.form, battle.scene, heroBoxes)
   const settings = el('div', 'page')
   const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: boardPage, book: ledger.root, settings }
@@ -379,6 +391,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   let activity: ActivityRow[] | undefined
   let journal: Journal = {}
   let guild: Guild = newGuild()
+  let dungeons: NonNullable<TavernState['dungeons']> = []
   let activityRows: WeeklyActivityRow[] = []
   let demo = false
   let loaded = false
@@ -591,7 +604,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
       const mood = moodOf(agent.state)
       const name = names.get(key)!
       const v = view(key)
-      v.body.dress(agent, xpOf(journal[key]), POSES[mood], guild.equipped[key]?.pet)
+      v.body.dress(agent, xpOf(journal[key]), POSES[mood], guild.equipped[key]?.pet, companionStage(guild, key))
       v.sprite.setAttribute('aria-label', `${name}: ${t.mood[mood]}`)
       v.sprite.classList.toggle('selected', key === selected)
       v.sprite.classList.toggle('help', mood === 'help')
@@ -709,7 +722,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     // Drawn even when hidden, so heroes are already on their way when the map opens.
     map.render(agents, names, places, journal, guild, clans)
     if (tab === 'hero') {
-      battle.render(chosen, known, journal, guild, chosen && places.get(chosen.key), raidOf(clans, selected ?? ''))
+      battle.render(chosen, known, journal, guild, chosen && places.get(chosen.key), raidOf(clans, selected ?? ''), dungeons)
       const heroes = wearersOf(agents, journal)
       gear.render(guild, heroes.find((one) => one.key === selected) ?? null, heroes)
       wardrobe.render(chosen, xpOf(journal[selected ?? '']))
@@ -757,6 +770,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     projects = state.projects ?? []
     journal = state.journal
     guild = state.guild
+    dungeons = state.dungeons ?? []
     activityRows = (state as TavernState & { activity?: WeeklyActivityRow[] }).activity ?? []
     backups = state.backups ?? []
     truncated = state.truncated
@@ -824,7 +838,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     journal = past ? record(past.deeds, agents, Date.now()).journal : {}
     gone = past?.gone ?? []
     projects = []
-    guild = past ? { ...newGuild(), gold: 500, owned: { boots: 4, helmet: 2 }, works: { forge: 1 }, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
+    guild = past ? { ...newGuild(), gold: 500, prestige: { 'demo-2': 1 }, event: { next: Date.now() + 30 * 60_000, active: { kind: 'merchant', start: Date.now(), success: true } }, owned: { boots: 4, helmet: 2 }, works: { forge: 1 }, careers: past.careers, week: past.week, editions: past.editions } : newGuild()
     truncated = failed = false
     render()
     if (!demo) void refresh()
