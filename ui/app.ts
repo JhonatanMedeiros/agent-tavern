@@ -1,3 +1,5 @@
+import { ledgerView } from './ledger.ts'
+import type { ActivityRow } from './task-history.ts'
 import { renameGuild, MAX_GUILD_NAME } from './guild-name.ts'
 import { emblemView, setEmblem } from './emblem.ts'
 import type { ExportAdapter } from './portable.ts'
@@ -10,6 +12,7 @@ import { type Pose, arrange, el, heroArt, paint, walker, wear } from './dom.ts'
 import { galleryView } from './gallery.ts'
 import { type Edition, type Week, crowned, unread, weekOf } from './chronicle.ts'
 import { noteView, pressView } from './press.ts'
+import type { WeeklyActivityRow } from './weekly-activity.ts'
 import { putOn } from './garb.ts'
 import { headView, wayTo } from './head.ts'
 import { strings } from './i18n.ts'
@@ -229,6 +232,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   const gallery = galleryView(t, orca.locale, {
     settle: (key, project) => { if (!demo) void orca.plugin.request('tavern.project', { key, project }).catch(() => {}).then(refresh) }
   })
+  const ledger = ledgerView(t, orca.locale)
   const board = boardView(t)
   const press = pressView(t, orca.locale)
   const boardPage = el('div', 'page')
@@ -284,7 +288,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   heroBoxes.append(gear.gear, gear.pack, wardrobe.root, battle.skills, battle.wins, sheet.deeds, sheet.history)
   heroPage.append(sheet.form, battle.scene, heroBoxes)
   const settings = el('div', 'page')
-  const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: boardPage, settings }
+  const pages: Record<Tab, HTMLElement> = { hall: scene, hero: heroPage, shop: shop.root, board: boardPage, book: ledger.root, settings }
   function open(name: Tab) {
     tab = name
     editing = false
@@ -354,9 +358,9 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     }
   })
   tutorialButton.onclick = () => { tab = 'hall'; place = 'hall'; tutorial.offer(); render() }
-  main.append(nav, victory.root, tutorial.root, news, report.root, note.root, strip, guildHeading, scene, yard.page, head.root, diary.root, heroPage, shop.root, boardPage, settings)
+  main.append(nav, victory.root, tutorial.root, news, report.root, note.root, strip, guildHeading, scene, yard.page, head.root, diary.root, heroPage, shop.root, boardPage, ledger.root, settings)
   // Until the first answer arrives only the hall shows.
-  for (const node of [map.root, yard.root, yard.page, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, settings, strip, news]) node.hidden = true
+  for (const node of [map.root, yard.root, yard.page, gallery.root, report.root, note.root, head.root, diary.root, heroPage, shop.root, boardPage, ledger.root, settings, strip, news]) node.hidden = true
   app.append(main, side)
   root.append(app)
 
@@ -372,8 +376,10 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
   let visit: Visit | undefined
   let gone: Gone[] = []
   let projects: NonNullable<TavernState['projects']> = []
+  let activity: ActivityRow[] | undefined
   let journal: Journal = {}
   let guild: Guild = newGuild()
+  let activityRows: WeeklyActivityRow[] = []
   let demo = false
   let loaded = false
   let offered = false
@@ -710,9 +716,10 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     }
     if (tab === 'shop') shop.render(guild)
     if (tab === 'board') {
-      press.render(guild)
+      press.render(guild, demo ? [] : activityRows)
       board.render(guild, journal)
     }
+    if (tab === 'book') ledger.render(activity, names, now)
     if (tab === 'settings') emblem.render(guild)
     if (tab === 'hero' || tab === 'settings') sheet.render(who ?? null, journal, guild, demo, backups)
 
@@ -741,10 +748,12 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     leftOut = state.leftOut
     visit = state.visit
     agents = state.heroes
+    activity = (state as TavernState & { activity?: ActivityRow[] }).activity
     gone = state.gone ?? []
     projects = state.projects ?? []
     journal = state.journal
     guild = state.guild
+    activityRows = (state as TavernState & { activity?: WeeklyActivityRow[] }).activity ?? []
     backups = state.backups ?? []
     truncated = state.truncated
     failed = false
@@ -806,6 +815,7 @@ export async function mount(root: HTMLElement, exportAdapter: ExportAdapter) {
     loaded = false
     selected = null
     agents = demo ? demoHeroes() : []
+    activity = undefined
     const past = demo ? demoPast(Date.now()) : null
     journal = past ? record(past.deeds, agents, Date.now()).journal : {}
     gone = past?.gone ?? []

@@ -1,4 +1,5 @@
 /** Validation for untrusted portable saves. The input is never merged into application objects. */
+import { validActivityLedger } from '../ui/activity.ts'
 import type { Save } from './store.ts'
 import { CLASSES } from '../ui/model.ts'
 import { ITEM_IDS, DECOR_IDS, SLOTS } from '../ui/rpg.ts'
@@ -56,7 +57,9 @@ const guild = shape({ gold: num, owned, equipped: map(gear), log: array(loot) },
 })
 const trail = shape({}, { place: str, clan: str, clanId: str, host: str, since: num, left: num, ended: num, asleep: num, back: shape({ at: num, left: num }), mentor: str, graduated: num, chosen: bool })
 const roster = shape({ heroes: map(shape({ name: str, heroClass }, { garb })), sessions: map(str) }, { trails: map(trail) })
-const saveCheck = shape({ journal, guild, roster })
+const activityRow = shape({ day: str, heroKey: str, projectKey: str, projectName: str, completed: num, workedMs: num, waitedMs: num, pending: num })
+const activity = shape({ rows: array(activityRow), completions: array(shape({ day: str, heroKey: str, id: str })), pending: array(shape({ day: str, heroKey: str, projectKey: str, at: num })) })
+const saveCheck = shape({ journal, guild, roster }, { activity })
 function safeKeys(value: unknown): boolean {
   if (!value || typeof value !== 'object') return true
   return Object.entries(value).every(([key, child]) => !['__proto__', 'prototype', 'constructor'].includes(key) && safeKeys(child))
@@ -65,7 +68,7 @@ export function decodeImport(text: string): Save | null {
   if (new TextEncoder().encode(text).length > IMPORT_MAX) return null
   try {
     const value: unknown = JSON.parse(text)
-    if (!safeKeys(value) || !obj(value) || value.format !== 'agent-tavern' || value.version !== 1 || Object.keys(value).some(k => !['format', 'version', 'save'].includes(k)) || !saveCheck(value.save) || new TextEncoder().encode(JSON.stringify(value.save)).length > 220 * 1024) return null
+    if (!safeKeys(value) || !obj(value) || value.format !== 'agent-tavern' || value.version !== 1 || Object.keys(value).some(k => !['format', 'version', 'save'].includes(k)) || !saveCheck(value.save) || (value.save.activity !== undefined && !validActivityLedger(value.save.activity)) || new TextEncoder().encode(JSON.stringify(value.save)).length > 220 * 1024) return null
     return value.save as Save
   } catch { return null }
 }

@@ -2,6 +2,12 @@
 
 Versions follow `orca-plugin.json`.
 
+## 0.29.0
+
+- Open Records to compare completed tasks, time working and time waiting by agent or project.
+- Review daily activity and compare matching weekdays in the weekly chronicle.
+- Keep recent activity locally and include it in portable saves when space permits.
+
 ## 0.28.0
 
 - Name the guild, design its emblem and give heroes nicknames that follow them across sessions.

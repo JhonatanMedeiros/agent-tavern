@@ -4,12 +4,13 @@
  */
 import type { OrcaWorkerApi } from 'orca/worker'
 import { dayOf } from '../ui/goals.ts'
+import type { ActivityLedger } from '../ui/activity.ts'
 import type { Journal } from '../ui/model.ts'
 import { type Roster, newRoster } from '../ui/roster.ts'
 import type { Visit } from '../ui/report.ts'
 import { type Guild, newGuild } from '../ui/rpg.ts'
 
-export type Save = { journal: Journal; guild: Guild; roster: Roster }
+export type Save = { journal: Journal; guild: Guild; roster: Roster; activity?: ActivityLedger }
 export const BACKUP_SLOTS = ['daily', 'reset', 'earlier', 'restore', 'upgrade'] as const
 export type BackupSlot = (typeof BACKUP_SLOTS)[number]
 export type Backup = { slot: BackupSlot; at: number; heroes: number; gold: number }
@@ -26,6 +27,12 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save {
   let size = bytes(save)
   if (size <= MAX_BYTES) return save
+  if (save.activity) {
+    const { activity: _, ...withoutActivity } = save
+    save = withoutActivity
+    size = bytes(save)
+    if (size <= MAX_BYTES) return save
+  }
   const journal = { ...save.journal }
   const stale = Object.keys(journal).sort((a, b) => journal[a]!.seen - journal[b]!.seen)
   for (const keep of [8, 3, 0]) {
@@ -64,7 +71,8 @@ export function fit(save: Save, present: ReadonlySet<string> = new Set()): Save 
 }
 
 /** Nothing a player would miss: no task finished, nothing bought, the starting gold. */
-const untouched = ({ journal, guild }: Save) =>
+const untouched = ({ journal, guild, activity }: Save) =>
+  !activity?.rows.some(row => row.completed || row.workedMs || row.waitedMs || row.pending) &&
   Object.values(journal).every((hero) => !hero.quests && !hero.xp) &&
   !guild.name &&
   !Object.keys(guild.nicknames ?? {}).length &&
@@ -155,7 +163,17 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
       return data
     },
     set data(next: Save) {
-      if (JSON.stringify(data) !== JSON.stringify(next)) revision++
+      const { activity: _oldActivity, ...oldProgress } = data
+      const { activity: _newActivity, ...newProgress } = next
+      const meaningful = (value: typeof oldProgress) => ({ ...value, journal: Object.fromEntries(
+        Object.entries(value.journal).map(([key, hero]) => {
+          const { seen: _seen, open, ...rest } = hero
+          if (!open) return [key, { ...rest, open }]
+          const { seenAt: _seenAt, ...quest } = open
+          return [key, { ...rest, open: quest }]
+        })
+      ) })
+      if (JSON.stringify(meaningful(oldProgress)) !== JSON.stringify(meaningful(newProgress))) revision++
       data = next
     },
     get visit() {
@@ -193,9 +211,9 @@ export async function openStore(storage: OrcaWorkerApi['storage'], log: (message
         const before = data
         const started = revision
         await keep('restore', before)
-        if (revision !== started || data !== before) return false
+        if (revision !== started) return false
         await put('save', next)
-        if (revision !== started || data !== before) {
+        if (revision !== started) {
           // A synchronous caller changed memory while storage was writing. Preserve that change
           // and leave a failed reconciliation dirty for the normal write retry.
           dirty = true

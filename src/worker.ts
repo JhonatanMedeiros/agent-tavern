@@ -1,3 +1,6 @@
+import { accumulateActivity, emptyActivity } from '../ui/activity.ts'
+import { workedSlices } from '../ui/work-time.ts'
+import { waitedSlices } from '../ui/wait-time.ts'
 import { renameGuild } from '../ui/guild-name.ts'
 import { setEmblem } from '../ui/emblem.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -56,12 +59,14 @@ export default async function activate(orca: OrcaWorkerApi) {
   type Seen = { activity: Activity; until: number }
   // Per terminal: the tools under way, and the last one that ended.
   const tools = new Map<string, { running: Seen[]; last?: Seen }>()
+  let observations = new Map<string, { hero: Hero; at: number }>()
   let synced = false
   // Every project Orca listed at the last look, by id.
   let projects = new Map<string, string>()
   // Only the worker writes, and changes memory first, so two writers never race.
   const store = await openStore(orca.storage, (message) => orca.log(message))
   state.guild = store.data.guild
+  let ledger = store.data.activity ?? emptyActivity()
   let last = ''
 
   const withActivity = (hero: Hero): Hero => {
@@ -79,6 +84,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     const present = new Set(state.heroes.map((hero) => hero.key))
     const left = new Set(state.gone?.map((hero) => hero.key))
     let sent = state
+    if (!fits({ ...state, backups: store.backups() })) sent = { ...state, activity: [] }
     for (const lines of [30, 8, 2, 0]) {
       const journal = Object.fromEntries(
         Object.entries(state.journal).map(([key, hero]) => {
@@ -86,12 +92,12 @@ export default async function activate(orca: OrcaWorkerApi) {
           return [key, { ...hero, entries: shown ? hero.entries.slice(-shown) : [] }]
         })
       )
-      sent = { ...state, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
+      sent = { ...sent, journal, backups: store.backups(), ...(store.tutorialDismissed && { tutorialDismissed: true }), ...(store.visit && { visit: store.visit }) }
       if (fits(sent)) return sent
     }
     // Last resort: only those on screen.
     const journal = Object.fromEntries(Object.entries(sent.journal).filter(([key]) => present.has(key)))
-    return { ...sent, journal, gone: [], projects: [] }
+    return { ...sent, journal, gone: [], projects: [], activity: [] }
   }
 
   function publish() {
@@ -183,6 +189,44 @@ export default async function activate(orca: OrcaWorkerApi) {
     const library = effectOf(adopted.guild, 'library')
     const lessons = (key: string) => mentorOf(taught, key, adopted.journal, adopted.guild)?.percent ?? 0
     const next = record(adopted.journal, heroes, Date.now(), (key) => library + lessons(key) + gainsOf(wornBy(adopted.guild, key)).xp)
+    // Only intervals bounded by two nearby observations are counted. A hero has one
+    // checkpoint even if Orca lists the same hero through more than one session.
+    const observed = new Map<string, Hero>()
+    for (const hero of heroes) if (hero.clan && !observed.has(hero.key)) observed.set(hero.key, hero)
+    for (const [key, hero] of observed) {
+      const previous = observations.get(key)
+      const project = hero.clan!
+      if (previous?.hero.clan && previous.hero.clan.id !== project.id) {
+        const d = new Date(now)
+        const oldDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        ledger = accumulateActivity(ledger, { id: `${key}:${oldDay}:${now}:left`, day: oldDay, heroKey: key,
+          projectKey: previous.hero.clan.id, projectName: previous.hero.clan.name, observedAt: now,
+          workedMs: 0, waitedMs: 0, pending: 0, completions: [] }, now)
+      }
+      const intervals: { start: number; end: number; state: Hero['state'] }[] = []
+      if (previous && now >= previous.at && now - previous.at <= 180_000 && previous.hero.clan?.id === project.id) {
+        const transition = Math.max(previous.at, Math.min(now, hero.stateStartedAt))
+        if (hero.state === previous.hero.state) intervals.push({ start: previous.at, end: now, state: hero.state })
+        else {
+          intervals.push({ start: previous.at, end: transition, state: previous.hero.state })
+          intervals.push({ start: transition, end: now, state: hero.state })
+        }
+      }
+      const work = workedSlices(intervals.filter(i => i.state === 'working'))
+      const wait = waitedSlices(intervals.filter(i => i.state === 'waiting' || i.state === 'blocked'))
+      const day = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+      const today = day(now)
+      const days = new Set([today, ...work.map(x => x.day), ...wait.map(x => x.day)])
+      for (const date of days) {
+        const isToday = date === today
+        ledger = accumulateActivity(ledger, { id: `${key}:${date}:${now}`, day: date, heroKey: key,
+          projectKey: project.id, projectName: project.name, observedAt: now,
+          workedMs: work.find(x => x.day === date)?.ms ?? 0, waitedMs: wait.find(x => x.day === date)?.ms ?? 0,
+          pending: isToday ? Number(hero.state === 'waiting' || hero.state === 'blocked') : Number(previous?.hero.state === 'waiting' || previous?.hero.state === 'blocked'),
+          completions: isToday ? next.finished.filter(q => q.key === key).map(q => q.seed) : [] }, now)
+      }
+    }
+    observations = new Map([...observed].map(([key, hero]) => [key, { hero, at: now }]))
     const roster = graduate(taught, next.journal, now)
     // Before the victories of now, which belong to the new week.
     let guild = turn(adopted.guild, taught, adopted.journal, now)
@@ -208,10 +252,12 @@ export default async function activate(orca: OrcaWorkerApi) {
       const arrived = heroes.filter(({ key }) => !known[key] || trails?.[key]?.left !== undefined)
       guild = outfit(guild, wearersOf(arrived, next.journal), [...present])
     }
-    const save = { journal: next.journal, guild, roster }
+    const activityChanged = JSON.stringify(before.activity ?? emptyActivity()) !== JSON.stringify(ledger)
+    const save = { journal: next.journal, guild, roster, activity: ledger }
     const fitted = store.fitFor(save, present)
     store.data = fitted
-    const changed = fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
+    ledger = fitted.activity ?? emptyActivity()
+    const changed = activityChanged || fitted !== save || enrolled.changed || followed.changed || roster !== followed.roster || adopted.changed || next.changed || guild !== adopted.guild
     // A finished turn has no tool left running, whether or not its end was reported.
     for (const hero of heroes) if (hero.state === 'done' && hero.terminalId) tools.delete(hero.terminalId)
 
@@ -224,7 +270,7 @@ export default async function activate(orca: OrcaWorkerApi) {
       const mentor = mentorOf(fitted.roster, hero.key, fitted.journal, fitted.guild)
       return mentor ? { ...hero, mentor } : hero
     })
-    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, gone, ...(lost && { projects: known }), ...room }
+    state = { heroes: shown, journal: fitted.journal, guild: fitted.guild, activity: ledger.rows, gone, ...(lost && { projects: known }), ...room }
     if (changed || store.dirty) {
       // A failed write is tried again on the next refresh; the screen need not wait for it.
       await store.write().catch((error) => orca.log(`save failed: ${error instanceof Error ? error.message : error}`))
@@ -357,7 +403,9 @@ export default async function activate(orca: OrcaWorkerApi) {
 
   /** Shows progress that was swapped wholesale. */
   async function reload() {
-    state = { ...state, journal: store.data.journal, guild: store.data.guild }
+    ledger = store.data.activity ?? emptyActivity()
+    observations = new Map()
+    state = { ...state, journal: store.data.journal, guild: store.data.guild, activity: ledger.rows }
     await refresh()
     publish()
   }

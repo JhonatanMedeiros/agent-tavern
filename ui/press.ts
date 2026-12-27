@@ -6,6 +6,7 @@ import { type Guild, facesLord } from './rpg.ts'
 import { monsterArt } from './world.ts'
 import { effectAt } from './works.ts'
 import { yardArt } from './yard.ts'
+import { type WeeklyActivityRow, weeklyActivity } from './weekly-activity.ts'
 
 type Texts = ReturnType<typeof strings>
 const HOUR_MS = 60 * 60_000
@@ -49,6 +50,7 @@ export function pressView(t: Texts, locale: string) {
   root.append(paper, shelf)
   let opened: number | null = null
   let last: Guild | null = null
+  let lastActivity: readonly WeeklyActivityRow[] = []
   const number = (value: number) => value.toLocaleString(locale)
 
   function line(src: string, title: string, about: string) {
@@ -155,6 +157,9 @@ export function pressView(t: Texts, locale: string) {
   const nowAbout = el('small', 'dim')
   nowWords.append(el('b', '', t.thisWeek), nowAbout)
   now.append(nowWords, el('small', 'dim', t.onMonday))
+  const trends = el('div', 'deed away trends')
+  const trendWords = el('span', 'info')
+  trends.append(trendWords)
   // Kept between drawings, or a click could fall on a button just replaced.
   const rows = new Map<string, HTMLButtonElement>()
   function row(edition: Edition) {
@@ -173,13 +178,28 @@ export function pressView(t: Texts, locale: string) {
   }
 
   let drawn = ''
-  function render(guild: Guild) {
+  function render(guild: Guild, activity: readonly WeeklyActivityRow[] = []) {
     last = guild
+    lastActivity = activity
     const { week, editions = [] } = guild
     root.hidden = !week
     if (!week) return
     nowAbout.textContent = `${t.victories(week.wins)} · ${t.workedFor(t.lasting(week.workedMs))}`
-    arrange(list, [now, ...[...editions].reverse().map(row)])
+    const comparison = weeklyActivity(activity, Date.now())
+    const trendParts: Node[] = [el('b', '', t.weeklyTrends)]
+    if (comparison) {
+      const { current, previous, days, pairs, partial } = comparison
+      trendParts.push(el('small', 'dim', t.trendCoverage(days, pairs, partial)))
+      for (const [label, a, b, format] of [
+        [t.trendWork, current.workedMs, previous.workedMs, t.lasting],
+        [t.trendWait, current.waitedMs, previous.waitedMs, t.lasting],
+        [t.trendCompleted, current.completed, previous.completed, number]
+      ] as [string, number, number, (n: number) => string][]) {
+        trendParts.push(el('small', '', t.trendValue(label, format(a), format(b))))
+      }
+    } else trendParts.push(el('small', 'dim', t.trendUnavailable))
+    trendWords.replaceChildren(...trendParts)
+    arrange(list, [now, trends, ...[...editions].reverse().map(row)])
     const edition = editions.find((one) => one.n === opened)
     paper.hidden = !edition
     if (!edition) return
@@ -191,7 +211,7 @@ export function pressView(t: Texts, locale: string) {
   }
   function show(n: number | null) {
     opened = n
-    if (last) render(last)
+    if (last) render(last, lastActivity)
     if (n !== null) paper.scrollIntoView({ block: 'nearest' })
   }
 

@@ -209,6 +209,7 @@ async function run() {
   const listeners = {}
   let focusWorks = true
 
+  let previewActivity
   const workerApi = {
     host: {
       async call(method, params) {
@@ -225,11 +226,26 @@ async function run() {
     settings: { get: async () => false },
     events: { on: (name, handler) => (listeners[name] = handler) },
     hooks: { on: (name, handler) => (listeners[name] = handler) },
-    panels: { handle: (name, handler) => (handlers[name] = handler), post: (name, data) => listeners[name]?.(structuredClone(data)) },
+    panels: { handle: (name, handler) => (handlers[name] = handler), post: (name, data) => listeners[name]?.(structuredClone(name === 'tavern.changed' && previewActivity ? { ...data, activity: previewActivity } : data)) },
     commands: { register: () => {} },
     log: (message) => fail(message)
   }
   await activate(workerApi)
+  if (query.get('scene') === 'chronicle') {
+    // Simulated daily aggregates for the chronicle preview; no real storage is used.
+    const today = new Date(now)
+    const elapsed = (today.getDay() + 6) % 7
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - elapsed, 12)
+    const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const activity = []
+    for (let i = 0; i < elapsed; i++) for (const weeks of [0, -1]) {
+      const date = new Date(monday); date.setDate(date.getDate() + i + 7 * weeks)
+      activity.push({ day: localDay(date), heroKey: 'a|claude|0', projectKey: 'project', projectName: 'Tavern', completed: 2, workedMs: 3600000, waitedMs: 600000, pending: 0 })
+    }
+    previewActivity = activity
+    const state = handlers['tavern.state']
+    handlers['tavern.state'] = async (input) => ({ ...await state(input), activity })
+  }
 
   // Orca refuses a message with a field set to undefined.
   const json = (value) => {
@@ -262,6 +278,15 @@ async function run() {
   if (query.get('scene') === 'doors') return void mount(document.getElementById('app'), exportFrame(orca))
   await mount(document.getElementById('app'), exportFrame(orca))
 
+  const ledgerState = async () => {
+    const next = await handlers['tavern.state']({})
+    const day = (offset) => { const d = new Date(now); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+    next.activity = [
+      { day: day(0), heroKey: 'a|claude|0', projectKey: 'p1', projectName: 'Alpha', completed: 2, workedMs: 600000, waitedMs: 60000, pending: 1 },
+      { day: day(0), heroKey: 'b|codex|0', projectKey: 'p2', projectName: 'Beta', completed: 3, workedMs: 120000, waitedMs: 0, pending: 1 }
+    ]
+    return next
+  }
   const $ = (selector) => document.querySelector(selector)
   const $$ = (selector) => [...document.querySelectorAll(selector)]
   const wait = () => new Promise((done) => setTimeout(done, 50))
@@ -311,6 +336,7 @@ async function run() {
     if (query.get('scene') === 'yard-forge') await click($('.plot'))
     else if (['legends', 'mentor', 'origin'].includes(query.get('scene')) && query.get('tab') === 'legends') await click($('.portrait-of'))
     else if (query.get('tab') && !place) await tab(query.get('tab'))
+    if (query.get('scene') === 'ledger') listeners['tavern.changed'](await ledgerState())
     if (query.get('scene') === 'yard-pets') {
       const wolf = () => $$('.ware').find((node) => /wolf|lobo/i.test(node.textContent)).querySelector('.price')
       await click($('[data-section=pets]'))
@@ -563,7 +589,44 @@ async function run() {
     check('saves both emblem choices and updates the preview', stored.save.guild.emblem?.symbol === '★' && stored.save.guild.emblem?.color === '#173d50' && preview().textContent === '★' && getComputedStyle(preview()).backgroundColor === 'rgb(23, 61, 80)')
     await change()
     check('keeps the emblem choices after refresh', emblemControls[0].value === '★' && emblemControls[1].value === '#173d50')
+    await tab('book')
+    const workerState = await handlers['tavern.state']({})
+    listeners['tavern.changed'](structuredClone(workerState))
+    check('worker activity reaches the book', workerState.activity?.length > 0 && !$('.ledger-result').textContent.includes('No activity recorded'))
+    check('worker waiting hero reaches the daily report', workerState.activity.some(row => row.pending === 1) && $('.ledger .sums').textContent.includes('Waiting heroes at observation'))
+    const noHistory = structuredClone(workerState); delete noHistory.activity
+    listeners['tavern.changed'](noHistory)
+    check('ledger shows missing history', $('.ledger-result').textContent.includes('No activity recorded'))
+    const ledgerSample = await ledgerState()
+    listeners['tavern.changed'](ledgerSample)
+    const filters = $$('.ledger-filters select')
+    check('ledger shows observed totals', $('.ledger-result').textContent.includes('Alpha') && $('.ledger-result').textContent.includes('Beta'))
+    check('daily report shows distinct waiting heroes', $$('.ledger .sums b')[2].textContent === '2')
+    filters[2].value = 'p1'; filters[2].dispatchEvent(new Event('change'))
+    check('ledger filters projects', $('.ledger-result').textContent.includes('Alpha') && !$('.ledger-result').textContent.includes('Beta'))
+    filters[1].value = 'b|codex|0'; filters[1].dispatchEvent(new Event('change'))
+    check('ledger shows empty filtered state', $('.ledger-result').textContent.includes('No activity recorded'))
+    filters[1].value = 'a|claude|0'; filters[1].dispatchEvent(new Event('change')); filters[1].focus()
+    listeners['tavern.changed'](structuredClone(ledgerSample))
+    check('ledger preserves filters and focus on refresh', filters[1].value === 'a|claude|0' && filters[2].value === 'p1' && document.activeElement === filters[1])
+    const moved = structuredClone(ledgerSample)
+    moved.activity.push({ ...moved.activity[0], projectKey: 'p2', projectName: 'Beta', pending: 1 })
+    listeners['tavern.changed'](moved)
+    check('ledger updates ambiguity outside the selected project', $('.ledger-result').textContent.includes('unknown'))
+    listeners['tavern.changed'](structuredClone(ledgerSample))
+    filters[0].value = 'previous'; filters[0].dispatchEvent(new Event('change'))
+    check('ledger filters period', $('.ledger-result').textContent.includes('No activity recorded'))
     await tab('board')
+    const trendState = structuredClone(workerState)
+    const current = new Date(now); const weekday = (current.getDay() + 6) % 7
+    if (weekday) {
+      current.setDate(current.getDate() - weekday)
+      const previous = new Date(current); previous.setDate(previous.getDate() - 7)
+      const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      trendState.activity = [ { ...ledgerSample.activity[0], day: day(current) }, { ...ledgerSample.activity[0], day: day(previous), completed: 1 } ]
+      listeners['tavern.changed'](trendState)
+      check('weekly comparison reaches the board', $('.trends').textContent.includes('matching weekdays') && $('.trends').textContent.includes('last week'))
+    } else check('weekly comparison marks unavailable history on Monday', $('.trends').textContent.includes('No matching observations'))
     check('shows missions and achievements', visible().length === 0 && $$('.goal').filter((node) => node.closest('.press + .boxes')).length === 13)
     check('folds the finished ones away', $('details .goal.done') !== null && !$('details').open)
     check('unlocks the first achievement', $('.goal.done') !== null && stored.save.guild.done.includes('first'))

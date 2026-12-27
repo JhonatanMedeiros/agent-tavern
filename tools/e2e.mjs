@@ -75,6 +75,8 @@ const jobs = [
     shot('1100,900', tab, `tab=${tab}`),
     shot('900,1300', `narrow-${tab}`, `tab=${tab}&narrow=340`)
   ]),
+  shot('1100,900', 'ledger', 'tab=book&scene=ledger'),
+  shot('900,1300', 'narrow-ledger', 'tab=book&scene=ledger&narrow=340'),
   shot('1100,1100', 'crowd', 'crowd'),
   shot('900,1300', 'narrow-crowd', 'crowd&narrow=340'),
   shot('1100,1100', 'clans', 'crowd=46'),
